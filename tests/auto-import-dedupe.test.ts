@@ -55,3 +55,14 @@ test("statement period: parsed period used when it covers every row, else row da
   });
   assert.equal(statementPeriod(null, []), null);
 });
+
+test("bank statement: a plain debit matches a stored card bill payment on the same date", () => {
+  const existing = [{ occurred_at: "2026-11-08", amount: 53390.46, direction: "debit", tx_type: "cc_payment" }];
+  const cand = [{ occurred_at: "2026-11-08", amount: 53390.46, direction: "debit", tx_type: "expense" }];
+  assert.deepEqual(markDuplicates(cand, existing, 6, null, true), [true]);
+  // card statements keep purchases apart from bank-side payments
+  assert.deepEqual(markDuplicates(cand, existing, 6, null, false), [false]);
+  // and the bank-side match is exact-date only
+  const later = [{ occurred_at: "2026-11-10", amount: 53390.46, direction: "debit", tx_type: "expense" }];
+  assert.deepEqual(markDuplicates(later, existing, 6, null, true), [false]);
+});

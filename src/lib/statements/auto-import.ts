@@ -250,7 +250,8 @@ export async function importStatementText(
     classified.map((t) => ({ occurred_at: t.date, amount: Number(t.amount), direction: t.direction, tx_type: t.tx_type })),
     existing,
     DEDUPE_WINDOW_DAYS,
-    period
+    period,
+    route.account_type === "savings"
   );
 
   const sameWsAccounts = accounts.filter((a) => a.workspace_id === route.workspace_id);

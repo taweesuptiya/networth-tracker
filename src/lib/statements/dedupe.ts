@@ -53,11 +53,18 @@ export function statementPeriod(
 // belongs to another statement, so a 65-baht coffee on 25 Nov in last month's
 // statement can't swallow a real 65-baht coffee on 28 Nov in this one.
 // With no period given, pass 2 uses every stored row (the old behaviour).
+//
+// bankSide: the statement is a bank (savings) statement. Banks often describe a
+// card bill payment as a plain "pay for goods/services" debit, so an ordinary
+// debit there may also match a stored card bill payment (cc_payment) of the
+// same amount on the same date. Card statements never do this, so a card
+// purchase isn't taken for the bank-side payment of the same amount.
 export function markDuplicates(
   candidates: CandidateRow[],
   existing: ExistingRow[],
   windowDays = DEDUPE_WINDOW_DAYS,
-  period: Period | null = null
+  period: Period | null = null,
+  bankSide = false
 ): boolean[] {
   const pStart = period ? dayNum(period.start) : -Infinity;
   const pEnd = period ? dayNum(period.end) : Infinity;
@@ -77,7 +84,12 @@ export function markDuplicates(
       const kind = kindOf(c.tx_type);
       // A purchase only matches stored purchases; a payment/transfer may also
       // match a stored row that was filed as an ordinary expense or income.
-      const keys = kind === "normal" ? [`${base}|normal`] : [`${base}|${kind}`, `${base}|normal`];
+      const keys =
+        kind === "normal"
+          ? bankSide && c.direction === "debit" && pass === 0
+            ? [`${base}|normal`, `${base}|cc_payment`]
+            : [`${base}|normal`]
+          : [`${base}|${kind}`, `${base}|normal`];
       const d = dayNum(c.occurred_at);
       for (const key of keys) {
         const list = pool.get(key);
