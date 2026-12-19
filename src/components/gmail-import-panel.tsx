@@ -51,7 +51,9 @@ export function GmailImportPanel({
       else if (r.summary) {
         const s = r.summary;
         setResult(
-          `Saved ${s.saved}, still locked ${s.locked}, errors ${s.errors}, already done ${s.skipped}.` +
+          `Unlocked ${s.saved} new, still locked ${s.locked}, errors ${s.errors}, already done ${s.skipped}. ` +
+            `Added ${s.imported_rows} transactions, skipped ${s.duplicate_rows} already in the tracker` +
+            (s.needs_review ? `, ${s.needs_review} statement(s) need a look.` : ".") +
             (s.problems.length ? ` ${s.problems.join("; ")}` : "")
         );
       }
@@ -70,8 +72,9 @@ export function GmailImportPanel({
       <h2 className="text-sm font-semibold">Auto-unlock statements from Gmail</h2>
       <p className="mt-1 text-xs text-zinc-500">
         Every day at 10:00 (Bangkok) new statement PDFs from your banks are unlocked with your saved
-        passwords and saved as text in the Drive folder &ldquo;Net worth statements (auto-unlocked)&rdquo; of
-        the first account below.
+        passwords, saved as text in the Drive folder &ldquo;Net worth statements (auto-unlocked)&rdquo; of
+        the first account below, and bank/card statement rows are added to the tracker (rows already there are
+        skipped).
       </p>
       {notice && NOTICE[notice] && (
         <p className="mt-3 text-xs rounded-lg bg-zinc-100 dark:bg-zinc-900 px-3 py-2">{NOTICE[notice]}</p>
@@ -148,7 +151,15 @@ export function GmailImportPanel({
                         : "text-red-500"
                   }
                 >
-                  {r.status === "saved" ? "Unlocked" : r.status === "locked" ? "No password fits" : "Error"}
+                  {r.status === "saved"
+                    ? r.detail?.startsWith("import:")
+                      ? r.detail.replace(/^import:\s*/, "").replace(/\s*\(.*\)$/, "")
+                      : r.detail?.startsWith("review:")
+                        ? "Unlocked, not imported"
+                        : "Unlocked"
+                    : r.status === "locked"
+                      ? "No password fits"
+                      : "Error"}
                 </span>
               </li>
             ))}

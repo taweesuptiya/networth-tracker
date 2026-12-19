@@ -1,14 +1,15 @@
 // Daily job: find new statement PDFs in the user's connected Gmail accounts,
-// unlock them with the user's saved pdf_passwords, and save the unlocked text
-// to a Drive folder this app owns. Importing rows into the tracker is left to
-// the review step (Duet routine or the Upload page), so the tracker's rules and
-// duplicate checks stay in one place.
+// unlock them with the user's saved pdf_passwords, save the unlocked text to
+// a Drive folder this app owns, and import bank/card statement rows into the
+// tracker (see lib/statements/auto-import.ts: rules, routing, duplicate check).
+// statement_imports.detail starting with "import:" marks a file as imported.
 //
 // Secrets (passwords, tokens) stay in memory. Never log them or store them in
 // statement_imports.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { extractPdfTextServer } from "@/lib/pdf-text-server";
+import { importStatementText } from "@/lib/statements/auto-import";
 import {
   DRIVE_FOLDER_NAME,
   GoogleAuthError,
@@ -35,6 +36,9 @@ export type ImportSummary = {
   locked: number;
   errors: number;
   skipped: number;
+  imported_rows: number;
+  duplicate_rows: number;
+  needs_review: number;
   problems: string[];
 };
 
@@ -60,6 +64,8 @@ export async function runStatementImport(
   opts: { lookbackDays?: number } = {}
 ): Promise<ImportSummary> {
   const lookback = Math.max(1, Math.min(365, opts.lookbackDays ?? 3));
+  // Stop starting new imports before the 300 s function limit; the rest run next time.
+  const importDeadline = Date.now() + 220_000;
   const summary: ImportSummary = {
     accounts: 0,
     looked_at: 0,
@@ -67,6 +73,9 @@ export async function runStatementImport(
     locked: 0,
     errors: 0,
     skipped: 0,
+    imported_rows: 0,
+    duplicate_rows: 0,
+    needs_review: 0,
     problems: [],
   };
 
@@ -123,13 +132,19 @@ export async function runStatementImport(
       continue;
     }
 
-    const { data: doneRows } = await admin
+    const { data: prevRows } = await admin
       .from("statement_imports")
-      .select("gmail_message_id, attachment_name")
+      .select("gmail_message_id, attachment_name, drive_file_id, detail")
       .eq("user_id", userId)
       .eq("status", "saved")
       .in("gmail_message_id", ids.length ? ids : ["-"]);
-    const done = new Set((doneRows ?? []).map((r) => `${r.gmail_message_id}|${r.attachment_name}`));
+    // saved + imported → skip; saved but not imported yet → import only (no second Drive file)
+    const prev = new Map(
+      (prevRows ?? []).map((r) => [
+        `${r.gmail_message_id}|${r.attachment_name}`,
+        { driveFileId: r.drive_file_id as string | null, imported: String(r.detail ?? "").startsWith("import:") },
+      ])
+    );
 
     for (const id of ids) {
       let msg;
@@ -141,7 +156,8 @@ export async function runStatementImport(
       }
       for (const pdf of msg.pdfs) {
         summary.looked_at++;
-        if (done.has(`${msg.id}|${pdf.filename}`)) {
+        const before = prev.get(`${msg.id}|${pdf.filename}`);
+        if (before?.imported) {
           summary.skipped++;
           continue;
         }
@@ -167,22 +183,61 @@ export async function runStatementImport(
             );
             continue;
           }
-          const day = (msg.receivedAt ?? new Date().toISOString()).slice(0, 10);
-          const fileName = safeName(
-            `${day} ${senderDomain(msg.from)} ${pdf.filename.replace(/\.pdf$/i, "")}`
-          ) + ".txt";
-          const header =
-            `Unlocked statement text (saved by networth-tracker)\n` +
-            `Gmail account: ${conn.email}\nFrom: ${msg.from}\nSubject: ${msg.subject}\n` +
-            `Received: ${msg.receivedAt ?? "?"}\nOriginal file: ${pdf.filename}\n` +
-            `Pages: ${r.pages}\n` +
-            `==========\n`;
-          const fileId = await driveUploadText(driveToken, folderId, fileName, header + r.text);
+          let fileId = before?.driveFileId ?? null;
+          if (!fileId) {
+            const day = (msg.receivedAt ?? new Date().toISOString()).slice(0, 10);
+            const fileName = safeName(
+              `${day} ${senderDomain(msg.from)} ${pdf.filename.replace(/\.pdf$/i, "")}`
+            ) + ".txt";
+            const header =
+              `Unlocked statement text (saved by networth-tracker)\n` +
+              `Gmail account: ${conn.email}\nFrom: ${msg.from}\nSubject: ${msg.subject}\n` +
+              `Received: ${msg.receivedAt ?? "?"}\nOriginal file: ${pdf.filename}\n` +
+              `Pages: ${r.pages}\n` +
+              `==========\n`;
+            fileId = await driveUploadText(driveToken, folderId, fileName, header + r.text);
+            summary.saved++;
+          }
           await admin.from("statement_imports").upsert(
             { ...base, status: "saved", detail: null, drive_file_id: fileId },
             { onConflict: "user_id,gmail_message_id,attachment_name" }
           );
-          summary.saved++;
+
+          // Import rows into the tracker (bank/card statements only).
+          if (Date.now() > importDeadline) {
+            summary.problems.push(`${pdf.filename}: import waits for the next run (time limit)`);
+            continue;
+          }
+          let detail: string;
+          try {
+            const imp = await importStatementText(
+              admin,
+              userId,
+              { from: msg.from, subject: msg.subject, filename: pdf.filename },
+              r.text
+            );
+            if (imp.status === "review") {
+              summary.needs_review++;
+              summary.problems.push(`${pdf.filename}: not imported (${imp.reason})`);
+              detail = `review: ${imp.reason}`;
+            } else {
+              summary.imported_rows += imp.inserted;
+              summary.duplicate_rows += imp.duplicates;
+              detail =
+                imp.status === "imported"
+                  ? `import: ${imp.inserted} added, ${imp.duplicates} already there (${imp.reason})`
+                  : `import: skipped, ${imp.reason}`;
+            }
+          } catch (e) {
+            summary.needs_review++;
+            detail = `review: import error (${e instanceof Error ? e.message.slice(0, 100) : "?"})`;
+          }
+          await admin
+            .from("statement_imports")
+            .update({ detail: detail.slice(0, 300), updated_at: new Date().toISOString() })
+            .eq("user_id", userId)
+            .eq("gmail_message_id", msg.id)
+            .eq("attachment_name", pdf.filename);
         } catch (e) {
           summary.errors++;
           await admin.from("statement_imports").upsert(
