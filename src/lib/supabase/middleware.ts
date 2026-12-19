@@ -31,6 +31,8 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
   const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/auth");
+  // Cron routes check CRON_SECRET themselves; Vercel Cron has no login cookie.
+  if (pathname.startsWith("/api/cron/")) return supabaseResponse;
 
   if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();

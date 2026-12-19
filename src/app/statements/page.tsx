@@ -2,12 +2,25 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { StatementUploader } from "@/components/statement-uploader-dynamic";
 import { PdfPasswordsManager } from "@/components/pdf-passwords-manager";
+import {
+  GmailImportPanel,
+  type GoogleConnectionView,
+  type StatementImportView,
+} from "@/components/gmail-import-panel";
 import { AppShell } from "@/components/app-shell";
 import type { Rule } from "@/lib/tx-rules";
 import { loadProjectionConfig } from "@/app/actions/projection";
 import { categoriesByTxType } from "@/lib/projection";
 
-export default async function StatementsPage() {
+// "Run now" on the Gmail panel can take a while (server action on this page).
+export const maxDuration = 300;
+
+export default async function StatementsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ gmail?: string }>;
+}) {
+  const { gmail: gmailNotice } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -23,6 +36,18 @@ export default async function StatementsPage() {
     .from("pdf_passwords")
     .select("id, label, password")
     .order("created_at");
+
+  // Only non-secret columns: the refresh token never leaves the server.
+  const { data: googleConnections } = await supabase
+    .from("google_connections")
+    .select("id, email, last_run_at, last_error")
+    .order("created_at");
+
+  const { data: statementImports } = await supabase
+    .from("statement_imports")
+    .select("id, gmail_account, attachment_name, sender, received_at, status, detail")
+    .order("created_at", { ascending: false })
+    .limit(15);
 
   const { data: accounts } = await supabase
     .from("accounts")
@@ -65,6 +90,11 @@ export default async function StatementsPage() {
       </header>
 
       <main className="flex-1 px-6 py-8 max-w-5xl w-full mx-auto">
+        <GmailImportPanel
+          connections={(googleConnections ?? []) as GoogleConnectionView[]}
+          recent={(statementImports ?? []) as StatementImportView[]}
+          notice={gmailNotice ?? null}
+        />
         <PdfPasswordsManager initial={pdfPasswords ?? []} />
         <StatementUploader
           workspaces={workspaces ?? []}

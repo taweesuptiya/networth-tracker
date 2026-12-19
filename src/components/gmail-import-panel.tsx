@@ -1,0 +1,160 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { disconnectGoogle, runGmailImportNow } from "@/app/actions/gmail_import";
+
+export type GoogleConnectionView = {
+  id: string;
+  email: string;
+  last_run_at: string | null;
+  last_error: string | null;
+};
+
+export type StatementImportView = {
+  id: string;
+  gmail_account: string;
+  attachment_name: string;
+  sender: string | null;
+  received_at: string | null;
+  status: "saved" | "locked" | "error";
+  detail: string | null;
+};
+
+const NOTICE: Record<string, string> = {
+  connected: "Gmail connected.",
+  not_configured: "Google sign-in isn't set up yet (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).",
+  denied: "Google sign-in was cancelled.",
+  bad_state: "Sign-in expired. Please try again.",
+  no_refresh_token:
+    "Google didn't give long-term access. Remove the app at myaccount.google.com > Security > Third-party access, then connect again.",
+  save_failed: "Couldn't save the connection. Has the 012 migration been run?",
+  failed: "Google sign-in failed. Please try again.",
+};
+
+export function GmailImportPanel({
+  connections,
+  recent,
+  notice,
+}: {
+  connections: GoogleConnectionView[];
+  recent: StatementImportView[];
+  notice: string | null;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [result, setResult] = useState<string | null>(null);
+
+  function run(days: number) {
+    setResult(null);
+    startTransition(async () => {
+      const r = await runGmailImportNow(days);
+      if (r.error) setResult(r.error);
+      else if (r.summary) {
+        const s = r.summary;
+        setResult(
+          `Saved ${s.saved}, still locked ${s.locked}, errors ${s.errors}, already done ${s.skipped}.` +
+            (s.problems.length ? ` ${s.problems.join("; ")}` : "")
+        );
+      }
+    });
+  }
+
+  function onDisconnect(id: string) {
+    if (!confirm("Disconnect this Gmail account?")) return;
+    startTransition(async () => {
+      await disconnectGoogle(id);
+    });
+  }
+
+  return (
+    <section className="mb-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5">
+      <h2 className="text-sm font-semibold">Auto-unlock statements from Gmail</h2>
+      <p className="mt-1 text-xs text-zinc-500">
+        Every day at 10:00 (Bangkok) new statement PDFs from your banks are unlocked with your saved
+        passwords and saved as text in the Drive folder &ldquo;Net worth statements (auto-unlocked)&rdquo; of
+        the first account below.
+      </p>
+      {notice && NOTICE[notice] && (
+        <p className="mt-3 text-xs rounded-lg bg-zinc-100 dark:bg-zinc-900 px-3 py-2">{NOTICE[notice]}</p>
+      )}
+
+      <ul className="mt-4 space-y-2 text-sm">
+        {connections.length === 0 && <li className="text-zinc-500">No Gmail account connected.</li>}
+        {connections.map((c, i) => (
+          <li key={c.id} className="flex items-center justify-between gap-3">
+            <span>
+              {c.email}
+              {i === 0 && <span className="ml-2 text-xs text-zinc-500">(Drive folder here)</span>}
+              {c.last_error && <span className="ml-2 text-xs text-red-500">{c.last_error}</span>}
+              {!c.last_error && c.last_run_at && (
+                <span className="ml-2 text-xs text-zinc-500">
+                  last run {new Date(c.last_run_at).toLocaleString()}
+                </span>
+              )}
+            </span>
+            <button
+              onClick={() => onDisconnect(c.id)}
+              disabled={pending}
+              className="text-xs text-zinc-500 hover:text-red-500"
+            >
+              Disconnect
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a
+          href="/api/google/connect"
+          className="rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 px-3 py-1.5 text-xs font-medium"
+        >
+          Connect a Gmail account
+        </a>
+        {connections.length > 0 && (
+          <>
+            <button
+              onClick={() => run(3)}
+              disabled={pending}
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs"
+            >
+              {pending ? "Running…" : "Run now"}
+            </button>
+            <button
+              onClick={() => run(90)}
+              disabled={pending}
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs"
+            >
+              Catch up last 90 days
+            </button>
+          </>
+        )}
+      </div>
+      {result && <p className="mt-3 text-xs text-zinc-600 dark:text-zinc-400">{result}</p>}
+
+      {recent.length > 0 && (
+        <div className="mt-5">
+          <h3 className="text-xs font-medium text-zinc-500 mb-2">Recent statements</h3>
+          <ul className="space-y-1 text-xs">
+            {recent.map((r) => (
+              <li key={r.id} className="flex justify-between gap-3">
+                <span className="truncate">
+                  {r.received_at?.slice(0, 10)} · {r.attachment_name}
+                </span>
+                <span
+                  className={
+                    r.status === "saved"
+                      ? "text-green-600"
+                      : r.status === "locked"
+                        ? "text-amber-600"
+                        : "text-red-500"
+                  }
+                >
+                  {r.status === "saved" ? "Unlocked" : r.status === "locked" ? "No password fits" : "Error"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
