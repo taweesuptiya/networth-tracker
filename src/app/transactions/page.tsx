@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { TransactionsBrowser, type Tx, type AccountRef } from "@/components/transactions-browser";
@@ -31,12 +32,18 @@ export default async function TransactionsPage({
   const activeId = params.ws ?? defaultId;
   const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
 
-  const { data: txData } = await supabase
-    .from("transactions")
-    .select("id, occurred_at, description, amount, currency, direction, tx_type, category, account_id")
-    .eq("workspace_id", active.id)
-    .order("occurred_at", { ascending: false })
-    .limit(5000);
+  // Paged: a single request stops at 1000 rows, whatever .limit() says.
+  const txData = await fetchAllRows(
+    (from, to) =>
+      supabase
+        .from("transactions")
+        .select("id, occurred_at, description, amount, currency, direction, tx_type, category, account_id")
+        .eq("workspace_id", active.id)
+        .order("occurred_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    { max: 5000 }
+  );
   const txs: Tx[] = (txData ?? []).map((t) => ({
     ...t,
     occurred_at: String(t.occurred_at),

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { AppShell } from "@/components/app-shell";
 import { loadProjectionConfig } from "@/app/actions/projection";
@@ -36,10 +37,16 @@ export default async function ProjectionPage({
   const config = await loadProjectionConfig(active.id);
 
   // Aggregate transactions by month for actuals overlay
-  const { data: txs } = await supabase
-    .from("transactions")
-    .select("occurred_at, amount, direction, tx_type, category")
-    .eq("workspace_id", active.id);
+  // Paged: a single request stops at 1000 rows and silently drops newer months.
+  const txs = await fetchAllRows((from, to) =>
+    supabase
+      .from("transactions")
+      .select("occurred_at, amount, direction, tx_type, category")
+      .eq("workspace_id", active.id)
+      .order("occurred_at")
+      .order("id")
+      .range(from, to)
+  );
 
   const { aggregateMonthly } = await import("@/lib/tx-rules");
   const monthly = aggregateMonthly(

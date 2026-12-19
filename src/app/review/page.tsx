@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { BackfillButton } from "@/components/backfill-button";
@@ -51,10 +52,16 @@ export default async function ReviewPage({
   const usdToThb = Number(active.usd_to_thb ?? 32.33);
 
   // Aggregate transactions per month (excludes transfers/cc_payments, nets reimbursements)
-  const { data: txs } = await supabase
-    .from("transactions")
-    .select("occurred_at, amount, direction, tx_type, category")
-    .eq("workspace_id", active.id);
+  // Paged: a single request stops at 1000 rows and silently drops newer months.
+  const txs = await fetchAllRows((from, to) =>
+    supabase
+      .from("transactions")
+      .select("occurred_at, amount, direction, tx_type, category")
+      .eq("workspace_id", active.id)
+      .order("occurred_at")
+      .order("id")
+      .range(from, to)
+  );
   const monthly = aggregateMonthly(
     (txs ?? []).map((t) => ({
       occurred_at: String(t.occurred_at),

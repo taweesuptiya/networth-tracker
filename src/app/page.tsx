@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { setupWorkspaces } from "@/app/actions/workspaces";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { AssetTable, type Asset } from "@/components/asset-table";
@@ -122,10 +123,16 @@ export default async function Home({
       }))
     : project(config);
 
-  const { data: txs } = await supabase
-    .from("transactions")
-    .select("occurred_at, amount, direction, tx_type, category")
-    .eq("workspace_id", active.id);
+  // Paged: a single request stops at 1000 rows and silently drops newer months.
+  const txs = await fetchAllRows((from, to) =>
+    supabase
+      .from("transactions")
+      .select("occurred_at, amount, direction, tx_type, category")
+      .eq("workspace_id", active.id)
+      .order("occurred_at")
+      .order("id")
+      .range(from, to)
+  );
   const monthly = aggregateMonthly(
     (txs ?? []).map((t) => ({
       occurred_at: String(t.occurred_at),
