@@ -19,6 +19,8 @@ import {
   userRulesBlock,
   type ParsedStatement,
 } from "@/lib/statements/parse";
+import { DEDUPE_WINDOW_DAYS, dayNum, markDuplicates, statementPeriod, type ExistingRow } from "./dedupe";
+export { DEDUPE_WINDOW_DAYS };
 
 // Senders whose PDFs are bank or card statements (fund houses are left out:
 // their confirmations are investments, not cash transactions).
@@ -35,9 +37,6 @@ const BANK_SENDERS: { re: RegExp; bank: string; nameRe: RegExp; kind?: "credit_c
 
 const STATEMENT_HINT = /statement|ใบแจ้งยอด|\bSTM_/i;
 
-// Same amount + direction within this many days counts as the same row
-// (card statements use posting dates, alerts use transaction dates).
-export const DEDUPE_WINDOW_DAYS = 6;
 
 export type Account = {
   id: string;
@@ -149,70 +148,8 @@ export function routeStatement(input: {
   };
 }
 
-export type ExistingRow = { occurred_at: string; amount: number; direction: string; tx_type?: string | null };
-export type CandidateRow = { occurred_at: string; amount: number; direction: string; tx_type?: string | null };
-
-// Card bill payments only match their own kind (or a row filed as an ordinary
-// expense), so a card purchase isn't mistaken for the bank-side payment of the
-// same amount. Transfers count as ordinary rows: older imports filed many
-// person-to-person transfers as transfer/transfer_in and others as expenses.
-const MOVE_TYPES = new Set(["cc_payment", "cc_payment_received"]);
-function kindOf(txType: string | null | undefined) {
-  return txType && MOVE_TYPES.has(txType) ? txType : "normal";
-}
-
-function dayNum(d: string) {
-  return Math.floor(Date.parse(`${d.slice(0, 10)}T00:00:00Z`) / 86_400_000);
-}
-
-// Returns a flag per candidate: true = already in the tracker (skip).
-// Each existing row can only cover one candidate, so two real 65-baht
-// coffees on the same day aren't both swallowed by one stored row.
-export function markDuplicates(
-  candidates: CandidateRow[],
-  existing: ExistingRow[],
-  windowDays = DEDUPE_WINDOW_DAYS
-): boolean[] {
-  const pool = new Map<string, number[]>();
-  for (const e of existing) {
-    const k = `${Math.round(Number(e.amount) * 100)}|${e.direction}|${kindOf(e.tx_type)}`;
-    const list = pool.get(k) ?? [];
-    list.push(dayNum(String(e.occurred_at)));
-    pool.set(k, list);
-  }
-  const flags = candidates.map(() => false);
-  // Exact-date matches first, then nearby dates.
-  for (const pass of [0, windowDays]) {
-    candidates.forEach((c, i) => {
-      if (flags[i]) return;
-      const base = `${Math.round(Number(c.amount) * 100)}|${c.direction}`;
-      const kind = kindOf(c.tx_type);
-      // A purchase only matches stored purchases; a payment/transfer may also
-      // match a stored row that was filed as an ordinary expense or income.
-      const keys = kind === "normal" ? [`${base}|normal`] : [`${base}|${kind}`, `${base}|normal`];
-      const d = dayNum(c.occurred_at);
-      for (const key of keys) {
-        const list = pool.get(key);
-        if (!list || list.length === 0) continue;
-        let best = -1;
-        let bestGap = Infinity;
-        list.forEach((ed, j) => {
-          const gap = Math.abs(ed - d);
-          if (gap <= pass && gap < bestGap) {
-            best = j;
-            bestGap = gap;
-          }
-        });
-        if (best >= 0) {
-          list.splice(best, 1);
-          flags[i] = true;
-          return;
-        }
-      }
-    });
-  }
-  return flags;
-}
+// Duplicate matching lives in ./dedupe.ts (no imports, so it has tests).
+export { markDuplicates, dayNum, type ExistingRow, type CandidateRow } from "./dedupe";
 
 export type ImportResult = {
   status: "imported" | "skipped" | "review";
@@ -304,9 +241,16 @@ export async function importStatementText(
       .order("id")
       .range(f, t)
   );
+  // The near-date match only uses stored rows dated inside this statement's
+  // own period (rows this statement should contain, perhaps under another
+  // date). Rows from before or after it belong to other statements, so a
+  // same-amount purchase a few days earlier isn't taken for this one.
+  const period = statementPeriod(parsed.statement_period, txs.map((t) => t.date));
   const dup = markDuplicates(
     classified.map((t) => ({ occurred_at: t.date, amount: Number(t.amount), direction: t.direction, tx_type: t.tx_type })),
-    existing
+    existing,
+    DEDUPE_WINDOW_DAYS,
+    period
   );
 
   const sameWsAccounts = accounts.filter((a) => a.workspace_id === route.workspace_id);
