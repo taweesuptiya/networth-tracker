@@ -254,6 +254,10 @@ export async function importStatementText(
     route.account_type === "savings"
   );
 
+  classified.forEach((t, i) => {
+    if (dup[i]) console.log(`auto-import: skipped row already recorded: ${t.date} ${t.direction} ${t.amount} (${meta.filename})`);
+  });
+
   const sameWsAccounts = accounts.filter((a) => a.workspace_id === route.workspace_id);
   const rows = classified
     .filter((_, i) => !dup[i])

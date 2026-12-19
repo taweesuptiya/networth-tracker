@@ -57,8 +57,14 @@ export function statementPeriod(
 // bankSide: the statement is a bank (savings) statement. Banks often describe a
 // card bill payment as a plain "pay for goods/services" debit, so an ordinary
 // debit there may also match a stored card bill payment (cc_payment) of the
-// same amount on the same date. Card statements never do this, so a card
-// purchase isn't taken for the bank-side payment of the same amount.
+// same amount, on the same date or (inside the period) within windowDays.
+// Card statements never do this, so a card purchase isn't taken for the
+// bank-side payment of the same amount.
+//
+// Also on bank statements: one debit can pay for several fund buys that were
+// stored one by one (e.g. a 240,000 Finnomena debit for buys of 100,000 +
+// 90,000 + 50,000). An unmatched debit is a duplicate when it equals the sum
+// of stored asset_buy rows within windowDays (same-date rows first).
 export function markDuplicates(
   candidates: CandidateRow[],
   existing: ExistingRow[],
@@ -69,7 +75,13 @@ export function markDuplicates(
   const pStart = period ? dayNum(period.start) : -Infinity;
   const pEnd = period ? dayNum(period.end) : Infinity;
   const pool = new Map<string, number[]>();
+  // Stored fund buys (asset_buy debits), for the bank-side sum match below.
+  const buys: { day: number; cents: number; used: boolean }[] = [];
   for (const e of existing) {
+    if (bankSide && e.tx_type === "asset_buy" && e.direction === "debit") {
+      buys.push({ day: dayNum(String(e.occurred_at)), cents: Math.round(Number(e.amount) * 100), used: false });
+      continue;
+    }
     const k = `${Math.round(Number(e.amount) * 100)}|${e.direction}|${kindOf(e.tx_type)}`;
     const list = pool.get(k) ?? [];
     list.push(dayNum(String(e.occurred_at)));
@@ -86,7 +98,7 @@ export function markDuplicates(
       // match a stored row that was filed as an ordinary expense or income.
       const keys =
         kind === "normal"
-          ? bankSide && c.direction === "debit" && pass === 0
+          ? bankSide && c.direction === "debit"
             ? [`${base}|normal`, `${base}|cc_payment`]
             : [`${base}|normal`]
           : [`${base}|${kind}`, `${base}|normal`];
@@ -109,7 +121,39 @@ export function markDuplicates(
           return;
         }
       }
+      if (flags[i] || !bankSide || c.direction !== "debit" || buys.length === 0) return;
+      // A single stored fund buy of the same amount, or several that add up to it.
+      const cents = Math.round(Number(c.amount) * 100);
+      const near = buys
+        .map((b, j) => ({ b, j, gap: Math.abs(b.day - d) }))
+        .filter(({ b, gap }) => !b.used && gap <= pass && (pass === 0 || (b.day >= pStart && b.day <= pEnd)))
+        .sort((x, y) => x.gap - y.gap)
+        .slice(0, 12);
+      const pick = subsetSum(near.map((x) => x.b.cents), cents);
+      if (pick) {
+        pick.forEach((k) => (near[k].b.used = true));
+        flags[i] = true;
+      }
     });
   }
   return flags;
+}
+
+// Indexes of a subset of `values` adding up exactly to `target`, fewest items
+// first; null if none. Small inputs only (at most 12 values).
+function subsetSum(values: number[], target: number): number[] | null {
+  const n = values.length;
+  let best: number[] | null = null;
+  for (let mask = 1; mask < 1 << n; mask++) {
+    let sum = 0;
+    const idx: number[] = [];
+    for (let k = 0; k < n; k++) {
+      if (mask & (1 << k)) {
+        sum += values[k];
+        idx.push(k);
+      }
+    }
+    if (sum === target && (!best || idx.length < best.length)) best = idx;
+  }
+  return best;
 }
