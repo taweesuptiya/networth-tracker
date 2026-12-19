@@ -10,8 +10,6 @@ import { refreshAssetPrices } from "@/lib/price-refresh";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-// Run close to Thailand: Finnomena has been refusing requests from the default US region.
-export const preferredRegion = "sin1";
 
 export async function GET(request: Request) {
   const auth = request.headers.get("authorization");
