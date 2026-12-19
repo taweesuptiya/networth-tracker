@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { flagDuplicates } from "@/lib/duplicates";
 
 export type TxType =
   | "auto"
@@ -30,10 +31,6 @@ export type CommitTx = {
   units_delta?: number | null;
 };
 
-function dupKey(t: { occurred_at: string; amount: number; direction: string }) {
-  return `${t.occurred_at}|${Math.round(Number(t.amount) * 100) / 100}|${t.direction}`;
-}
-
 export async function checkForDuplicates(
   workspaceId: string,
   candidates: { occurred_at: string; amount: number; direction: string; description: string }[]
@@ -56,25 +53,14 @@ export async function checkForDuplicates(
         .order("id")
         .range(f, t)
   );
-  // Count stored rows per key. Each stored row can only cover one candidate,
-  // so two real purchases of the same amount on the same day aren't both
-  // marked as duplicates of one stored row.
-  const remaining = new Map<string, number>();
-  for (const e of existing) {
-    const k = dupKey({
+  return flagDuplicates(
+    candidates,
+    existing.map((e) => ({
       occurred_at: String(e.occurred_at),
       amount: Number(e.amount),
       direction: String(e.direction),
-    });
-    remaining.set(k, (remaining.get(k) ?? 0) + 1);
-  }
-  return candidates.map((c) => {
-    const k = dupKey(c);
-    const n = remaining.get(k) ?? 0;
-    if (n <= 0) return false;
-    remaining.set(k, n - 1);
-    return true;
-  });
+    }))
+  );
 }
 
 export async function commitTransactions(
@@ -308,12 +294,34 @@ export async function bulkUpdateTransactions(
 ) {
   if (ids.length === 0) return { error: null, count: 0 };
   const supabase = await createClient();
+
+  // Same as updateTransaction: a row that stops being a transfer loses its
+  // twin in the other workspace. Read the links before changing the type.
+  const leavingTransfer =
+    patch.tx_type != null && patch.tx_type !== "transfer" && patch.tx_type !== "transfer_in";
+  let twinIds: string[] = [];
+  if (leavingTransfer) {
+    const { data: linked } = await supabase
+      .from("transactions")
+      .select("linked_tx_id")
+      .in("id", ids)
+      .not("linked_tx_id", "is", null);
+    const selected = new Set(ids);
+    twinIds = (linked ?? [])
+      .map((r) => r.linked_tx_id as string)
+      .filter((id) => id && !selected.has(id));
+  }
+
   const { error, data } = await supabase
     .from("transactions")
     .update(patch)
     .in("id", ids)
     .select("id");
   if (error) return { error: error.message, count: 0 };
+
+  if (twinIds.length > 0) {
+    await supabase.from("transactions").delete().in("id", twinIds);
+  }
   revalidatePath("/transactions");
   revalidatePath("/projection");
   return { error: null, count: data?.length ?? ids.length };

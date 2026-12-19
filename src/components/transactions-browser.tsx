@@ -145,6 +145,8 @@ export function TransactionsBrowser({
       else debitTotal += amt;
       switch (t.tx_type) {
         case "income":
+        case "transfer_in":
+          // Same as aggregateMonthly: money moved in counts as income here.
           income += amt;
           break;
         case "expense":
@@ -413,6 +415,7 @@ export function TransactionsBrowser({
           body: JSON.stringify({
             transactions: payload,
             existing_categories: allCategories,
+            workspace_id: workspaceId,
           }),
         });
         if (!res.ok) {

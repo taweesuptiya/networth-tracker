@@ -183,6 +183,31 @@ export default async function Home({
     investmentByMonth.set(m, (investmentByMonth.get(m) ?? 0) + converted);
   }
 
+  // Daily net worth snapshots (09:00 job): the last one of each month is that
+  // month's real total. Used where no per-asset monthly snapshot exists, before
+  // falling back to the cash-flow estimate.
+  const dailySnaps = await fetchAllRows((from, to) =>
+    supabase
+      .from("networth_snapshots")
+      .select("recorded_at, total_value, currency")
+      .eq("workspace_id", active.id)
+      .order("recorded_at")
+      .order("id")
+      .range(from, to)
+  );
+  const dailyByMonth = new Map<string, number>();
+  for (const s of dailySnaps) {
+    const m = String(s.recorded_at).slice(0, 7);
+    const raw = Number(s.total_value);
+    const v =
+      s.currency === "USD" && baseCurrency === "THB"
+        ? raw * usdToThb
+        : s.currency === "THB" && baseCurrency === "USD"
+          ? raw / usdToThb
+          : raw;
+    dailyByMonth.set(m, v); // ordered by time, so the last of the month wins
+  }
+
   const actualsByMonth = new Map(actuals.map((a) => [a.month, a]));
   const currentMonthKey = new Date().toISOString().slice(0, 7);
   const actualNetworth: { month: string; total: number }[] = [];
@@ -208,6 +233,8 @@ export default async function Home({
       actualNetworth.push({ month: m, total: todayNw });
     } else if (snap != null && snap > 0) {
       actualNetworth.push({ month: m, total: snap });
+    } else if ((dailyByMonth.get(m) ?? 0) > 0) {
+      actualNetworth.push({ month: m, total: dailyByMonth.get(m)! });
     } else if (a) {
       // No snapshot and not current: estimate from todayNw backwards by subtracting future cash flow
       // (only works if we already have cumulative actuals — for forward months past today we skip)

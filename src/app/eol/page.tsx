@@ -18,7 +18,7 @@ export default async function EolPage({
 
   const { data: workspaces } = await supabase
     .from("workspaces")
-    .select("id, name, base_currency")
+    .select("id, name, base_currency, usd_to_thb")
     .order("name");
   if (!workspaces || workspaces.length === 0) redirect("/");
 
@@ -44,6 +44,7 @@ export default async function EolPage({
           workspaceId={active.id}
           initialConfig={config}
           currency={active.base_currency}
+          usdToThb={Number(active.usd_to_thb ?? 32.33)}
         />
       </main>
     </AppShell>

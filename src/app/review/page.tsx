@@ -115,11 +115,16 @@ export default async function ReviewPage({
   const forecastMap = new Map(forecastRows.map((r) => [r.month, r]));
 
   // Net worth snapshots — first/last per month for delta
-  const { data: snapshotRows } = await supabase
-    .from("networth_snapshots")
-    .select("recorded_at, total_value")
-    .eq("workspace_id", active.id)
-    .order("recorded_at");
+  // Paged: one daily row per workspace passes the 1000-row cap in under 3 years.
+  const snapshotRows = await fetchAllRows((from, to) =>
+    supabase
+      .from("networth_snapshots")
+      .select("recorded_at, total_value")
+      .eq("workspace_id", active.id)
+      .order("recorded_at")
+      .order("id")
+      .range(from, to)
+  );
   const monthSnapshots = new Map<string, { first: number; last: number }>();
   for (const s of snapshotRows ?? []) {
     const m = String(s.recorded_at).slice(0, 7);

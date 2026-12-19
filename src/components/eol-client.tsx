@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import {
   calculateEol,
+  sharePriceFx,
   DEFAULT_EOL_SETTINGS,
   type EolConfig,
   type EolRowInput,
@@ -54,10 +55,12 @@ export function EolClient({
   workspaceId,
   initialConfig,
   currency,
+  usdToThb,
 }: {
   workspaceId: string;
   initialConfig: EolConfig;
   currency: string;
+  usdToThb: number;
 }) {
   const [settings, setSettings] = useState<EolConfig>({
     ...DEFAULT_EOL_SETTINGS,
@@ -101,8 +104,10 @@ export function EolClient({
   const calc = useMemo<EolCalcRow[]>(() => {
     const endYear = settings.birthYear + settings.endAge;
     const trimmed = rows.filter((r) => r.year <= endYear);
-    return calculateEol({ ...settings, rows: trimmed });
-  }, [settings, rows]);
+    // Share prices are entered in sharePriceCurrency (e.g. USD); income is in the base currency.
+    const fx = sharePriceFx(settings.sharePriceCurrency, currency, usdToThb);
+    return calculateEol({ ...settings, rows: trimmed }, fx);
+  }, [settings, rows, currency, usdToThb]);
 
   const peakNW = Math.max(...calc.map((r) => r.netWorth));
   const finalNW = calc[calc.length - 1]?.netWorth ?? 0;

@@ -75,6 +75,43 @@ export default async function StatementsPage({
     ? categoriesByTxType(projectionConfig)
     : {};
 
+  // Daily job status. The 09:00 price job writes one net worth snapshot per
+  // workspace each run, so the newest snapshot is its last successful run.
+  // The 10:00 unlock job stamps last_run_at on each Gmail connection.
+  const { data: lastSnap } = await supabase
+    .from("networth_snapshots")
+    .select("recorded_at")
+    .order("recorded_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const priceJobLastRun = (lastSnap?.recorded_at as string | undefined) ?? null;
+  const unlockJobLastRun =
+    (googleConnections ?? [])
+      .map((c) => c.last_run_at as string | null)
+      .filter((d): d is string => !!d)
+      .sort()
+      .pop() ?? null;
+  const jobs = [
+    { label: "09:00 price refresh", at: priceJobLastRun },
+    { label: "10:00 statement unlock", at: unlockJobLastRun },
+  ].map((j) => {
+    const hours = j.at ? (Date.now() - Date.parse(j.at)) / 3_600_000 : null;
+    return {
+      ...j,
+      // A daily job that hasn't run for 36 hours has missed at least one run.
+      late: hours == null || hours > 36,
+      text: j.at
+        ? new Date(j.at).toLocaleString("en-GB", {
+            timeZone: "Asia/Bangkok",
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : "never",
+    };
+  });
+
   const { data: recentTx } = await supabase
     .from("transactions")
     .select("id, occurred_at, description, amount, currency, direction, category, workspace_id")
@@ -90,6 +127,17 @@ export default async function StatementsPage({
       </header>
 
       <main className="flex-1 px-6 py-8 max-w-5xl w-full mx-auto">
+        <section className="mb-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 px-5 py-3 text-xs">
+          <h2 className="font-semibold mb-1">Daily jobs (Bangkok time)</h2>
+          <ul className="space-y-0.5">
+            {jobs.map((j) => (
+              <li key={j.label} className={j.late ? "text-red-500" : "text-zinc-500"}>
+                {j.label}: last ran {j.text}
+                {j.late ? " (missed its last run)" : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
         <GmailImportPanel
           connections={(googleConnections ?? []) as GoogleConnectionView[]}
           recent={(statementImports ?? []) as StatementImportView[]}

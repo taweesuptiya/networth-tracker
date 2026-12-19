@@ -58,11 +58,13 @@ async function loadPdfjs() {
 }
 
 async function pdfHeaderHasEncrypt(buf: ArrayBuffer): Promise<boolean> {
-  const tail = new Uint8Array(buf, Math.max(0, buf.byteLength - 8192));
+  // Scan the whole file: in some PDFs (e.g. "linearized" ones) the /Encrypt
+  // entry sits near the start, not in the last few KB.
+  const bytes = new Uint8Array(buf);
   const needle = new TextEncoder().encode("/Encrypt");
-  outer: for (let i = 0; i <= tail.length - needle.length; i++) {
+  outer: for (let i = 0; i <= bytes.length - needle.length; i++) {
     for (let j = 0; j < needle.length; j++) {
-      if (tail[i + j] !== needle[j]) continue outer;
+      if (bytes[i + j] !== needle[j]) continue outer;
     }
     return true;
   }

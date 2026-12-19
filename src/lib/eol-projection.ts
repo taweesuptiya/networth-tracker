@@ -77,7 +77,19 @@ export function initRows(settings: EolSettings): EolRowInput[] {
   return rows;
 }
 
-export function calculateEol(config: EolConfig): EolCalcRow[] {
+// Rate that turns one unit of the share price currency into the base currency.
+// Only USD and THB are known (same as lib/money.ts); anything else is taken as is.
+export function sharePriceFx(shareCurrency: string, baseCurrency: string, usdToThb: number): number {
+  const from = (shareCurrency || baseCurrency).toUpperCase();
+  const to = baseCurrency.toUpperCase();
+  if (from === to) return 1;
+  if (from === "USD" && to === "THB") return usdToThb;
+  if (from === "THB" && to === "USD") return usdToThb > 0 ? 1 / usdToThb : 1;
+  return 1;
+}
+
+// shareFx converts sharePrice (in sharePriceCurrency) into the base currency.
+export function calculateEol(config: EolConfig, shareFx = 1): EolCalcRow[] {
   const { returnRate, liabRate, defaultTaxRate, defaultMonthlyCoL, colGrowthRate } = config;
   let nw = config.startNW;
   let liab = config.startLiabilities;
@@ -88,7 +100,7 @@ export function calculateEol(config: EolConfig): EolCalcRow[] {
     const age = row.year - config.birthYear;
 
     const passive = nw * (returnRate / 100);
-    const stockValue = row.sharesVested * row.sharePrice;
+    const stockValue = row.sharesVested * row.sharePrice * shareFx;
     const active = row.monthlySalary * 12 + row.cashBonus + stockValue;
     const total = active + passive;
     const passivePct = total > 0 ? (passive / total) * 100 : 0;

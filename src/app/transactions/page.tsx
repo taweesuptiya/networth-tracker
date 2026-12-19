@@ -41,8 +41,7 @@ export default async function TransactionsPage({
         .eq("workspace_id", active.id)
         .order("occurred_at", { ascending: false })
         .order("id")
-        .range(from, to),
-    { max: 5000 }
+        .range(from, to)
   );
   const txs: Tx[] = (txData ?? []).map((t) => ({
     ...t,
