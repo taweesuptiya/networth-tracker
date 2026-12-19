@@ -5,10 +5,13 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { fetchPriceForSource, fetchUsdToThb } from "@/lib/prices";
+import { fetchUsdToThb } from "@/lib/prices";
+import { refreshAssetPrices } from "@/lib/price-refresh";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+// Run close to Thailand: Finnomena has been refusing requests from the default US region.
+export const preferredRegion = "sin1";
 
 export async function GET(request: Request) {
   const auth = request.headers.get("authorization");
@@ -25,28 +28,13 @@ export async function GET(request: Request) {
 
   const { data: assets } = await admin
     .from("assets")
-    .select("id, symbol, price_source")
+    .select("id, name, symbol, price_source")
     .neq("price_source", "manual");
 
-  let ok = 0;
-  let fail = 0;
-  for (const a of assets ?? []) {
-    const r = await fetchPriceForSource(a.price_source, a.symbol);
-    if ("error" in r) {
-      fail++;
-      continue;
-    }
-    await admin
-      .from("assets")
-      .update({ price_per_unit: r.price, updated_at: new Date().toISOString() })
-      .eq("id", a.id);
-    await admin.from("price_history").insert({
-      asset_id: a.id,
-      price: r.price,
-      currency: r.currency,
-    });
-    ok++;
-  }
+  const priceResults = await refreshAssetPrices(admin, assets ?? []);
+  const ok = priceResults.filter((r) => r.ok).length;
+  const fail = priceResults.length - ok;
+  const failures = priceResults.filter((r) => !r.ok).map((r) => `${r.name}: ${r.error}`);
 
   const fx = await fetchUsdToThb();
   if (fx) {
@@ -112,5 +100,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok, fail, fx });
+  return NextResponse.json({ ok, fail, failures, fx });
 }
