@@ -169,21 +169,41 @@ export default async function ReviewPage({
   const months = Array.from(allMonths).sort().reverse();
 
   // Spending pattern alerts — flag months with expense > 1.25× rolling 3-month average
+  const monthlyByKey = new Map(monthly.map((x) => [x.month, x]));
   const spendingAlerts = new Map<string, boolean>();
+  // also track which category spiked
+  const spendingAlertCategory = new Map<string, string | null>();
   {
     const monthsAscForAlert = [...months].sort();
     for (let i = 0; i < monthsAscForAlert.length; i++) {
       const m = monthsAscForAlert[i];
-      const actual = monthly.find((x) => x.month === m);
+      const actual = monthlyByKey.get(m);
       if (!actual || actual.expense === 0) continue;
       const prevSlice = monthsAscForAlert
         .slice(Math.max(0, i - 3), i)
-        .map((pm) => monthly.find((x) => x.month === pm)?.expense ?? 0)
+        .map((pm) => monthlyByKey.get(pm)?.expense ?? 0)
         .filter((e) => e > 0);
       if (prevSlice.length < 2) continue;
       const avg = prevSlice.reduce((s, e) => s + e, 0) / prevSlice.length;
       if (avg > 0 && actual.expense > avg * 1.25) {
         spendingAlerts.set(m, true);
+        // Find which category contributed most to the spike
+        const prevCatAvg = new Map<string, number>();
+        const prevMonths = monthsAscForAlert.slice(Math.max(0, i - 3), i);
+        for (const pm of prevMonths) {
+          const pa = monthlyByKey.get(pm);
+          if (!pa) continue;
+          for (const [cat, v] of pa.expense_by_category) {
+            prevCatAvg.set(cat, (prevCatAvg.get(cat) ?? 0) + v / prevMonths.length);
+          }
+        }
+        let topCat: string | null = null;
+        let topDelta = 0;
+        for (const [cat, v] of actual.expense_by_category) {
+          const delta = v - (prevCatAvg.get(cat) ?? 0);
+          if (delta > topDelta) { topDelta = delta; topCat = cat; }
+        }
+        spendingAlertCategory.set(m, topCat);
       }
     }
   }
@@ -335,7 +355,7 @@ export default async function ReviewPage({
           </p>
         ) : (
           months.map((m) => {
-            const actual = monthly.find((x) => x.month === m);
+            const actual = monthlyByKey.get(m);
             const budget = budgetMap.get(m);
             const forecast = forecastMap.get(m);
             const snap = monthSnapshots.get(m);
@@ -398,9 +418,13 @@ export default async function ReviewPage({
                     {spendingAlerts.get(m) && (
                       <span
                         className="text-[9px] uppercase tracking-wider text-oxblood border border-oxblood/50 rounded px-1 py-0.5"
-                        title="Spending was more than 25% above the previous 3-month average"
+                        title={
+                          spendingAlertCategory.get(m)
+                            ? `Spending 25%+ above avg · spike: ${spendingAlertCategory.get(m)}`
+                            : "Spending was more than 25% above the previous 3-month average"
+                        }
                       >
-                        ↑ high spend
+                        ↑ {spendingAlertCategory.get(m) ?? "high spend"}
                       </span>
                     )}
                   </div>

@@ -100,7 +100,9 @@ export async function GET(request: Request) {
           units: a.units ?? null,
           value,
           currency: a.currency,
-          source: a.price_source as string,
+          source: (["yahoo", "finnomena", "estimated"].includes(a.price_source as string)
+            ? a.price_source
+            : "manual") as string,
         };
       })
       .filter((r) => r.value > 0);

@@ -14,6 +14,11 @@ import { valueInBase, convertCurrency, formatMoney } from "@/lib/money";
 import { loadProjectionConfig } from "@/app/actions/projection";
 import { project, projectMarriage, isMarriageConfig, type MonthRow } from "@/lib/projection";
 import { aggregateMonthly } from "@/lib/tx-rules";
+import { GoalTracker, type Goal, type AssetSummary } from "@/components/goal-tracker";
+import { PortfolioHistoryChart } from "@/components/portfolio-history-chart";
+import { CashflowCalendar } from "@/components/cashflow-calendar";
+import { projectRecurring } from "@/lib/recurring";
+import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 
 export default async function Home({
   searchParams,
@@ -168,10 +173,19 @@ export default async function Home({
   // subtracting subsequent cash flow as a fallback estimate.
   const { data: massRows } = await supabase
     .from("monthly_asset_snapshots")
-    .select("month, value, currency")
-    .eq("workspace_id", active.id);
+    .select("month, asset_id, value, currency")
+    .eq("workspace_id", active.id)
+    .order("month");
+  const { rows: monthlySnaps, filledMonths } = fillSnapshotGaps(
+    (massRows ?? []).map((r) => ({
+      month: String(r.month),
+      asset_id: String(r.asset_id),
+      value: Number(r.value),
+      currency: String(r.currency),
+    }))
+  );
   const investmentByMonth = new Map<string, number>();
-  for (const r of massRows ?? []) {
+  for (const r of monthlySnaps) {
     const m = String(r.month).slice(0, 7);
     const raw = Number(r.value);
     const converted =
@@ -312,6 +326,66 @@ export default async function Home({
     .filter((m) => m.month !== null)
     .slice(0, 4) as { amount: number; month: string }[];
 
+  // Change since last month's snapshot. Only shown when that snapshot covers
+  // every holding; a partial one would look like a huge jump.
+  const prevMonthKey = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1))
+    .toISOString()
+    .slice(0, 7);
+  const prevMonthAssets = new Set(
+    (massRows ?? [])
+      .filter((r) => String(r.month).startsWith(prevMonthKey))
+      .map((r) => String(r.asset_id))
+  );
+  const prevMonthComplete = assets.every(
+    (a) => prevMonthAssets.has(a.id) || valueInBase(a, baseCurrency, usdToThb) <= 0
+  );
+  const prevMonthNw = prevMonthComplete ? (investmentByMonth.get(prevMonthKey) ?? 0) : 0;
+  const nwChangeAmt = prevMonthNw > 0 ? total - prevMonthNw : null;
+  const nwChangePct = prevMonthNw > 0 ? (nwChangeAmt! / prevMonthNw) * 100 : null;
+
+  // Goals
+  const { data: goalsData } = await supabase
+    .from("goals")
+    .select("id, name, description, target_amount, target_date, asset_id")
+    .eq("workspace_id", active.id)
+    .order("created_at");
+  const goals: Goal[] = (goalsData ?? []).map((g) => ({
+    ...g,
+    target_amount: Number(g.target_amount),
+  }));
+
+  // Asset summaries for goal linking (id, name, value in base currency)
+  const assetSummaries: AssetSummary[] = assets.map((a) => ({
+    id: a.id,
+    name: a.name,
+    value: valueInBase(a, baseCurrency, usdToThb),
+  }));
+
+  // Average monthly net savings (last 12 months with income data)
+  const monthsWithIncome = actuals.filter((a) => a.income > 0).slice(-12);
+  const avgMonthlySavings =
+    monthsWithIncome.length > 0
+      ? monthsWithIncome.reduce((s, a) => s + (a.income - a.expense), 0) /
+        monthsWithIncome.length
+      : 0;
+
+  // Cash flow card — monthly bills and income projected from the last 90 days
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const recentTxs = await fetchAllRows((from, to) =>
+    supabase
+      .from("transactions")
+      .select("occurred_at, description, amount, direction, tx_type, category")
+      .eq("workspace_id", active.id)
+      .gte("occurred_at", ninetyDaysAgo)
+      .order("occurred_at")
+      .order("id")
+      .range(from, to)
+  );
+  const projectedItems = projectRecurring(recentTxs, todayIso);
+
   // Current month metrics
   const currentMonth = new Date().toISOString().slice(0, 7);
   const thisMonth = actuals.find((a) => a.month === currentMonth);
@@ -377,7 +451,24 @@ export default async function Home({
                   {totalCost > 0 ? fmt(totalCost) : "—"}
                 </p>
               </div>
-              {totalGain != null && (
+              {nwChangePct != null ? (
+                <div className="text-right">
+                  <p className="text-[10px] uppercase tracking-wider text-ink-faint">
+                    vs last month
+                  </p>
+                  <p
+                    className={`font-mono text-base mt-0.5 ${
+                      nwChangePct >= 0 ? "text-jade-bright" : "text-oxblood-bright"
+                    }`}
+                  >
+                    {nwChangePct >= 0 ? "+" : ""}
+                    {nwChangePct.toFixed(1)}%
+                    <span className="text-xs text-ink-faint ml-1">
+                      ({nwChangeAmt! >= 0 ? "+" : "−"}{fmt(Math.abs(nwChangeAmt!))})
+                    </span>
+                  </p>
+                </div>
+              ) : totalGain != null ? (
                 <div className="text-right">
                   <p className="text-[10px] uppercase tracking-wider text-ink-faint">
                     Unrealized
@@ -395,7 +486,7 @@ export default async function Home({
                     </span>
                   </p>
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -446,6 +537,32 @@ export default async function Home({
               </span>
             </div>
             <AllocationChart data={allocation} baseCurrency={baseCurrency} />
+          </div>
+        </section>
+
+        {/* PORTFOLIO HISTORY + CASH FLOW CALENDAR */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+          <div className="lg:col-span-2 card-surface rounded-2xl p-5">
+            <div className="flex items-baseline justify-between mb-4">
+              <h2 className="display italic text-xl leading-none">Portfolio History</h2>
+              <span className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+                by asset type · {baseCurrency}
+              </span>
+            </div>
+            <PortfolioHistoryChart
+              snapshots={monthlySnaps}
+              filledMonths={filledMonths}
+              assets={assets.map((a) => ({ id: a.id, name: a.name, type: a.type }))}
+              baseCurrency={baseCurrency}
+              usdToThb={usdToThb}
+            />
+          </div>
+          <div className="card-surface rounded-2xl p-5">
+            <CashflowCalendar
+              items={projectedItems}
+              baseCurrency={baseCurrency}
+              currentMonth={todayIso.slice(0, 7)}
+            />
           </div>
         </section>
 
@@ -580,6 +697,20 @@ export default async function Home({
             </div>
           </section>
         )}
+
+        {/* GOALS */}
+        <section className="mb-6">
+          <div className="card-surface rounded-2xl p-5">
+            <GoalTracker
+              workspaceId={active.id}
+              goals={goals}
+              assets={assetSummaries}
+              currentNetworth={total}
+              baseCurrency={baseCurrency}
+              avgMonthlySavings={avgMonthlySavings}
+            />
+          </div>
+        </section>
 
         {/* HOLDINGS */}
         <section>
