@@ -57,7 +57,7 @@ export function QuickAddButton({
           tx_type: txType as "income" | "expense" | "transfer" | "cc_payment" | "reimbursement" | "asset_buy",
           category: category.trim() || null,
         },
-      ]);
+      ], { skipDuplicateCheck: true });
       if (result.error) {
         setError(result.error);
         return;

@@ -313,7 +313,8 @@ export function StatementUploader({
       });
     if (txs.length === 0) return;
     startCommit(async () => {
-      const res = await commitTransactions(workspaceId, txs);
+      // Rows flagged as duplicates start unticked; a ticked one is a real row you chose to keep.
+      const res = await commitTransactions(workspaceId, txs, { skipDuplicateCheck: true });
       if (res.error) setError(res.error);
       else {
         setCommitted(res.count);

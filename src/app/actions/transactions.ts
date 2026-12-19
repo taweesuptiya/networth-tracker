@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 export type TxType =
   | "auto"
@@ -42,36 +43,58 @@ export async function checkForDuplicates(
   const dates = candidates.map((c) => c.occurred_at).sort();
   const from = dates[0];
   const to = dates[dates.length - 1];
-  const { data: existing } = await supabase
-    .from("transactions")
-    .select("occurred_at, amount, direction")
-    .eq("workspace_id", workspaceId)
-    .gte("occurred_at", from)
-    .lte("occurred_at", to)
-    .limit(10000);
-  const existingKeys = new Set(
-    (existing ?? []).map((e) =>
-      dupKey({
-        occurred_at: String(e.occurred_at),
-        amount: Number(e.amount),
-        direction: String(e.direction),
-      })
-    )
+  // Paged: a single request stops at 1000 rows, whatever .limit() says.
+  const existing = await fetchAllRows<{ occurred_at: string; amount: number; direction: string }>(
+    (f, t) =>
+      supabase
+        .from("transactions")
+        .select("occurred_at, amount, direction")
+        .eq("workspace_id", workspaceId)
+        .gte("occurred_at", from)
+        .lte("occurred_at", to)
+        .order("occurred_at")
+        .order("id")
+        .range(f, t)
   );
-  return candidates.map((c) => existingKeys.has(dupKey(c)));
+  // Count stored rows per key. Each stored row can only cover one candidate,
+  // so two real purchases of the same amount on the same day aren't both
+  // marked as duplicates of one stored row.
+  const remaining = new Map<string, number>();
+  for (const e of existing) {
+    const k = dupKey({
+      occurred_at: String(e.occurred_at),
+      amount: Number(e.amount),
+      direction: String(e.direction),
+    });
+    remaining.set(k, (remaining.get(k) ?? 0) + 1);
+  }
+  return candidates.map((c) => {
+    const k = dupKey(c);
+    const n = remaining.get(k) ?? 0;
+    if (n <= 0) return false;
+    remaining.set(k, n - 1);
+    return true;
+  });
 }
 
-export async function commitTransactions(workspaceId: string, txs: CommitTx[]) {
+export async function commitTransactions(
+  workspaceId: string,
+  txs: CommitTx[],
+  opts: { skipDuplicateCheck?: boolean } = {}
+) {
   const supabase = await createClient();
 
-  // Server-side dedupe
+  // Server-side dedupe. Skipped when the person already reviewed the rows
+  // (Upload page, where flagged rows start unticked) or typed one in (Quick add).
   const candidates = txs.map((t) => ({
     occurred_at: t.occurred_at,
     amount: t.amount,
     direction: t.direction,
     description: t.description,
   }));
-  const dupFlags = await checkForDuplicates(workspaceId, candidates);
+  const dupFlags = opts.skipDuplicateCheck
+    ? candidates.map(() => false)
+    : await checkForDuplicates(workspaceId, candidates);
   const filtered = txs.filter((_, i) => !dupFlags[i]);
   const skipped = txs.length - filtered.length;
 
