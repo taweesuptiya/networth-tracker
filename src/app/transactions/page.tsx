@@ -37,7 +37,7 @@ export default async function TransactionsPage({
     (from, to) =>
       supabase
         .from("transactions")
-        .select("id, occurred_at, description, amount, currency, direction, tx_type, category, account_id")
+        .select("id, occurred_at, description, amount, currency, direction, tx_type, category, account_id, needs_review, review_reason, principal_amount")
         .eq("workspace_id", active.id)
         .order("occurred_at", { ascending: false })
         .order("id")
@@ -47,6 +47,7 @@ export default async function TransactionsPage({
     ...t,
     occurred_at: String(t.occurred_at),
     amount: Number(t.amount),
+    principal_amount: t.principal_amount == null ? null : Number(t.principal_amount),
   })) as Tx[];
 
   // Load all accounts across workspaces so the name lookup works for any

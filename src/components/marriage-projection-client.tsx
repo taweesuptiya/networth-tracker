@@ -17,6 +17,8 @@ const fmt = (n: number) =>
   Math.round(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
 type ActualMonth = {
+  // income - expense - money moved to your other accounts
+  net?: number;
   month: string;
   income: number;
   expense: number;
@@ -329,7 +331,7 @@ function MarriageProjectionTable({
   for (const r of rows) {
     const a = actualMap.get(r.month);
     if (a) {
-      runningSaving += a.income - a.expense;
+      runningSaving += (a.net ?? a.income - a.expense);
       actualSavingByMonth.set(r.month, runningSaving);
     }
   }
@@ -482,7 +484,7 @@ function MarriageProjectionTable({
               label="↳ Actual (Income − Expense)"
               values={visible.map((r) => {
                 const a = actualMap.get(r.month);
-                return a ? a.income - a.expense : 0;
+                return a ? (a.net ?? a.income - a.expense) : 0;
               })}
               muted
             />

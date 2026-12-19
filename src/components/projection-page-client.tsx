@@ -23,6 +23,7 @@ export function ProjectionPageClient({
   workspaceId: string;
   initialConfig: ProjectionConfig;
   actuals: {
+    net?: number;
     month: string;
     income: number;
     expense: number;
@@ -95,7 +96,7 @@ export function ProjectionPageClient({
       actualSavingByMonth.set(m, balance);
       if (i > 0) {
         const a = actualsByMonth.get(m)!;
-        balance = balance - (a.income - a.expense);
+        balance = balance - (a.net ?? a.income - a.expense);
       }
     }
   } else {
@@ -104,7 +105,7 @@ export function ProjectionPageClient({
     for (const r of rows) {
       const a = actualsByMonth.get(r.month);
       if (a) {
-        runningSaving += a.income - a.expense;
+        runningSaving += (a.net ?? a.income - a.expense);
         actualSavingByMonth.set(r.month, runningSaving);
       }
     }
@@ -115,7 +116,7 @@ export function ProjectionPageClient({
   for (const r of rows) {
     const a = actualsByMonth.get(r.month);
     if (a) {
-      runningActual += a.income - a.expense;
+      runningActual += (a.net ?? a.income - a.expense);
       actualNetworth.push({ month: r.month, total: runningActual });
     }
   }

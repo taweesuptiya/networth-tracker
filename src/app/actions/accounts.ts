@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { defaultRules } from "@/lib/tx-rules";
+import { defaultRules, type TxKind } from "@/lib/tx-rules";
 
 export async function createAccount(input: {
   workspace_id: string;
@@ -46,8 +46,14 @@ export async function createRule(input: {
   match_type: "contains" | "regex";
   applies_to_account_type: "all" | "savings" | "credit_card" | "cash";
   applies_to_direction: "all" | "credit" | "debit";
-  set_tx_type: "income" | "expense" | "transfer" | "transfer_in" | "asset_buy" | "cc_payment" | "cc_payment_received" | "reimbursement";
+  set_tx_type: TxKind;
   set_category: string | null;
+  min_amount?: number | null;
+  max_amount?: number | null;
+  target_workspace_id?: string | null;
+  split_principal?: boolean;
+  flag_review?: boolean;
+  note?: string | null;
 }) {
   const supabase = await createClient();
   const { error } = await supabase.from("tx_rules").insert({ ...input, enabled: true });
@@ -79,6 +85,36 @@ export async function seedDefaultRules(workspaceId: string) {
   const supabase = await createClient();
   const rows = defaultRules.map((r) => ({ ...r, workspace_id: workspaceId, enabled: true }));
   const { error } = await supabase.from("tx_rules").insert(rows);
+  if (error) return { error: error.message };
+  revalidatePath("/accounts");
+  return { error: null };
+}
+
+export async function saveCategoryAlias(workspaceId: string, alias: string, category: string) {
+  const supabase = await createClient();
+  const a = alias.trim();
+  const c = category.trim();
+  if (!a || !c) return { error: "Both names are needed" };
+  // One alias per spelling (any capitals): replace an older mapping.
+  const { data: old } = await supabase
+    .from("category_aliases")
+    .select("id, alias")
+    .eq("workspace_id", workspaceId);
+  const same = (old ?? []).filter((r) => String(r.alias).trim().toLowerCase() === a.toLowerCase());
+  if (same.length > 0) {
+    await supabase.from("category_aliases").delete().in("id", same.map((r) => r.id));
+  }
+  const { error } = await supabase
+    .from("category_aliases")
+    .insert({ workspace_id: workspaceId, alias: a, category: c });
+  if (error) return { error: error.message };
+  revalidatePath("/accounts");
+  return { error: null };
+}
+
+export async function deleteCategoryAlias(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("category_aliases").delete().eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/accounts");
   return { error: null };

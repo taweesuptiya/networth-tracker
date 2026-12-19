@@ -45,6 +45,12 @@ export default async function AccountsPage({
     .order("priority");
   const rules: Rule[] = (ruleRows ?? []) as Rule[];
 
+  const { data: aliasRows } = await supabase
+    .from("category_aliases")
+    .select("id, alias, category")
+    .eq("workspace_id", active.id)
+    .order("alias");
+
   return (
     <AppShell userEmail={user.email ?? null}>
       <header className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-6 py-4">
@@ -59,7 +65,12 @@ export default async function AccountsPage({
           workspaceId={active.id}
           initial={(active as { ai_categorization_instructions?: string }).ai_categorization_instructions ?? ""}
         />
-        <RulesManager workspaceId={active.id} rules={rules} />
+        <RulesManager
+          workspaceId={active.id}
+          rules={rules}
+          workspaces={workspaces.map((w) => ({ id: w.id as string, name: w.name as string }))}
+          aliases={(aliasRows ?? []) as { id: string; alias: string; category: string }[]}
+        />
       </main>
     </AppShell>
   );

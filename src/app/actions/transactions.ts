@@ -4,17 +4,10 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { flagDuplicates } from "@/lib/duplicates";
+import type { TxKind } from "@/lib/tx-rules";
+import { findMoveOut, linkCardPayments, linkOrCreateMoveIn, releaseLinked } from "@/lib/moves/link";
 
-export type TxType =
-  | "auto"
-  | "income"
-  | "expense"
-  | "transfer"
-  | "transfer_in"
-  | "cc_payment"
-  | "cc_payment_received"
-  | "reimbursement"
-  | "asset_buy";
+export type TxType = TxKind;
 
 export type CommitTx = {
   occurred_at: string;
@@ -29,6 +22,10 @@ export type CommitTx = {
   target_workspace_id?: string | null;
   target_asset_id?: string | null;
   units_delta?: number | null;
+  // Rules v2
+  principal_amount?: number | null;
+  needs_review?: boolean;
+  review_reason?: string | null;
 };
 
 export async function checkForDuplicates(
@@ -88,8 +85,24 @@ export async function commitTransactions(
     return { error: null, count: 0, skipped, paired: 0, asset_updates: 0 };
   }
 
+  // Money in that matches a transfer out already recorded in one of your
+  // workspaces (pointing here) is that move: record it as money moved in,
+  // linked to the transfer out, not as income.
+  const { data: wsRows } = await supabase.from("workspaces").select("id");
+  const wsIds = (wsRows ?? []).map((w) => w.id as string);
+  const taken = new Set<string>();
+  const moveOutFor: (string | null)[] = [];
+  for (const t of filtered) {
+    let hit: string | null = null;
+    if (t.direction === "credit" && (t.tx_type ?? "auto") !== "transfer_in" && ["auto", "income"].includes(t.tx_type ?? "auto")) {
+      hit = await findMoveOut(supabase, workspaceId, { occurred_at: t.occurred_at, amount: t.amount }, wsIds, taken);
+      if (hit) taken.add(hit);
+    }
+    moveOutFor.push(hit);
+  }
+
   // Insert source rows in source workspace, capture inserted IDs in input order.
-  const sourceRows = filtered.map((t) => ({
+  const sourceRows = filtered.map((t, i) => ({
     workspace_id: workspaceId,
     occurred_at: t.occurred_at,
     description: t.description,
@@ -97,11 +110,15 @@ export async function commitTransactions(
     currency: t.currency,
     direction: t.direction,
     category: t.category ?? null,
-    tx_type: t.tx_type ?? "auto",
+    tx_type: moveOutFor[i] ? "transfer_in" : t.tx_type ?? "auto",
     account_id: t.account_id ?? null,
     target_workspace_id: t.target_workspace_id ?? null,
     target_asset_id: t.target_asset_id ?? null,
     units_delta: t.units_delta ?? null,
+    linked_tx_id: moveOutFor[i],
+    principal_amount: t.principal_amount ?? null,
+    needs_review: moveOutFor[i] ? false : !!t.needs_review,
+    review_reason: moveOutFor[i] ? null : t.review_reason ?? null,
   }));
 
   const { error: insErr, data: inserted } = await supabase
@@ -122,43 +139,36 @@ export async function commitTransactions(
     const sourceId = inserted[i]?.id as string | undefined;
     if (!sourceId) continue;
 
-    // Cross-workspace transfer → create paired transfer_in row
+    // Money in that matched a transfer out: point the transfer out back here.
+    if (moveOutFor[i]) {
+      await supabase.from("transactions").update({ linked_tx_id: sourceId }).eq("id", moveOutFor[i]!);
+      paired++;
+    }
+
+    // Transfer out to another workspace: link to its money-in row, or create it.
     if (t.tx_type === "transfer" && t.target_workspace_id) {
-      // Verify target workspace owned by user (RLS will also enforce, but explicit check is clearer)
-      const { data: ws } = await supabase
-        .from("workspaces")
-        .select("id")
-        .eq("id", t.target_workspace_id)
-        .maybeSingle();
-      if (!ws) {
+      if (!wsIds.includes(t.target_workspace_id)) {
         errors.push(`Target workspace ${t.target_workspace_id} not found / not yours`);
         continue;
       }
-      const { data: pair, error: pairErr } = await supabase
-        .from("transactions")
-        .insert({
-          workspace_id: t.target_workspace_id,
+      const res = await linkOrCreateMoveIn(
+        supabase,
+        {
+          id: sourceId,
+          workspace_id: workspaceId,
           occurred_at: t.occurred_at,
           description: t.description,
           amount: t.amount,
           currency: t.currency,
-          direction: "credit",
           category: t.category ?? null,
-          tx_type: "transfer_in",
-          account_id: t.account_id ?? null, // preserve source account so Marriage can see "from KBANK"
-          linked_tx_id: sourceId,
-        })
-        .select("id")
-        .single();
-      if (pairErr || !pair) {
-        errors.push(`Pair insert failed: ${pairErr?.message}`);
+          account_id: t.account_id ?? null,
+        },
+        t.target_workspace_id
+      );
+      if (res === "failed") {
+        errors.push("Pair insert failed");
         continue;
       }
-      // Back-link source row to pair
-      await supabase
-        .from("transactions")
-        .update({ linked_tx_id: pair.id })
-        .eq("id", sourceId);
       paired++;
     }
 
@@ -181,6 +191,11 @@ export async function commitTransactions(
     }
   }
 
+  // Card bill payments: bank side and card side become one linked move.
+  paired += await linkCardPayments(
+    supabase,
+    inserted.map((r) => r.id as string)
+  );
   revalidatePath("/statements");
   revalidatePath("/transactions");
   revalidatePath("/projection");
@@ -217,7 +232,9 @@ export async function updateTransaction(
     .eq("id", id)
     .maybeSingle();
 
-  const { error } = await supabase.from("transactions").update(patch).eq("id", id);
+  // Choosing a type yourself sorts the row off "Needs a look".
+  const fullPatch = patch.tx_type ? { ...patch, needs_review: false, review_reason: null } : patch;
+  const { error } = await supabase.from("transactions").update(fullPatch).eq("id", id);
   if (error) return { error: error.message };
 
   // Mirror amount/date changes to paired leg
@@ -231,15 +248,12 @@ export async function updateTransaction(
     }
   }
 
-  // If tx_type changed away from transfer/transfer_in, drop the orphan pair
-  if (
-    current &&
-    current.linked_tx_id &&
-    patch.tx_type &&
-    patch.tx_type !== "transfer" &&
-    patch.tx_type !== "transfer_in"
-  ) {
-    await supabase.from("transactions").delete().eq("id", current.linked_tx_id);
+  // If the row stops being a move, its other side is released: an app-made
+  // twin goes, a row from the other statement stays and needs a look.
+  const MOVES = ["transfer", "transfer_in", "cc_payment", "cc_payment_received"];
+  if (current && current.linked_tx_id && patch.tx_type && !MOVES.includes(patch.tx_type)) {
+    await supabase.from("transactions").update({ linked_tx_id: null }).eq("id", id);
+    await releaseLinked(supabase, [current.linked_tx_id as string]);
   }
 
   revalidatePath("/transactions");
@@ -272,7 +286,12 @@ export async function deleteTransactions(ids: string[]) {
           .eq("id", r.target_asset_id);
       }
     }
-    if (r.linked_tx_id) allToDelete.add(r.linked_tx_id as string);
+  }
+  // Linked rows: an app-made twin goes too; a row from another statement stays.
+  const linkedIds = (rows ?? []).map((r) => r.linked_tx_id as string | null).filter((x): x is string => !!x);
+  if (linkedIds.length) {
+    await supabase.from("transactions").update({ linked_tx_id: null }).in("id", ids);
+    await releaseLinked(supabase, linkedIds, allToDelete);
   }
 
   const { error, data } = await supabase
@@ -298,7 +317,8 @@ export async function bulkUpdateTransactions(
   // Same as updateTransaction: a row that stops being a transfer loses its
   // twin in the other workspace. Read the links before changing the type.
   const leavingTransfer =
-    patch.tx_type != null && patch.tx_type !== "transfer" && patch.tx_type !== "transfer_in";
+    patch.tx_type != null &&
+    !["transfer", "transfer_in", "cc_payment", "cc_payment_received"].includes(patch.tx_type);
   let twinIds: string[] = [];
   if (leavingTransfer) {
     const { data: linked } = await supabase
@@ -312,15 +332,16 @@ export async function bulkUpdateTransactions(
       .filter((id) => id && !selected.has(id));
   }
 
+  const fullPatch = patch.tx_type ? { ...patch, needs_review: false, review_reason: null } : patch;
   const { error, data } = await supabase
     .from("transactions")
-    .update(patch)
+    .update(leavingTransfer ? { ...fullPatch, linked_tx_id: null } : fullPatch)
     .in("id", ids)
     .select("id");
   if (error) return { error: error.message, count: 0 };
 
   if (twinIds.length > 0) {
-    await supabase.from("transactions").delete().in("id", twinIds);
+    await releaseLinked(supabase, twinIds);
   }
   revalidatePath("/transactions");
   revalidatePath("/projection");

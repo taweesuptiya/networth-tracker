@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { commitTransactions, checkForDuplicates, type CommitTx } from "@/app/actions/transactions";
 import { createRule } from "@/app/actions/accounts";
 import { createAsset } from "@/app/actions/assets";
-import { classify, type Rule, type ClassifiedTx } from "@/lib/tx-rules";
+import { classify, type CategoryAlias, type Rule, type ClassifiedTx } from "@/lib/tx-rules";
 
 type ParsedTx = {
   date: string;
@@ -43,6 +43,8 @@ const TX_TYPES = [
   "cc_payment",
   "cc_payment_received",
   "reimbursement",
+  "asset_sell",
+  "auto",
 ] as const;
 
 type WorkspaceRef = { id: string; name: string };
@@ -105,6 +107,7 @@ export function StatementUploader({
   savedPasswords,
   accounts,
   rules,
+  aliases = [],
   categoriesByType,
   assets,
 }: {
@@ -112,6 +115,7 @@ export function StatementUploader({
   savedPasswords: SavedPassword[];
   accounts: Account[];
   rules: Rule[];
+  aliases?: (CategoryAlias & { workspace_id: string })[];
   categoriesByType: Record<string, string[]>;
   assets: AssetRef[];
 }) {
@@ -208,7 +212,19 @@ export function StatementUploader({
       setParsed(json);
 
       // Apply rules client-side based on selected account type
-      const cls = classify(json.transactions, rules, selectedAccount.type);
+      // Only the chosen workspace's rules and category names, as the daily import does.
+      const cls = classify(
+        json.transactions,
+        rules.filter((r) => !r.workspace_id || r.workspace_id === workspaceId),
+        selectedAccount.type,
+        { aliases: aliases.filter((a) => a.workspace_id === workspaceId) }
+      );
+      // A rule that names the other workspace fills in where the money went.
+      const tw: Record<number, string> = {};
+      cls.forEach((t, i) => {
+        if (t.tx_type === "transfer" && t.target_workspace_id) tw[i] = t.target_workspace_id;
+      });
+      setTargetWs(tw);
       setClassified(cls);
 
       // Check duplicates against DB
@@ -311,6 +327,9 @@ export function StatementUploader({
             t.tx_type === "asset_buy" && unitsDelta[i]
               ? Number(unitsDelta[i])
               : null,
+          principal_amount: t.principal_amount ?? null,
+          needs_review: !!t.needs_review,
+          review_reason: t.review_reason ?? null,
         };
       });
     if (txs.length === 0) return;
@@ -596,12 +615,22 @@ export function StatementUploader({
                         </span>
                       )}
                       {t.description}
+                      {t.needs_review && (
+                        <span className="block text-[10px] text-amber-600" title={t.review_reason ?? ""}>
+                          Needs a look: {t.review_reason}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <select
                         value={t.tx_type}
                         onChange={(e) =>
-                          updateTx(i, { tx_type: e.target.value as ClassifiedTx["tx_type"] })
+                          // Choosing a type yourself sorts the row.
+                          updateTx(i, {
+                            tx_type: e.target.value as ClassifiedTx["tx_type"],
+                            needs_review: false,
+                            review_reason: null,
+                          })
                         }
                         className={
                           "rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-1 py-0.5 " +

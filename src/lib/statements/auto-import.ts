@@ -20,6 +20,8 @@ import {
   type ParsedStatement,
 } from "@/lib/statements/parse";
 import { DEDUPE_WINDOW_DAYS, dayNum, markDuplicates, statementPeriod, type ExistingRow } from "./dedupe";
+import { findMoveOut, linkCardPayments, linkOrCreateMoveIn } from "@/lib/moves/link";
+import type { CategoryAlias } from "@/lib/tx-rules";
 export { DEDUPE_WINDOW_DAYS };
 
 // Senders whose PDFs are bank or card statements (fund houses are left out:
@@ -224,7 +226,13 @@ export async function importStatementText(
     // Only the target workspace's rules, as on the Upload page.
     .eq("workspace_id", route.workspace_id)
     .order("priority");
-  const classified = classify(txs, (ruleRows ?? []) as Rule[], route.account_type);
+  const { data: aliasRows } = await admin
+    .from("category_aliases")
+    .select("alias, category")
+    .eq("workspace_id", route.workspace_id);
+  const classified = classify(txs, (ruleRows ?? []) as Rule[], route.account_type, {
+    aliases: (aliasRows ?? []) as CategoryAlias[],
+  });
 
   // Duplicate check against every row of the target workspace around these dates.
   const days = txs.map((t) => dayNum(t.date));
@@ -255,97 +263,78 @@ export async function importStatementText(
   );
 
   const sameWsAccounts = accounts.filter((a) => a.workspace_id === route.workspace_id);
-  const rows = classified
-    .filter((_, i) => !dup[i])
-    .map((t) => {
-      const card = (t as { card_last4?: string }).card_last4;
-      const cardAcc = card ? sameWsAccounts.find((a) => a.last4 === card) : undefined;
-      return {
-        workspace_id: route.workspace_id,
-        occurred_at: t.date,
-        description: t.description,
-        amount: Number(t.amount),
-        currency: t.currency || parsed.currency || "THB",
-        direction: t.direction,
-        category: t.category ?? null,
-        tx_type: t.tx_type,
-        account_id: cardAcc?.id ?? route.account_id,
-      };
-    });
+  const kept = classified.filter((_, i) => !dup[i]);
+
+  // Money in that matches a transfer out already recorded in one of your
+  // workspaces (pointing here) is that move, not income.
+  const taken = new Set<string>();
+  const moveOutFor: (string | null)[] = [];
+  for (const t of kept) {
+    let hit: string | null = null;
+    if (t.direction === "credit" && (t.tx_type === "auto" || t.tx_type === "income")) {
+      hit = await findMoveOut(admin, route.workspace_id, { occurred_at: t.date, amount: Number(t.amount) }, wsIds, taken);
+      if (hit) taken.add(hit);
+    }
+    moveOutFor.push(hit);
+  }
+
+  const rows = kept.map((t, i) => {
+    const card = (t as { card_last4?: string }).card_last4;
+    const cardAcc = card ? sameWsAccounts.find((a) => a.last4 === card) : undefined;
+    // Older rules name the other workspace in the category ("To Marriage").
+    const byCategory =
+      t.tx_type === "transfer" && t.direction === "debit"
+        ? /^to (marriage|personal)$/i.exec((t.category ?? "").trim())
+        : null;
+    const target =
+      t.target_workspace_id ??
+      (byCategory ? workspaceNamed(byCategory[1], workspaces, accounts)?.id ?? null : null);
+    return {
+      workspace_id: route.workspace_id,
+      occurred_at: t.date,
+      description: t.description,
+      amount: Number(t.amount),
+      currency: t.currency || parsed.currency || "THB",
+      direction: t.direction,
+      category: t.category ?? null,
+      tx_type: moveOutFor[i] ? "transfer_in" : t.tx_type,
+      account_id: cardAcc?.id ?? route.account_id,
+      target_workspace_id: target && target !== route.workspace_id ? target : null,
+      linked_tx_id: moveOutFor[i],
+      principal_amount: t.principal_amount ?? null,
+      needs_review: moveOutFor[i] ? false : !!t.needs_review,
+      review_reason: moveOutFor[i] ? null : t.review_reason ?? null,
+    };
+  });
   const duplicates = dup.filter(Boolean).length;
   if (rows.length > 0) {
     const { data: inserted, error } = await admin.from("transactions").insert(rows).select("id");
     if (error) return { status: "review", reason: `insert failed (${error.message.slice(0, 80)})`, workspace_id: route.workspace_id, inserted: 0, duplicates };
-    await addTransferTwins(admin, rows, (inserted ?? []) as { id: string }[], route.workspace_id, workspaces, accounts);
+    const ids = ((inserted ?? []) as { id: string }[]).map((r) => r.id);
+    for (let i = 0; i < rows.length; i++) {
+      const id = ids[i];
+      if (!id) continue;
+      const r = rows[i];
+      if (r.linked_tx_id) {
+        await admin.from("transactions").update({ linked_tx_id: id }).eq("id", r.linked_tx_id);
+      } else if (r.tx_type === "transfer" && r.direction === "debit" && r.target_workspace_id) {
+        await linkOrCreateMoveIn(
+          admin,
+          {
+            id,
+            workspace_id: r.workspace_id,
+            occurred_at: r.occurred_at,
+            description: r.description,
+            amount: r.amount,
+            currency: r.currency,
+            category: r.category,
+            account_id: r.account_id,
+          },
+          r.target_workspace_id
+        );
+      }
+    }
+    await linkCardPayments(admin, ids);
   }
   return { status: "imported", reason: route.reason, workspace_id: route.workspace_id, inserted: rows.length, duplicates };
-}
-
-type InsertedRow = {
-  workspace_id: string;
-  occurred_at: string;
-  description: string;
-  amount: number;
-  currency: string;
-  direction: "credit" | "debit";
-  category: string | null;
-  tx_type: string;
-  account_id: string | null;
-};
-
-// Same as the Upload page: money moved to the other workspace gets a matching
-// transfer_in row there, linked both ways. Only when the row's category names
-// the other workspace ("To Marriage" / "To Personal"), and only when that
-// workspace doesn't already hold a matching money-in row (e.g. from its own
-// bank statement), so the move isn't counted twice.
-async function addTransferTwins(
-  admin: SupabaseClient,
-  rows: InsertedRow[],
-  inserted: { id: string }[],
-  sourceWsId: string,
-  workspaces: Workspace[],
-  accounts: Account[]
-) {
-  for (let i = 0; i < rows.length; i++) {
-    const t = rows[i];
-    const sourceId = inserted[i]?.id;
-    if (!sourceId || t.tx_type !== "transfer" || t.direction !== "debit") continue;
-    const m = /^to (marriage|personal)$/i.exec((t.category ?? "").trim());
-    if (!m) continue;
-    const target = workspaceNamed(m[1], workspaces, accounts);
-    if (!target || target.id === sourceWsId) continue;
-
-    const d = dayNum(t.occurred_at);
-    const from = new Date((d - DEDUPE_WINDOW_DAYS) * 86_400_000).toISOString().slice(0, 10);
-    const to = new Date((d + DEDUPE_WINDOW_DAYS) * 86_400_000).toISOString().slice(0, 10);
-    const { data: already } = await admin
-      .from("transactions")
-      .select("id")
-      .eq("workspace_id", target.id)
-      .eq("direction", "credit")
-      .eq("amount", t.amount)
-      .gte("occurred_at", from)
-      .lte("occurred_at", to)
-      .limit(1);
-    if ((already ?? []).length > 0) continue;
-
-    const { data: pair, error } = await admin
-      .from("transactions")
-      .insert({
-        workspace_id: target.id,
-        occurred_at: t.occurred_at,
-        description: t.description,
-        amount: t.amount,
-        currency: t.currency,
-        direction: "credit",
-        category: t.category,
-        tx_type: "transfer_in",
-        account_id: t.account_id,
-        linked_tx_id: sourceId,
-      })
-      .select("id")
-      .single();
-    if (error || !pair) continue;
-    await admin.from("transactions").update({ linked_tx_id: pair.id }).eq("id", sourceId);
-  }
 }
