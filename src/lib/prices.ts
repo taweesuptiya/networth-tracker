@@ -1,5 +1,6 @@
 import YahooFinance from "yahoo-finance2";
 import { FINNOMENA_HEADERS } from "./finnomena-headers";
+import { fetchSecNav } from "./sec-nav";
 
 const yahoo = new YahooFinance();
 
@@ -72,12 +73,23 @@ export async function fetchThaiFundNav(code: string): Promise<PriceResult> {
   return { error: lastErr || `NAV fetch failed for ${code}` };
 }
 
+// Thai fund NAV: the SEC's open data API first when SEC_API_KEY is set (it is
+// made for servers), then Finnomena. Without the key this is Finnomena alone.
+export async function fetchThaiFund(code: string): Promise<PriceResult> {
+  if (!process.env.SEC_API_KEY) return fetchThaiFundNav(code);
+  const sec = await fetchSecNav(code);
+  if (!("error" in sec)) return sec;
+  const fin = await fetchThaiFundNav(code);
+  if (!("error" in fin)) return fin;
+  return { error: `${sec.error}; ${fin.error}` };
+}
+
 export async function fetchPriceForSource(
   source: string,
   symbol: string | null
 ): Promise<PriceResult> {
   if (!symbol) return { error: "No symbol" };
   if (source === "yahoo") return fetchYahoo(symbol);
-  if (source === "finnomena") return fetchThaiFundNav(symbol);
+  if (source === "finnomena") return fetchThaiFund(symbol);
   return { error: `Unsupported source: ${source}` };
 }
