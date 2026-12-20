@@ -11,7 +11,7 @@
 //  Otherwise the statement is left for review and nothing is inserted.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { classify, type Rule } from "@/lib/tx-rules";
+import { isMoveOut, classify, type Rule } from "@/lib/tx-rules";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import {
   parseStatementWithClaude,
@@ -321,7 +321,7 @@ export async function importStatementText(
       const r = rows[i];
       if (r.linked_tx_id) {
         await admin.from("transactions").update({ linked_tx_id: id }).eq("id", r.linked_tx_id);
-      } else if (r.tx_type === "transfer" && r.direction === "debit" && r.target_workspace_id) {
+      } else if (r.target_workspace_id && isMoveOut(r)) {
         await linkOrCreateMoveIn(
           admin,
           {
@@ -331,7 +331,8 @@ export async function importStatementText(
             description: r.description,
             amount: r.amount,
             currency: r.currency,
-            category: r.category,
+            // Spending here is not spending there: the money-in row is a move.
+            category: r.tx_type === "expense" ? "Transfer" : r.category,
             account_id: r.account_id,
           },
           r.target_workspace_id

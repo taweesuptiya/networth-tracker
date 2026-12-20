@@ -92,7 +92,8 @@ export async function findMoveOut(
     .select("id, occurred_at, workspace_id, target_workspace_id, linked_tx_id")
     .in("workspace_id", workspaceIds)
     .eq("direction", "debit")
-    .eq("tx_type", "transfer")
+    // An expense here is spending that names the workspace it was sent to.
+    .in("tx_type", ["transfer", "expense"])
     .eq("target_workspace_id", wsId)
     .eq("amount", credit.amount)
     .gte("occurred_at", dayShift(credit.occurred_at, -MOVE_MATCH_DAYS))
@@ -119,11 +120,11 @@ export async function linkCardPayments(db: SupabaseClient, insertedIds: string[]
   if (insertedIds.length === 0) return 0;
   const { data: rows } = await db
     .from("transactions")
-    .select("id, workspace_id, occurred_at, amount, direction, tx_type, linked_tx_id")
+    .select("id, workspace_id, occurred_at, amount, direction, tx_type, linked_tx_id, target_workspace_id")
     .in("id", insertedIds);
   let linked = 0;
   for (const r of rows ?? []) {
-    if (r.linked_tx_id || Number(r.amount) < CARD_PAYMENT_MIN) continue;
+    if (r.linked_tx_id || r.target_workspace_id || Number(r.amount) < CARD_PAYMENT_MIN) continue;
     const bankSide = r.direction === "debit" && ["expense", "auto", "cc_payment"].includes(r.tx_type as string);
     const cardSide = r.direction === "credit" && r.tx_type === "cc_payment_received";
     if (!bankSide && !cardSide) continue;

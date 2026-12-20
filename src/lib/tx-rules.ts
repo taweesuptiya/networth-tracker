@@ -28,7 +28,9 @@ export type Rule = {
   min_amount?: number | null;
   max_amount?: number | null;
   // Money moved to another of your workspaces: the row becomes a transfer
-  // out, and the other workspace gets (or links to) the money-in row.
+  // out, and the other workspace gets (or links to) the money-in row. A rule
+  // set to expense with a category keeps the row as that spending here (your
+  // share of the housing, say), still linked to the money-in row there.
   target_workspace_id?: string | null;
   // Loan payment: only the interest part counts as spending.
   split_principal?: boolean | null;
@@ -56,6 +58,16 @@ export type ClassifiedTx = ParsedTx & {
   needs_review?: boolean;
   review_reason?: string | null;
 };
+
+// Money that left for another of your workspaces: a transfer out, or spending
+// here (an expense) that names the workspace it was sent to.
+export function isMoveOut(t: {
+  tx_type?: string | null;
+  direction: string;
+  target_workspace_id?: string | null;
+}): boolean {
+  return t.direction === "debit" && !!t.target_workspace_id && (t.tx_type === "transfer" || t.tx_type === "expense");
+}
 
 function matches(rule: Rule, tx: ParsedTx, accountType: "savings" | "credit_card" | "cash"): boolean {
   if (!rule.enabled) return false;
@@ -114,8 +126,10 @@ export function classify(
     for (const rule of sorted) {
       if (!matches(rule, tx, accountType)) continue;
       const target = rule.target_workspace_id ?? null;
-      // A rule with a target always means money moved out to that workspace.
-      const txType: TxKind = target && tx.direction === "debit" ? "transfer" : rule.set_tx_type;
+      // A rule with a target always means money moved out to that workspace:
+      // a transfer, unless the rule files it as spending under a category.
+      const asSpending = rule.set_tx_type === "expense" && !!rule.set_category?.trim();
+      const txType: TxKind = target && tx.direction === "debit" && !asSpending ? "transfer" : rule.set_tx_type;
       let principal: number | null = null;
       let review = !!rule.flag_review;
       let reason: string | null = review ? `Rule asks for a look${rule.note ? `: ${rule.note}` : ""}` : null;
@@ -133,7 +147,7 @@ export function classify(
         tx_type: txType,
         category: normalizeCategory(rule.set_category ?? tx.category, aliases) ?? undefined,
         matched_rule_id: rule.id,
-        target_workspace_id: txType === "transfer" ? target : null,
+        target_workspace_id: isMoveOut({ tx_type: txType, direction: tx.direction, target_workspace_id: target }) ? target : null,
         principal_amount: principal,
         needs_review: review,
         review_reason: reason,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aggregateMonthly, classify, type Rule } from "../src/lib/tx-rules.ts";
+import { aggregateMonthly, classify, isMoveOut, type Rule } from "../src/lib/tx-rules.ts";
 
 const rule = (r: Partial<Rule>): Rule => ({
   ...r,
@@ -109,6 +109,34 @@ test("rule with a target workspace makes a transfer out to it", () => {
   const r = classify([tx("To KTB TAWEESUP", "debit", 80000)], rules, "savings")[0];
   assert.equal(r.tx_type, "transfer");
   assert.equal(r.target_workspace_id, "ws-marriage");
+});
+
+test("rule with a target, set to expense with a category, stays spending linked to it", () => {
+  const rules = [
+    rule({ id: "mv", priority: 15, pattern: "KTB.*TAWEESUP", match_type: "regex", set_tx_type: "transfer", set_category: "To Marriage", target_workspace_id: "ws-marriage" }),
+    rule({ id: "home", priority: 14, pattern: "KTB.*TAWEESUP", match_type: "regex", applies_to_direction: "debit", set_tx_type: "expense", set_category: "Housing", min_amount: 80000, max_amount: 80000, target_workspace_id: "ws-marriage" }),
+  ];
+  for (const d of ["To KTB TAWEESUP", "To KTB X5414 TAWEESUP TIYAWONGM++ Transfer Withdrawal", "To KTB TAWEESUP (joint account) (KBank stmt)"]) {
+    const r = classify([tx(d, "debit", 80000)], rules, "savings")[0];
+    assert.equal(r.tx_type, "expense");
+    assert.equal(r.category, "Housing");
+    assert.equal(r.target_workspace_id, "ws-marriage");
+    assert.equal(isMoveOut(r), true);
+    const [m] = aggregateMonthly([{ occurred_at: "2026-12-28", amount: 80000, direction: "debit", tx_type: r.tx_type, category: r.category ?? null, target_workspace_id: r.target_workspace_id }]);
+    assert.equal(m.expense, 80000);
+    assert.equal(m.moved_out, 0);
+    assert.equal(m.net, -80000);
+  }
+  // Any other amount is still a plain transfer.
+  for (const amt of [79999.99, 80000.01, 160000]) {
+    const r = classify([tx("To KTB TAWEESUP", "debit", amt)], rules, "savings")[0];
+    assert.equal(r.tx_type, "transfer");
+    assert.equal(r.category, "To Marriage");
+    assert.equal(r.target_workspace_id, "ws-marriage");
+  }
+  // The card account and ordinary spending are untouched.
+  assert.equal(classify([tx("To UOBT TAWEESUP", "debit", 80000)], rules, "savings")[0].matched_rule_id, null);
+  assert.equal(isMoveOut({ tx_type: "expense", direction: "debit", target_workspace_id: null }), false);
 });
 
 test("category names: aliases and other capitals map to the budget name", () => {

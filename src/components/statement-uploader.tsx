@@ -222,7 +222,7 @@ export function StatementUploader({
       // A rule that names the other workspace fills in where the money went.
       const tw: Record<number, string> = {};
       cls.forEach((t, i) => {
-        if (t.tx_type === "transfer" && t.target_workspace_id) tw[i] = t.target_workspace_id;
+        if (t.target_workspace_id) tw[i] = t.target_workspace_id;
       });
       setTargetWs(tw);
       setClassified(cls);
@@ -320,7 +320,11 @@ export function StatementUploader({
           tx_type: t.tx_type,
           account_id: accForTx,
           target_workspace_id:
-            t.tx_type === "transfer" && targetWs[i] ? targetWs[i] : null,
+            t.tx_type === "transfer"
+              ? targetWs[i] || null
+              : t.tx_type === "expense"
+                ? t.target_workspace_id ?? null
+                : null,
           target_asset_id:
             t.tx_type === "asset_buy" && targetAsset[i] ? targetAsset[i] : null,
           units_delta:
@@ -628,6 +632,8 @@ export function StatementUploader({
                           // Choosing a type yourself sorts the row.
                           updateTx(i, {
                             tx_type: e.target.value as ClassifiedTx["tx_type"],
+                            // Only a rule files spending as sent to another workspace.
+                            target_workspace_id: null,
                             needs_review: false,
                             review_reason: null,
                           })
@@ -671,6 +677,14 @@ export function StatementUploader({
                               </option>
                             ))}
                         </select>
+                      )}
+                      {t.tx_type === "expense" && t.target_workspace_id && (
+                        <span
+                          className="ml-1 text-[10px] text-zinc-500"
+                          title="Counts as spending here, and links to the money-in row there"
+                        >
+                          sent to {workspaces.find((w) => w.id === t.target_workspace_id)?.name ?? "other workspace"}
+                        </span>
                       )}
                       {t.tx_type === "asset_buy" && (
                         <span className="ml-1 flex flex-col gap-1">

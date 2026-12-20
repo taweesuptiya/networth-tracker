@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { flagDuplicates } from "@/lib/duplicates";
-import type { TxKind } from "@/lib/tx-rules";
+import { isMoveOut, type TxKind } from "@/lib/tx-rules";
 import { findMoveOut, linkCardPayments, linkOrCreateMoveIn, releaseLinked } from "@/lib/moves/link";
 
 export type TxType = TxKind;
@@ -145,8 +145,8 @@ export async function commitTransactions(
       paired++;
     }
 
-    // Transfer out to another workspace: link to its money-in row, or create it.
-    if (t.tx_type === "transfer" && t.target_workspace_id) {
+    // Money sent to another workspace: link to its money-in row, or create it.
+    if (t.target_workspace_id && isMoveOut(t)) {
       if (!wsIds.includes(t.target_workspace_id)) {
         errors.push(`Target workspace ${t.target_workspace_id} not found / not yours`);
         continue;
@@ -160,7 +160,8 @@ export async function commitTransactions(
           description: t.description,
           amount: t.amount,
           currency: t.currency,
-          category: t.category ?? null,
+          // Spending here is not spending there: the money-in row is a move.
+          category: t.tx_type === "expense" ? "Transfer" : t.category ?? null,
           account_id: t.account_id ?? null,
         },
         t.target_workspace_id
@@ -249,10 +250,17 @@ export async function updateTransaction(
   }
 
   // If the row stops being a move, its other side is released: an app-made
-  // twin goes, a row from the other statement stays and needs a look.
+  // twin goes, a row from the other statement stays and needs a look. Saving
+  // a row with the type it already had (a linked expense) releases nothing.
   const MOVES = ["transfer", "transfer_in", "cc_payment", "cc_payment_received"];
-  if (current && current.linked_tx_id && patch.tx_type && !MOVES.includes(patch.tx_type)) {
-    await supabase.from("transactions").update({ linked_tx_id: null }).eq("id", id);
+  if (
+    current &&
+    current.linked_tx_id &&
+    patch.tx_type &&
+    patch.tx_type !== current.tx_type &&
+    !MOVES.includes(patch.tx_type)
+  ) {
+    await supabase.from("transactions").update({ linked_tx_id: null, target_workspace_id: null }).eq("id", id);
     await releaseLinked(supabase, [current.linked_tx_id as string]);
   }
 
@@ -320,12 +328,16 @@ export async function bulkUpdateTransactions(
     patch.tx_type != null &&
     !["transfer", "transfer_in", "cc_payment", "cc_payment_received"].includes(patch.tx_type);
   let twinIds: string[] = [];
+  let releasedIds: string[] = [];
   if (leavingTransfer) {
     const { data: linked } = await supabase
       .from("transactions")
-      .select("linked_tx_id")
+      .select("id, linked_tx_id")
       .in("id", ids)
+      // Rows that already have this type (linked expenses) keep their link.
+      .neq("tx_type", patch.tx_type!)
       .not("linked_tx_id", "is", null);
+    releasedIds = (linked ?? []).map((r) => r.id as string);
     const selected = new Set(ids);
     twinIds = (linked ?? [])
       .map((r) => r.linked_tx_id as string)
@@ -335,11 +347,17 @@ export async function bulkUpdateTransactions(
   const fullPatch = patch.tx_type ? { ...patch, needs_review: false, review_reason: null } : patch;
   const { error, data } = await supabase
     .from("transactions")
-    .update(leavingTransfer ? { ...fullPatch, linked_tx_id: null } : fullPatch)
+    .update(fullPatch)
     .in("id", ids)
     .select("id");
   if (error) return { error: error.message, count: 0 };
 
+  if (releasedIds.length > 0) {
+    await supabase
+      .from("transactions")
+      .update({ linked_tx_id: null, target_workspace_id: null })
+      .in("id", releasedIds);
+  }
   if (twinIds.length > 0) {
     await releaseLinked(supabase, twinIds);
   }

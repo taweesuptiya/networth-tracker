@@ -298,7 +298,11 @@ export function RulesManager({
           {otherWorkspaces.length > 0 && (
             <select
               value={targetWs}
-              onChange={(e) => setTargetWs(e.target.value)}
+              onChange={(e) => {
+                setTargetWs(e.target.value);
+                // Usually a transfer; pick Expense after this to count it as spending here.
+                if (e.target.value) setSetTxType("transfer");
+              }}
               className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
             >
               <option value="">Not money moved to another workspace</option>
