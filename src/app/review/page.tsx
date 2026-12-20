@@ -362,7 +362,9 @@ export default async function ReviewPage({
             const forecast = forecastMap.get(m);
             const snap = monthSnapshots.get(m);
 
-            const actualIncome = actual?.income ?? 0;
+            const actualIncome = actual?.income ?? 0; // earned + moved in
+            const earnedIncome = actual?.earned_income ?? 0;
+            const movedIn = actual?.moved_in ?? 0;
             const actualExpense = actual?.expense ?? 0;
             const actualNet = actualIncome - actualExpense;
 
@@ -489,11 +491,27 @@ export default async function ReviewPage({
                             href={txParams({ tx_type: "income" })}
                             className="hover:underline"
                           >
-                            {fmt(actualIncome)}
+                            {fmt(earnedIncome)}
                           </Link>
                         </td>
-                        <td className="text-right text-ink-subtle">
+                        {/* The income budget covers both lines. */}
+                        <td
+                          rowSpan={2}
+                          className="text-right align-middle text-ink-subtle"
+                        >
                           {fmt(budgetIncome)}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-1">Moved in</td>
+                        <td className="text-right">
+                          <Link
+                            prefetch={false}
+                            href={txParams({ tx_type: "transfer_in" })}
+                            className="hover:underline"
+                          >
+                            {fmt(movedIn)}
+                          </Link>
                         </td>
                       </tr>
                       <tr>
