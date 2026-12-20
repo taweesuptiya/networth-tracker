@@ -147,6 +147,7 @@ export function TransactionsBrowser({
     let grossExpense = 0;
     let reimbursement = 0;
     let transfer = 0;
+    let movedOut = 0;
     let ccPayment = 0;
     let creditTotal = 0;
     let debitTotal = 0;
@@ -171,6 +172,8 @@ export function TransactionsBrowser({
           break;
         case "transfer":
           transfer += amt;
+          // Only money sent to another workspace lowers what this one kept.
+          if ((t as { target_workspace_id?: string | null }).target_workspace_id) movedOut += amt;
           break;
         case "cc_payment":
         case "cc_payment_received":
@@ -180,7 +183,7 @@ export function TransactionsBrowser({
     }
     const netExpense = grossExpense - reimbursement;
     // Money moved to your other accounts left this workspace too.
-    const netSave = income - netExpense - transfer;
+    const netSave = income - netExpense - movedOut;
     return {
       count: filtered.length,
       income,

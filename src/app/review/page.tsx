@@ -58,7 +58,7 @@ export default async function ReviewPage({
   const txs = await fetchAllRows((from, to) =>
     supabase
       .from("transactions")
-      .select("occurred_at, amount, direction, tx_type, category, principal_amount")
+      .select("occurred_at, amount, direction, tx_type, category, principal_amount, target_workspace_id")
       .eq("workspace_id", active.id)
       .order("occurred_at")
       .order("id")
@@ -72,6 +72,7 @@ export default async function ReviewPage({
       tx_type: String(t.tx_type),
       category: t.category as string | null,
       principal_amount: t.principal_amount == null ? null : Number(t.principal_amount),
+      target_workspace_id: (t.target_workspace_id as string | null) ?? null,
     }))
   );
 

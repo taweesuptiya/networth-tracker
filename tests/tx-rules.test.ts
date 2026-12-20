@@ -65,7 +65,8 @@ test("monthly sums: reimbursements net off, transfers and card payments skipped"
     { occurred_at: "2026-12-01", amount: 1000, direction: "credit" as const, tx_type: "income", category: "Salary" },
     { occurred_at: "2026-12-02", amount: 300, direction: "debit" as const, tx_type: "expense", category: "Travel" },
     { occurred_at: "2026-12-03", amount: 100, direction: "credit" as const, tx_type: "reimbursement", category: "Travel" },
-    { occurred_at: "2026-12-04", amount: 500, direction: "debit" as const, tx_type: "transfer", category: null },
+    { occurred_at: "2026-12-04", amount: 500, direction: "debit" as const, tx_type: "transfer", category: null, target_workspace_id: "ws-marriage" },
+    { occurred_at: "2026-12-04", amount: 700, direction: "debit" as const, tx_type: "transfer", category: null },
     { occurred_at: "2026-12-05", amount: 200, direction: "debit" as const, tx_type: "cc_payment", category: null },
     { occurred_at: "2026-12-06", amount: 50, direction: "credit" as const, tx_type: "transfer_in", category: null },
   ];

@@ -37,7 +37,7 @@ export default async function TransactionsPage({
     (from, to) =>
       supabase
         .from("transactions")
-        .select("id, occurred_at, description, amount, currency, direction, tx_type, category, account_id, needs_review, review_reason, principal_amount")
+        .select("id, occurred_at, description, amount, currency, direction, tx_type, category, account_id, needs_review, review_reason, principal_amount, target_workspace_id")
         .eq("workspace_id", active.id)
         .order("occurred_at", { ascending: false })
         .order("id")

@@ -282,7 +282,9 @@ export const defaultRules: Omit<Rule, "id" | "enabled">[] = [
 //  earned_income  income only (pay, interest, dividends)
 //  expense     spending, net of refunds and reimbursements; loan payments
 //              count only their interest part
-//  moved_out   money sent to your other workspaces or accounts
+//  moved_out   money sent to your other workspace (a transfer with a target
+//              workspace); a move between your own accounts inside one
+//              workspace changes nothing here
 //  net         income - expense - moved_out (what this workspace kept)
 //  Money in with no rule (auto) is left out of income until it is sorted,
 //  and shown as unsorted_in. Investment buys and sells are left out.
@@ -310,6 +312,7 @@ type StoredTx = {
   tx_type: string;
   category: string | null;
   principal_amount?: number | null;
+  target_workspace_id?: string | null;
 };
 
 export function aggregateMonthly(txs: StoredTx[]): MonthlyTotals[] {
@@ -357,7 +360,8 @@ export function aggregateMonthly(txs: StoredTx[]): MonthlyTotals[] {
         r.income_excl_reimb += amt;
         break;
       case "transfer":
-        r.moved_out += amt;
+        // Only money sent to another workspace leaves this one's books.
+        if (t.target_workspace_id) r.moved_out += amt;
         break;
       case "expense": {
         const principal = Math.min(amt, Math.max(0, Number(t.principal_amount ?? 0)));
