@@ -2,24 +2,53 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createRule, deleteRule, seedDefaultRules } from "@/app/actions/accounts";
+import {
+  createRule,
+  deleteCategoryAlias,
+  deleteRule,
+  saveCategoryAlias,
+  seedDefaultRules,
+} from "@/app/actions/accounts";
 import type { Rule } from "@/lib/tx-rules";
 
 const TX_TYPES: Rule["set_tx_type"][] = [
   "income",
   "expense",
   "transfer",
+  "transfer_in",
   "cc_payment",
   "cc_payment_received",
   "reimbursement",
+  "asset_buy",
+  "asset_sell",
+  "auto",
 ];
+
+const TYPE_LABEL: Record<string, string> = {
+  income: "Income",
+  expense: "Spending",
+  transfer: "Moved out (own account)",
+  transfer_in: "Moved in (own account)",
+  cc_payment: "Card bill paid (bank side)",
+  cc_payment_received: "Card bill paid (card side)",
+  reimbursement: "Refund / reimbursement",
+  asset_buy: "Investment buy",
+  asset_sell: "Investment sell",
+  auto: "Unsorted (needs a look)",
+};
+
+export type AliasRow = { id: string; alias: string; category: string };
 
 export function RulesManager({
   workspaceId,
   rules,
+  workspaces = [],
+  aliases = [],
 }: {
   workspaceId: string;
   rules: Rule[];
+  workspaces?: { id: string; name: string }[];
+  aliases?: AliasRow[];
 }) {
   const [showForm, setShowForm] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -33,6 +62,36 @@ export function RulesManager({
   const [setTxType, setSetTxType] = useState<Rule["set_tx_type"]>("expense");
   const [setCategory, setSetCategory] = useState("");
   const [priority, setPriority] = useState(100);
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
+  const [targetWs, setTargetWs] = useState("");
+  const [splitPrincipal, setSplitPrincipal] = useState(false);
+  const [flagReview, setFlagReview] = useState(false);
+  const [aliasFrom, setAliasFrom] = useState("");
+  const [aliasTo, setAliasTo] = useState("");
+  const otherWorkspaces = workspaces.filter((w) => w.id !== workspaceId);
+  const wsName = (id: string | null | undefined) => workspaces.find((w) => w.id === id)?.name ?? "";
+
+  function onAddAlias(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    startTransition(async () => {
+      const res = await saveCategoryAlias(workspaceId, aliasFrom, aliasTo);
+      if (res.error) setError(res.error);
+      else {
+        setAliasFrom("");
+        setAliasTo("");
+        router.refresh();
+      }
+    });
+  }
+
+  function onDeleteAlias(id: string) {
+    startTransition(async () => {
+      await deleteCategoryAlias(id);
+      router.refresh();
+    });
+  }
 
   function onAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -47,11 +106,21 @@ export function RulesManager({
         applies_to_direction: direction,
         set_tx_type: setTxType,
         set_category: setCategory.trim() || null,
+        min_amount: minAmount.trim() ? Number(minAmount) : null,
+        max_amount: maxAmount.trim() ? Number(maxAmount) : null,
+        target_workspace_id: targetWs || null,
+        split_principal: splitPrincipal,
+        flag_review: flagReview,
       });
       if (res.error) setError(res.error);
       else {
         setPattern("");
         setSetCategory("");
+        setMinAmount("");
+        setMaxAmount("");
+        setTargetWs("");
+        setSplitPrincipal(false);
+        setFlagReview(false);
         router.refresh();
       }
     });
@@ -108,6 +177,7 @@ export function RulesManager({
                 <th className="px-2 py-1">Match</th>
                 <th className="px-2 py-1">Account</th>
                 <th className="px-2 py-1">Dir</th>
+                <th className="px-2 py-1">Amount</th>
                 <th className="px-2 py-1">→ Type</th>
                 <th className="px-2 py-1">→ Category</th>
                 <th></th>
@@ -121,7 +191,17 @@ export function RulesManager({
                   <td className="px-2 py-1 text-zinc-500">{r.match_type}</td>
                   <td className="px-2 py-1 text-zinc-500">{r.applies_to_account_type}</td>
                   <td className="px-2 py-1 text-zinc-500">{r.applies_to_direction}</td>
-                  <td className="px-2 py-1">{r.set_tx_type}</td>
+                  <td className="px-2 py-1 text-zinc-500">
+                    {r.min_amount != null || r.max_amount != null
+                      ? `${r.min_amount ?? ""}–${r.max_amount ?? ""}`
+                      : "any"}
+                  </td>
+                  <td className="px-2 py-1">
+                    {TYPE_LABEL[r.set_tx_type] ?? r.set_tx_type}
+                    {r.target_workspace_id ? ` → ${wsName(r.target_workspace_id)}` : ""}
+                    {r.split_principal ? " · interest only" : ""}
+                    {r.flag_review ? " · needs a look" : ""}
+                  </td>
                   <td className="px-2 py-1">{r.set_category ?? "—"}</td>
                   <td className="px-2 py-1 text-right">
                     <button
@@ -191,7 +271,7 @@ export function RulesManager({
           >
             {TX_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {TYPE_LABEL[t] ?? t}
               </option>
             ))}
           </select>
@@ -201,6 +281,42 @@ export function RulesManager({
             placeholder="Category (e.g. Dining)"
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
           />
+          <input
+            type="number"
+            value={minAmount}
+            onChange={(e) => setMinAmount(e.target.value)}
+            placeholder="Min amount (optional)"
+            className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+          />
+          <input
+            type="number"
+            value={maxAmount}
+            onChange={(e) => setMaxAmount(e.target.value)}
+            placeholder="Max amount (optional)"
+            className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+          />
+          {otherWorkspaces.length > 0 && (
+            <select
+              value={targetWs}
+              onChange={(e) => setTargetWs(e.target.value)}
+              className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+            >
+              <option value="">Not money moved to another workspace</option>
+              {otherWorkspaces.map((w) => (
+                <option key={w.id} value={w.id}>
+                  Money moved to {w.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={splitPrincipal} onChange={(e) => setSplitPrincipal(e.target.checked)} />
+            Loan payment: count interest only
+          </label>
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={flagReview} onChange={(e) => setFlagReview(e.target.checked)} />
+            Always put on Needs a look
+          </label>
           <button
             type="submit"
             disabled={pending || !pattern.trim()}
@@ -210,6 +326,52 @@ export function RulesManager({
           </button>
         </form>
       )}
+      <div className="mt-6 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+        <h3 className="text-sm font-medium text-zinc-500 mb-1">Category names ({aliases.length})</h3>
+        <p className="text-xs text-zinc-500 mb-2">
+          Other spellings that should count under your budget&apos;s name, for example
+          &quot;Grab Transport&quot; → &quot;Grab Food + Transport&quot;. Every import uses these.
+        </p>
+        {aliases.length > 0 && (
+          <table className="w-full text-xs mb-2">
+            <tbody>
+              {aliases.map((a) => (
+                <tr key={a.id} className="border-t border-zinc-200 dark:border-zinc-800">
+                  <td className="px-2 py-1">{a.alias}</td>
+                  <td className="px-2 py-1 text-zinc-500">→</td>
+                  <td className="px-2 py-1">{a.category}</td>
+                  <td className="px-2 py-1 text-right">
+                    <button onClick={() => onDeleteAlias(a.id)} disabled={pending} className="text-red-500 hover:text-red-600">
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <form onSubmit={onAddAlias} className="flex gap-2 text-xs">
+          <input
+            value={aliasFrom}
+            onChange={(e) => setAliasFrom(e.target.value)}
+            placeholder="Other spelling"
+            className="flex-1 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+          />
+          <input
+            value={aliasTo}
+            onChange={(e) => setAliasTo(e.target.value)}
+            placeholder="Budget name"
+            className="flex-1 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+          />
+          <button
+            type="submit"
+            disabled={pending || !aliasFrom.trim() || !aliasTo.trim()}
+            className="px-3 py-1 rounded bg-zinc-900 dark:bg-zinc-100 text-zinc-100 dark:text-zinc-900 disabled:opacity-50"
+          >
+            Add
+          </button>
+        </form>
+      </div>
       {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
     </div>
   );

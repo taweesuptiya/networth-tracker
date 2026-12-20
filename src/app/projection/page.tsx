@@ -41,7 +41,7 @@ export default async function ProjectionPage({
   const txs = await fetchAllRows((from, to) =>
     supabase
       .from("transactions")
-      .select("occurred_at, amount, direction, tx_type, category")
+      .select("occurred_at, amount, direction, tx_type, category, principal_amount")
       .eq("workspace_id", active.id)
       .order("occurred_at")
       .order("id")
@@ -56,6 +56,7 @@ export default async function ProjectionPage({
       direction: t.direction as "credit" | "debit",
       tx_type: String(t.tx_type),
       category: t.category as string | null,
+      principal_amount: t.principal_amount == null ? null : Number(t.principal_amount),
     }))
   );
 
@@ -95,6 +96,7 @@ export default async function ProjectionPage({
       month: m.month,
       income: m.income,
       expense: m.expense,
+      net: m.net,
       expense_by_category: Object.fromEntries(m.expense_by_category),
       gross_expense_by_category: Object.fromEntries(m.gross_expense_by_category),
       reimbursement_by_category: Object.fromEntries(m.reimbursement_by_category),
@@ -164,6 +166,7 @@ export default async function ProjectionPage({
     month: m.month,
     income: m.income,
     expense: m.expense,
+    net: m.net,
     expense_by_category: Object.fromEntries(m.expense_by_category),
     gross_expense_by_category: Object.fromEntries(m.gross_expense_by_category),
     reimbursement_by_category: Object.fromEntries(m.reimbursement_by_category),

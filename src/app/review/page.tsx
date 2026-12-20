@@ -58,7 +58,7 @@ export default async function ReviewPage({
   const txs = await fetchAllRows((from, to) =>
     supabase
       .from("transactions")
-      .select("occurred_at, amount, direction, tx_type, category")
+      .select("occurred_at, amount, direction, tx_type, category, principal_amount")
       .eq("workspace_id", active.id)
       .order("occurred_at")
       .order("id")
@@ -71,6 +71,7 @@ export default async function ReviewPage({
       direction: t.direction as "credit" | "debit",
       tx_type: String(t.tx_type),
       category: t.category as string | null,
+      principal_amount: t.principal_amount == null ? null : Number(t.principal_amount),
     }))
   );
 
@@ -212,7 +213,7 @@ export default async function ReviewPage({
   const savingsRateByMonth = new Map<string, number>();
   for (const a of monthly) {
     if (a.income > 0) {
-      savingsRateByMonth.set(a.month, (a.income - a.expense) / a.income);
+      savingsRateByMonth.set(a.month, a.net / a.income);
     }
   }
   const last12WithRate = months
@@ -243,7 +244,7 @@ export default async function ReviewPage({
   const monthsAsc = [...months].sort();
   // Sum of net cash save by month (income - expense) using actuals
   const netByMonth = new Map<string, number>();
-  for (const a of monthly) netByMonth.set(a.month, a.income - a.expense);
+  for (const a of monthly) netByMonth.set(a.month, a.net);
 
   // Start from today (currentTotal) and walk older months
   let runningNw = currentTotal;

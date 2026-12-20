@@ -132,7 +132,7 @@ export default async function Home({
   const txs = await fetchAllRows((from, to) =>
     supabase
       .from("transactions")
-      .select("occurred_at, amount, direction, tx_type, category")
+      .select("occurred_at, amount, direction, tx_type, category, principal_amount")
       .eq("workspace_id", active.id)
       .order("occurred_at")
       .order("id")
@@ -145,12 +145,14 @@ export default async function Home({
       direction: t.direction as "credit" | "debit",
       tx_type: String(t.tx_type),
       category: t.category as string | null,
+      principal_amount: t.principal_amount == null ? null : Number(t.principal_amount),
     }))
   );
   const actuals = monthly.map((m) => ({
     month: m.month,
     income: m.income,
     expense: m.expense,
+    net: m.net,
     expense_by_category: Object.fromEntries(m.expense_by_category),
   }));
 
@@ -257,7 +259,7 @@ export default async function Home({
       for (const f of sortedDataMonths) {
         if (f > m) {
           const af = actualsByMonth.get(f);
-          if (af) est -= af.income - af.expense;
+          if (af) est -= af.net;
         }
       }
       actualNetworth.push({ month: m, total: est });
@@ -365,7 +367,7 @@ export default async function Home({
   const monthsWithIncome = actuals.filter((a) => a.income > 0).slice(-12);
   const avgMonthlySavings =
     monthsWithIncome.length > 0
-      ? monthsWithIncome.reduce((s, a) => s + (a.income - a.expense), 0) /
+      ? monthsWithIncome.reduce((s, a) => s + a.net, 0) /
         monthsWithIncome.length
       : 0;
 
@@ -391,7 +393,7 @@ export default async function Home({
   const thisMonth = actuals.find((a) => a.month === currentMonth);
   const thisIncome = thisMonth?.income ?? 0;
   const thisExpense = thisMonth?.expense ?? 0;
-  const thisNet = thisIncome - thisExpense;
+  const thisNet = thisMonth?.net ?? thisIncome - thisExpense;
 
   const dateString = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",

@@ -65,6 +65,9 @@ export default async function StatementsPage({
     .select("*")
     .order("priority");
   const rules: Rule[] = (ruleRows ?? []) as Rule[];
+  const { data: aliasRows } = await supabase
+    .from("category_aliases")
+    .select("workspace_id, alias, category");
 
   // Use the projection config's categories so dropdowns match the budget tracker
   const activeWorkspaceId = (workspaces ?? [])[0]?.id;
@@ -149,6 +152,7 @@ export default async function StatementsPage({
           savedPasswords={pdfPasswords ?? []}
           accounts={accounts ?? []}
           rules={rules}
+          aliases={(aliasRows ?? []) as { workspace_id: string; alias: string; category: string }[]}
           categoriesByType={categoriesByType}
           assets={(assets ?? []).map((a) => ({
             id: a.id as string,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { aggregateMonthly, classify, type Rule } from "../src/lib/tx-rules.ts";
 
 const rule = (r: Partial<Rule>): Rule => ({
+  ...r,
   id: r.id ?? "r",
   priority: r.priority ?? 100,
   pattern: r.pattern ?? "",
@@ -46,10 +47,17 @@ test("regex rules match, bad regex never matches", () => {
   assert.equal(classify([tx("From KBANK MR. A", "credit")], rules, "savings")[0].matched_rule_id, "ok");
 });
 
-test("no rule: card credit is a card payment received, otherwise by direction", () => {
-  assert.equal(classify([tx("X", "credit")], [], "credit_card")[0].tx_type, "cc_payment_received");
-  assert.equal(classify([tx("X", "credit")], [], "savings")[0].tx_type, "income");
-  assert.equal(classify([tx("X")], [], "savings")[0].tx_type, "expense");
+test("no rule: card payment, card refund, unsorted money in, spending", () => {
+  assert.equal(classify([tx("PAYMENT THANK YOU", "credit")], [], "credit_card")[0].tx_type, "cc_payment_received");
+  const refund = classify([tx("REFUND SHOP X", "credit")], [], "credit_card")[0];
+  assert.equal(refund.tx_type, "reimbursement");
+  assert.equal(refund.needs_review, true);
+  const moneyIn = classify([tx("Transfer in (IORSDT)", "credit")], [], "savings")[0];
+  assert.equal(moneyIn.tx_type, "auto");
+  assert.equal(moneyIn.needs_review, true);
+  const spend = classify([tx("X")], [], "savings")[0];
+  assert.equal(spend.tx_type, "expense");
+  assert.equal(spend.needs_review, false);
 });
 
 test("monthly sums: reimbursements net off, transfers and card payments skipped", () => {
@@ -64,6 +72,73 @@ test("monthly sums: reimbursements net off, transfers and card payments skipped"
   const [m] = aggregateMonthly(rows);
   assert.equal(m.month, "2026-12");
   assert.equal(m.income, 1050);
+  assert.equal(m.earned_income, 1000);
+  assert.equal(m.moved_in, 50);
+  assert.equal(m.moved_out, 500);
   assert.equal(m.expense, 200);
   assert.equal(m.expense_by_category.get("Travel"), 200);
+  assert.equal(m.net, 1050 - 200 - 500);
+});
+
+test("rule amount range: only the 65,000 payment matches", () => {
+  const rules = [rule({ id: "loan", pattern: "Transfer out (SW)", min_amount: 60000, max_amount: 70000, split_principal: true, set_category: "Mortgage" })];
+  assert.equal(classify([tx("Transfer out (SW)", "debit", 500)], rules, "savings")[0].matched_rule_id, null);
+  const r = classify([tx("Transfer out (SW)", "debit", 65000)], rules, "savings")[0];
+  assert.equal(r.matched_rule_id, "loan");
+  assert.equal(r.category, "Mortgage");
+  // No principal in the description yet: kept, but on Needs a look.
+  assert.equal(r.principal_amount, null);
+  assert.equal(r.needs_review, true);
+});
+
+test("loan payment: principal read from the description", () => {
+  const rules = [rule({ id: "loan", pattern: "home loan", split_principal: true })];
+  const r = classify([tx("Krungthai home loan auto-payment (principal 29,585.16, interest 35,414.84)", "debit", 65000)], rules, "savings")[0];
+  assert.equal(r.principal_amount, 29585.16);
+  assert.equal(r.needs_review, false);
+  const [m] = aggregateMonthly([
+    { occurred_at: "2026-12-01", amount: 65000, direction: "debit", tx_type: "expense", category: "Mortgage", principal_amount: 29585.16 },
+  ]);
+  assert.equal(Math.round(m.expense * 100) / 100, 35414.84);
+  assert.equal(m.debt_principal, 29585.16);
+});
+
+test("rule with a target workspace makes a transfer out to it", () => {
+  const rules = [rule({ id: "mv", pattern: "To KTB TAWEESUP", set_tx_type: "expense", target_workspace_id: "ws-marriage" })];
+  const r = classify([tx("To KTB TAWEESUP", "debit", 80000)], rules, "savings")[0];
+  assert.equal(r.tx_type, "transfer");
+  assert.equal(r.target_workspace_id, "ws-marriage");
+});
+
+test("category names: aliases and other capitals map to the budget name", () => {
+  const aliases = [
+    { alias: "Grab Transport", category: "Grab Food + Transport" },
+    { alias: "Food", category: "Dining" },
+  ];
+  const [a, b, c] = classify(
+    [
+      { ...tx("GRAB"), category: "grab transport" },
+      { ...tx("CAFE"), category: "dining" },
+      { ...tx("SHOP"), category: "Household items" },
+    ],
+    [],
+    "credit_card",
+    { aliases }
+  );
+  assert.equal(a.category, "Grab Food + Transport");
+  assert.equal(b.category, "Dining");
+  assert.equal(c.category, "Household items");
+});
+
+test("unsorted money in and investments stay out of income and spending", () => {
+  const [m] = aggregateMonthly([
+    { occurred_at: "2026-12-01", amount: 1000, direction: "credit", tx_type: "auto", category: null },
+    { occurred_at: "2026-12-02", amount: 240000, direction: "debit", tx_type: "asset_buy", category: null },
+    { occurred_at: "2026-12-03", amount: 50000, direction: "credit", tx_type: "asset_sell", category: null },
+    { occurred_at: "2026-12-04", amount: 300, direction: "debit", tx_type: "auto", category: "Dining" },
+  ]);
+  assert.equal(m.income, 0);
+  assert.equal(m.unsorted_in, 1000);
+  assert.equal(m.invested, 190000);
+  assert.equal(m.expense, 300);
 });

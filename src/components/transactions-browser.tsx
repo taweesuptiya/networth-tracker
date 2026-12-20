@@ -18,6 +18,9 @@ export type Tx = {
   tx_type: string;
   category: string | null;
   account_id: string | null;
+  needs_review?: boolean | null;
+  review_reason?: string | null;
+  principal_amount?: number | null;
 };
 
 export type AccountRef = { id: string; name: string; type: string; workspace_id?: string };
@@ -27,10 +30,16 @@ const TX_TYPES = [
   "income",
   "expense",
   "transfer",
+  "transfer_in",
   "cc_payment",
   "cc_payment_received",
   "reimbursement",
+  "asset_buy",
+  "asset_sell",
 ];
+
+// Filter value for rows the rules couldn't sort on their own.
+const NEEDS_LOOK = "__needs_look";
 
 const PAGE_SIZE = 100;
 
@@ -90,7 +99,9 @@ export function TransactionsBrowser({
     const result = txs.filter((t) => {
       if (search && !t.description.toLowerCase().includes(search.toLowerCase())) return false;
       if (accountId && t.account_id !== accountId) return false;
-      if (txType && t.tx_type !== txType) return false;
+      if (txType === NEEDS_LOOK) {
+        if (!t.needs_review) return false;
+      } else if (txType && t.tx_type !== txType) return false;
       if (category && (t.category ?? "").toLowerCase() !== category.toLowerCase())
         return false;
       if (from && t.occurred_at < from) return false;
@@ -146,12 +157,15 @@ export function TransactionsBrowser({
       switch (t.tx_type) {
         case "income":
         case "transfer_in":
-          // Same as aggregateMonthly: money moved in counts as income here.
+          // Same as aggregateMonthly: money moved in funds this workspace.
           income += amt;
           break;
-        case "expense":
-          grossExpense += amt;
+        case "expense": {
+          // Loan payments count only their interest part.
+          const p = Math.min(amt, Math.max(0, Number((t as { principal_amount?: number | null }).principal_amount ?? 0)));
+          grossExpense += amt - p;
           break;
+        }
         case "reimbursement":
           reimbursement += amt;
           break;
@@ -165,7 +179,8 @@ export function TransactionsBrowser({
       }
     }
     const netExpense = grossExpense - reimbursement;
-    const netSave = income - netExpense;
+    // Money moved to your other accounts left this workspace too.
+    const netSave = income - netExpense - transfer;
     return {
       count: filtered.length,
       income,
@@ -578,6 +593,9 @@ export function TransactionsBrowser({
           className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
         >
           <option value="">All types</option>
+          <option value={NEEDS_LOOK}>
+            Needs a look ({txs.filter((t) => t.needs_review).length})
+          </option>
           {TX_TYPES.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -896,7 +914,10 @@ export function TransactionsBrowser({
                         ))}
                       </select>
                     </td>
-                    <td className="px-3 py-2 max-w-md truncate" title={t.description}>
+                    <td className="px-3 py-2 max-w-md truncate" title={t.review_reason ? `${t.description}\n${t.review_reason}` : t.description}>
+                      {t.needs_review && (
+                        <span className="mr-2 text-[10px] uppercase tracking-wider text-amber-600">look</span>
+                      )}
                       {t.description}
                     </td>
                     <td className="px-3 py-2">
