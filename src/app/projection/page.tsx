@@ -96,6 +96,8 @@ export default async function ProjectionPage({
     const actuals = monthly.map((m) => ({
       month: m.month,
       income: m.income,
+      earned_income: m.earned_income,
+      moved_in: m.moved_in,
       expense: m.expense,
       net: m.net,
       expense_by_category: Object.fromEntries(m.expense_by_category),
@@ -166,6 +168,8 @@ export default async function ProjectionPage({
   const actuals = monthly.map((m) => ({
     month: m.month,
     income: m.income,
+    earned_income: m.earned_income,
+    moved_in: m.moved_in,
     expense: m.expense,
     net: m.net,
     expense_by_category: Object.fromEntries(m.expense_by_category),

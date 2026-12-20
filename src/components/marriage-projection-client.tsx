@@ -20,7 +20,9 @@ type ActualMonth = {
   // income - expense - money moved to your other accounts
   net?: number;
   month: string;
-  income: number;
+  income: number; // earned_income + moved_in
+  earned_income: number;
+  moved_in: number;
   expense: number;
   expense_by_category?: Record<string, number>;
   gross_expense_by_category?: Record<string, number>;
@@ -377,13 +379,21 @@ function MarriageProjectionTable({
               muted
             />
             <Row
-              label="↳ Actual"
-              values={visible.map((r) => actualMap.get(r.month)?.income ?? 0)}
+              label="↳ Actual income"
+              values={visible.map((r) => actualMap.get(r.month)?.earned_income ?? 0)}
               muted
               linkBuilder={(_v, i) => txLink(workspaceId, visible[i].month, { tx_type: "income" })}
             />
             <Row
-              label="↳ Variance (Actual − Budget)"
+              label="↳ Actual money moved in"
+              values={visible.map((r) => actualMap.get(r.month)?.moved_in ?? 0)}
+              muted
+              linkBuilder={(_v, i) =>
+                txLink(workspaceId, visible[i].month, { tx_type: "transfer_in" })
+              }
+            />
+            <Row
+              label="↳ Variance (Income + moved in − Budget)"
               values={visible.map((r) => {
                 const b = budgetMap.get(r.month)?.income_budget ?? 0;
                 const a = actualMap.get(r.month)?.income ?? 0;

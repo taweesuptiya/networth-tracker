@@ -26,6 +26,8 @@ export function ProjectionPageClient({
     net?: number;
     month: string;
     income: number;
+    earned_income: number;
+    moved_in: number;
     expense: number;
     expense_by_category?: Record<string, number>;
     gross_expense_by_category?: Record<string, number>;
