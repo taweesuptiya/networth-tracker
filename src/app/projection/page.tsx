@@ -9,7 +9,7 @@ import { MarriageProjectionClient } from "@/components/marriage-projection-clien
 import type { SavedBudget } from "@/components/projection-table";
 import type { SavedBudgetMarriage } from "@/components/marriage-projection-client";
 import { isMarriageConfig, type ProjectionConfig } from "@/lib/projection";
-import { valueInBase } from "@/lib/money";
+import { convertCurrency, valueInBase } from "@/lib/money";
 
 export default async function ProjectionPage({
   searchParams,
@@ -137,7 +137,7 @@ export default async function ProjectionPage({
   // Personal flow — existing rich projection
   const { data: massRows } = await supabase
     .from("monthly_asset_snapshots")
-    .select("month, value, asset_id")
+    .select("month, value, asset_id, currency")
     .eq("workspace_id", active.id);
   const { data: assetMeta } = await supabase
     .from("assets")
@@ -153,7 +153,14 @@ export default async function ProjectionPage({
       inner = new Map();
       assetMonthValues.set(name, inner);
     }
-    inner.set(m, (inner.get(m) ?? 0) + Number(r.value));
+    // Snapshots keep each holding's own currency (Grab is stored in USD).
+    const value = convertCurrency(
+      Number(r.value),
+      String(r.currency ?? active.base_currency),
+      active.base_currency,
+      usdToThb
+    );
+    inner.set(m, (inner.get(m) ?? 0) + value);
   }
 
   const savedBudgets: SavedBudget[] = (budgetRows ?? []).map((b) => ({
