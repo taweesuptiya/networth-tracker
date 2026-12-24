@@ -12,6 +12,7 @@ const items = [
   { href: "/transactions", label: "Transactions" },
   { href: "/statements", label: "Upload" },
   { href: "/accounts", label: "Accounts & rules" },
+  { href: "/health", label: "Data health" },
 ];
 
 export function Sidebar({
