@@ -16,6 +16,7 @@ const items = [
   { href: "/subscriptions", label: "Subscriptions" },
   { href: "/statements", label: "Upload" },
   { href: "/accounts", label: "Accounts & rules" },
+  { href: "/saved-twice", label: "Saved twice" },
   { href: "/health", label: "Data health" },
 ];
 
