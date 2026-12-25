@@ -21,6 +21,7 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 13 | none | Regular bills due soon | DROPPED: too few regular bills to be useful | 0 |
 | 14 | loop/r14-menu | Menu scrolls on short screens | PASS, needed once more pages go live | 1 |
 | 15 | loop/r15-loan | Loan payoff: end date, extra payments, rate rises | PASS | 1 |
+| 16 | loop/r16-tax-funds | Tax funds: Thai ESG and RMF orders against yearly limits | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -50,6 +51,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - To test on many real rows, load them from the query result in the session log.
 - Test the branches merged together too: the menu only broke with all the new links in it.
 - Check a projection with a closed formula in SQL, not the same month by month loop.
+- Check what earlier rounds already show before building. "What moved net worth" was dropped because round 4 has it.
+- Tax limits live in src/lib/tax-funds.ts by year. Add each new year after checking the rules.
 
 ## Backlog
 
