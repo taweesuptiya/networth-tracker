@@ -8,6 +8,7 @@ const items = [
   { href: "/debt", label: "Debt & Equity" },
   { href: "/review", label: "Monthly review" },
   { href: "/projection", label: "Projection" },
+  { href: "/budget", label: "Budget" },
   { href: "/eol", label: "EOL Projection" },
   { href: "/transactions", label: "Transactions" },
   { href: "/statements", label: "Upload" },
