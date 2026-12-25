@@ -12,8 +12,13 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 4 | loop/r4-investments | Investments: money added against price moves | PASS | 2 |
 | 5 | loop/r5-subscriptions | Subscriptions: yearly cost per service, repeat charges | PASS | 3 |
 | 6 | loop/r6-saved-twice | Saved twice: charges recorded in both workspaces | PASS | 2 |
+| 7 | loop/r7-savings | Savings: earned, spent and kept by month, cash cover | PASS | 2 |
+| 8 | loop/r8-work-costs | Work costs: what was paid against what came back | PASS | 1 |
+| 9 | loop/r9-export | Export: yearly CSV files | PASS on made-up rows | 1 |
+| 10 | loop/r10-unsorted | Unsorted: rows with no category, with clues | PASS | 1 |
+| 11 | loop/r11-coverage | Missing statements: records by account and month | PASS | 1 |
 
-Stopped after round 6: five passed features (r2 to r6) wait for the owner. A dry-run merge of all five onto main was clean.
+After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
 ## Audit log: what failed first
 
@@ -22,6 +27,7 @@ Stopped after round 6: five passed features (r2 to r6) wait for the owner. A dry
 - r4: holdings first recorded this year looked like purchases, and an unknown gain showed as 0.
 - r5: a yearly bill was spread over six months; a card with no new statements kept old subscriptions "repeating".
 - r6: a missing space in the intro text; the numbers were right first time.
+- r7: said nothing about uncategorized spending, some of which is card bills that may be counted twice.
 
 ## Lessons
 
@@ -31,17 +37,23 @@ Stopped after round 6: five passed features (r2 to r6) wait for the owner. A dry
 - Check meaning, not only sums: ask what a zero, a missing month or a first-ever record would look like to the reader.
 - Each account's statements end on a different day. "Nothing recorded" is not "nothing happened".
 - Every page adds a sidebar line. Put it next to a different neighbour each round so the branches merge cleanly.
+- When the page and the check disagree, find out which is wrong before changing either. Twice the check was wrong: SQL text joined to a null is null, and test rows left out loan principal.
+- Same wording is not proof. Say "confirmed" only when a second record agrees, such as the card's own statement.
+- Amounts that share odd satang often belong to the same claim.
+- GitHub's public API allows 60 calls an hour. Check previews in one batch at the end.
+- Never edit or load the Upload page for a feature: it reads saved PDF passwords.
 
 ## Backlog
 
-- CSV export of transactions (read-only route).
-- Work costs against money paid back.
-- Months of spending covered by cash.
-- Savings rate by month.
+- Places ranked by spending (round 12).
+- Upcoming bills, from what repeats.
+- Year in review.
 
 ## Needs the owner (data or schema)
 
 - Charges saved in both workspaces in one early month.
 - Large uncategorized rows in the shared workspace, and one month there with no records.
 - Work bonuses filed as paybacks.
+- Card bills filed as spending in the shared workspace.
+- Rows saved without an account since June.
 - Exchange rate history, to show currency moves (schema).
