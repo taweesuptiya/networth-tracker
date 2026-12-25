@@ -17,6 +17,7 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 9 | loop/r9-export | Export: yearly CSV files | PASS on made-up rows | 1 |
 | 10 | loop/r10-unsorted | Unsorted: rows with no category, with clues | PASS | 1 |
 | 11 | loop/r11-coverage | Missing statements: records by account and month | PASS | 1 |
+| 12 | loop/r12-places | Places: spending by shop or restaurant | PASS on larger payments | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -42,11 +43,12 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Amounts that share odd satang often belong to the same claim.
 - GitHub's public API allows 60 calls an hour. Check previews in one batch at the end.
 - Never edit or load the Upload page for a feature: it reads saved PDF passwords.
+- Every sidebar slot now has a new line. Link later pages from a related page instead, or the branches will conflict.
+- To test on many real rows, load them from the query result in the session log.
 
 ## Backlog
 
-- Places ranked by spending (round 12).
-- Upcoming bills, from what repeats.
+- Regular bills due soon (round 13).
 - Year in review.
 
 ## Needs the owner (data or schema)
