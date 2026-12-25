@@ -33,6 +33,13 @@ export type BudgetSummary = {
 const key = (label: string) => label.trim().toLowerCase();
 const cents = (n: number) => Math.round(n * 100) / 100;
 
+// The year of the last full month: in January there is none yet this year, so
+// the page looks back at the year just finished.
+export function reviewYear(today: string): string {
+  const year = Number(today.slice(0, 4));
+  return String(today.slice(5, 7) === "01" ? year - 1 : year);
+}
+
 export function summarizeBudget(input: {
   budgets: BudgetMonth[];
   spending: SpendMonth[];
@@ -43,7 +50,7 @@ export function summarizeBudget(input: {
   const currentMonth = today.slice(0, 7);
   const past = budgets
     .map((b) => b.month)
-    .filter((m) => m.slice(0, 4) === today.slice(0, 4) && m < currentMonth)
+    .filter((m) => m.slice(0, 4) === reviewYear(today) && m < currentMonth)
     .sort();
   const months = past.filter((m) => recordedMonths.has(m));
 
