@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -70,6 +71,9 @@ export default async function TransactionsPage({
           <WorkspaceSwitcher workspaces={workspaces} activeId={active.id} />
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/places" className="text-xs underline">
+            By place
+          </Link>
           <span className="text-xs text-zinc-500">{txs.length} total</span>
           <QuickAddButton workspaceId={active.id} currency={active.base_currency ?? "THB"} />
         </div>
