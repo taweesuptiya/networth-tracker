@@ -11,6 +11,7 @@ const items = [
   { href: "/eol", label: "EOL Projection" },
   { href: "/transactions", label: "Transactions" },
   { href: "/statements", label: "Upload" },
+  { href: "/work-costs", label: "Work costs" },
   { href: "/accounts", label: "Accounts & rules" },
   { href: "/health", label: "Data health" },
 ];
