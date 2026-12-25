@@ -41,6 +41,8 @@ export function serviceName(description: string | null): string {
 export const WINDOW_MONTHS = 6;
 // Monthly bills drift by a few days; past this with no charge, it has likely stopped.
 export const QUIET_AFTER_DAYS = 45;
+// A late statement explains this much silence; a card quiet for longer is not in use.
+export const STATEMENT_LAG_DAYS = 45;
 export const REPEAT_WITHIN_DAYS = 5;
 
 export type SubscriptionStatus = "repeating" | "quiet" | "once";
@@ -111,10 +113,11 @@ export function summarizeSubscriptions(input: {
       .sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id));
     if (charges.length === 0) continue;
     const last = charges[charges.length - 1];
-    const recorded = recordedTo.get(last.account_id ?? last.workspace_id) ?? today;
+    const recorded = dayNumber(recordedTo.get(last.account_id ?? last.workspace_id) ?? today);
+    const seenTo = Math.max(recorded, dayNumber(today) - STATEMENT_LAG_DAYS);
     const monthsCharged = new Set(charges.map((r) => r.day.slice(0, 7))).size;
     const status: SubscriptionStatus =
-      monthsCharged < 2 ? "once" : dayNumber(recorded) - dayNumber(last.day) > QUIET_AFTER_DAYS ? "quiet" : "repeating";
+      monthsCharged < 2 ? "once" : seenTo - dayNumber(last.day) > QUIET_AFTER_DAYS ? "quiet" : "repeating";
     const inWindow = rows.filter((r) => window.has(r.day.slice(0, 7)));
     services.push({
       service,

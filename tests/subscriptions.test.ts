@@ -35,6 +35,9 @@ test("no recent charge: judged against that card's last recorded day, not today"
   const rows = [tx("2026-10-05", "Spotify", 249), tx("2026-11-05", "Spotify", 249)];
   assert.equal(run(rows).services[0].status, "quiet"); // 48 days by 23 Dec
   assert.equal(run(rows, "2026-12-01").services[0].status, "repeating");
+  // A card with nothing since March can't keep a March charge looking alive.
+  const old = [tx("2026-02-05", "Disney PLUS", 263), tx("2026-03-05", "Disney PLUS", 2290)];
+  assert.equal(run(old, "2026-03-26").services[0].status, "quiet");
   const noAccount = rows.map((r) => ({ ...r, account_id: null }));
   const s = summarizeSubscriptions({ transactions: noAccount, today: "2026-12-25", recordedTo: new Map([["p", "2026-12-08"]]) });
   assert.equal(s.services[0].status, "repeating");
