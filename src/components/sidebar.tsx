@@ -20,6 +20,7 @@ const items = [
   { href: "/accounts", label: "Accounts & rules" },
   { href: "/saved-twice", label: "Saved twice" },
   { href: "/health", label: "Data health" },
+  { href: "/export", label: "Export" },
 ];
 
 export function Sidebar({
