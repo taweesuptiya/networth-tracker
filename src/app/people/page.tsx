@@ -17,17 +17,23 @@ const day = (iso: string) =>
     timeZone: "UTC",
   });
 
-export default async function PeoplePage() {
+export default async function PeoplePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const year = new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    timeZone: "Asia/Bangkok",
-  }).format(new Date());
+  // January opens on the year just finished; either year is a click away.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const thisYear = Number(today.slice(0, 4));
+  const years = [thisYear, thisYear - 1];
+  const asked = Number((await searchParams).year);
+  const year = years.includes(asked) ? asked : today.slice(5, 7) === "01" ? thisYear - 1 : thisYear;
 
   const rows = await fetchAllRows<PersonTx>((from, to) =>
     supabase
@@ -36,6 +42,7 @@ export default async function PeoplePage() {
       .in("tx_type", ["expense", "reimbursement"])
       .is("target_workspace_id", null)
       .gte("occurred_at", `${year}-01-01`)
+      .lte("occurred_at", `${year}-12-31`)
       .order("occurred_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, to)
@@ -49,6 +56,21 @@ export default async function PeoplePage() {
     <AppShell userEmail={user.email ?? null}>
       <header className="px-4 pt-6 pb-4 md:px-10 md:pt-10 md:pb-6 border-b">
         <h1 className="display text-4xl md:text-5xl leading-[1.05]">People {year}</h1>
+        <nav aria-label="Year" className="flex gap-2 mt-4">
+          {years.map((y) => (
+            <Link
+              key={y}
+              href={`/people?year=${y}`}
+              aria-current={y === year ? "page" : undefined}
+              className={
+                "px-3 py-1 text-xs rounded-md border transition-colors " +
+                (y === year ? "bg-ink text-paper" : "text-ink-subtle hover:text-ink")
+              }
+            >
+              {y}
+            </Link>
+          ))}
+        </nav>
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
