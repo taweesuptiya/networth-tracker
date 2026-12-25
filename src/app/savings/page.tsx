@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { valueInBase, type AssetRow } from "@/lib/money";
-import { summarizeSavings, type SavingsTx } from "@/lib/savings";
+import { reviewYear, summarizeSavings, type SavingsTx } from "@/lib/savings";
 
 const full = (n: number | null) => {
   if (n == null) return "—";
@@ -27,7 +27,7 @@ export default async function SavingsPage() {
 
   // The household's day, not the server's: Bangkok is ahead of UTC.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-  const year = today.slice(0, 4);
+  const year = reviewYear(today);
 
   const [workspaceRes, assetRes] = await Promise.all([
     supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
@@ -79,7 +79,7 @@ export default async function SavingsPage() {
         )}
 
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
-          <StatCard label="Kept this year" value={full(s.kept)} unit={currency} negative={s.kept < 0} sub={`Earned ${full(s.earned)}, spent ${full(s.spent)}`} />
+          <StatCard label={`Kept in ${year}`} value={full(s.kept)} unit={currency} negative={s.kept < 0} sub={`Earned ${full(s.earned)}, spent ${full(s.spent)}`} />
           <StatCard label="Savings rate" value={percent(s.rate)} unit="" negative={(s.rate ?? 0) < 0} sub="Kept, as a share of what was earned" />
           <StatCard
             label="Kept after the loan"

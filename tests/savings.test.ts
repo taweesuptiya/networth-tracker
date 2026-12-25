@@ -41,3 +41,9 @@ test("cash cover uses the last six full months, loan paydown included", () => {
   assert.equal(run([], 250).coverMonths, null);
   assert.equal(run(rows, 250, "2026-01-10").months.length, 0);
 });
+
+test("January looks back at the year just finished", () => {
+  const row = { id: "1", workspace_id: "p", occurred_at: "2026-12-10", amount: 100, direction: "credit", tx_type: "income", category: "Salary", principal_amount: null, target_workspace_id: null };
+  assert.equal(run([row], 0, "2027-01-02").earned, 100);
+  assert.equal(run([row], 0, "2027-02-02").earned, 0);
+});
