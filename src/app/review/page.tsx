@@ -283,6 +283,9 @@ export default async function ReviewPage({
             How the months <span className="italic text-oxblood">moved</span>.
           </h1>
           <div className="flex items-center gap-3 md:pb-1">
+            <Link href="/people" className="text-xs underline text-ink-subtle hover:text-ink">
+              By person
+            </Link>
             <WorkspaceSwitcher workspaces={workspaces} activeId={active.id} />
             <span className="text-xs text-ink-faint font-mono">
               today: {fmt(currentTotal)} {baseCurrency}
