@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
-import { summarizeBudget, type BudgetRow } from "@/lib/budget";
+import { reviewYear, summarizeBudget, type BudgetRow } from "@/lib/budget";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
 const full = (n: number | null) => {
@@ -50,7 +50,7 @@ export default async function BudgetPage({
   const currency = active.base_currency;
   // The household's day, not the server's: Bangkok is ahead of UTC.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-  const year = today.slice(0, 4);
+  const year = reviewYear(today);
 
   const [budgetRes, aliasRes, txs] = await Promise.all([
     supabase
@@ -58,7 +58,7 @@ export default async function BudgetPage({
       .select("month, expense_lines")
       .eq("workspace_id", active.id)
       .gte("month", `${year}-01-01`)
-      .lte("month", `${year}-12-31`),
+      .lte("month", today),
     supabase.from("category_aliases").select("alias, category").eq("workspace_id", active.id),
     fetchAllRows<TxRow>((from, to) =>
       supabase
@@ -136,7 +136,7 @@ export default async function BudgetPage({
         <p className="text-sm text-ink-subtle mb-4">
           {period
             ? `Full months only: ${period}, after money paid back. Loan payments count in full, as the budget has them, so totals can be higher than on Monthly review.`
-            : "No full month with both a budget and records yet this year."}
+            : "No full month with both a budget and records yet."}
           {s.skipped.length > 0 &&
             ` Left out, budget included, because nothing is recorded: ${s.skipped.map((m) => month(m, "long")).join(", ")}. A bill from then that was paid later still counts as spent.`}
         </p>

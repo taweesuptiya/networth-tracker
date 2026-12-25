@@ -54,3 +54,9 @@ test("totals match aggregateMonthly", () => {
   assert.equal(run([b("2026-01", { Dining: 1 })], monthly).spent, 36300.45);
   assert.equal(monthly[0].expense, 36300.45);
 });
+
+test("January looks back at the year just finished", () => {
+  const budgets = [{ month: "2026-12", lines: [{ label: "Dining", amount: 100 }] }, { month: "2027-01", lines: [{ label: "Dining", amount: 7 }] }];
+  const r = run(budgets, [s("2026-12", { Dining: 60 })], "2027-01-02");
+  assert.deepEqual([r.months, r.budget, r.spent, r.monthBudget], [["2026-12"], 100, 60, 7]);
+});
