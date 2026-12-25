@@ -77,13 +77,14 @@ export default async function BudgetPage({
   if (failed) throw new Error(`Could not load budget: ${failed.message}`);
 
   const aliases = (aliasRes.data ?? []) as CategoryAlias[];
-  // principal_amount is left out on purpose: the budget for a loan is the whole
-  // payment, so the whole payment has to be compared with it.
+  // No principal_amount on purpose: the budget for a loan is the whole payment,
+  // so the whole payment has to be compared with it.
   const spending = aggregateMonthly(
     txs.map((t) => ({
       ...t,
       direction: t.direction as "credit" | "debit",
       category: normalizeCategory(t.category, aliases),
+      principal_amount: null,
     }))
   );
   const s = summarizeBudget({
