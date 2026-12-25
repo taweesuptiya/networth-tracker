@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fullMonths, spendAmount, summarizeSpending, type SpendTx } from "../src/lib/spending.ts";
+import { fullMonths, lateStarts, spendAmount, summarizeSpending, type SpendTx } from "../src/lib/spending.ts";
 import { aggregateMonthly, normalizeCategory } from "../src/lib/tx-rules.ts";
 
 let n = 0;
@@ -61,6 +61,12 @@ test("large payments: only above the limit, current period, and trimmable", () =
   assert.deepEqual(s.large.map((p) => [p.amount, p.category, p.description]), [[9000, "Uncategorized", "x"], [5000.01, "Dining", "No description"]]);
   assert.ok(Math.abs(s.overLimit - 4000.01) < 1e-6);
   assert.ok(Math.abs(s.overLimitPerYear - 16000.04) < 1e-6);
+});
+
+test("flags workspaces whose records start inside or after the compared months", () => {
+  const w = [{ name: "A", first: "2025-12-26" }, { name: "B", first: "2026-06-03" }, { name: "C", first: null }];
+  assert.deepEqual(lateStarts(w, "2025-12-01").map((x) => x.name), ["A", "B"]);
+  assert.deepEqual(lateStarts(w, "2026-06-01"), []);
 });
 
 test("no rows: zeros, not NaN", () => {

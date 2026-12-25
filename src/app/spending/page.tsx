@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
-import { LARGE_PAYMENT, fullMonths, summarizeSpending, type Period, type SpendTx } from "@/lib/spending";
+import { LARGE_PAYMENT, fullMonths, lateStarts, summarizeSpending, type Period, type SpendTx } from "@/lib/spending";
 import { normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
 const PERIODS = [1, 3, 6];
@@ -88,6 +88,19 @@ export default async function SpendingPage({
     household: !active,
     normalize: normalizeCategory,
   });
+  const firstDates = await Promise.all(
+    inView.map(async (w) => {
+      const { data, error } = await supabase
+        .from("transactions")
+        .select("occurred_at")
+        .eq("workspace_id", w.id)
+        .order("occurred_at")
+        .limit(1);
+      if (error) throw new Error(`Could not load spending: ${error.message}`);
+      return { name: w.name, first: data?.[0] ? String(data[0].occurred_at) : null };
+    })
+  );
+  const late = lateStarts(firstDates, s.previous.start);
   const change = s.nowPerMonth - s.beforePerMonth;
   const link = (ws: string | undefined, m: number) =>
     `/spending?${new URLSearchParams({ ...(ws ? { ws } : {}), months: String(m) })}`;
@@ -127,6 +140,13 @@ export default async function SpendingPage({
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
             No spending is recorded for {s.emptyMonths.map(month).join(", ")}, so the averages here are too low for
             that period.
+          </p>
+        )}
+
+        {late.length > 0 && (
+          <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
+            {late.map((w) => `${w.name} records start on ${date(w.first)}`).join(". ")}. Spending before that is
+            missing here, so don&apos;t read this comparison as a real rise.
           </p>
         )}
 

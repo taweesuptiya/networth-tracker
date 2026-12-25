@@ -54,6 +54,17 @@ export function spendAmount(t: SpendTx): number | null {
   return null;
 }
 
+// Workspaces whose records start partway through (or after) the months being
+// compared: their totals there are too low, and nothing in the rows says so.
+export function lateStarts(
+  firstDates: { name: string; first: string | null }[],
+  previousStart: string
+): { name: string; first: string }[] {
+  // A start in the first few days of the month is a full month.
+  const slack = `${previousStart.slice(0, 8)}05`;
+  return firstDates.flatMap((w) => (w.first && w.first > slack ? [{ name: w.name, first: w.first }] : []));
+}
+
 export type CategoryChange = { category: string; now: number; before: number; change: number };
 export type LargePayment = {
   id: string;
