@@ -11,6 +11,9 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 3 | loop/r3-budget | Budget: year so far by category | PASS | 3 |
 | 4 | loop/r4-investments | Investments: money added against price moves | PASS | 2 |
 | 5 | loop/r5-subscriptions | Subscriptions: yearly cost per service, repeat charges | PASS | 3 |
+| 6 | loop/r6-saved-twice | Saved twice: charges recorded in both workspaces | PASS | 2 |
+
+Stopped after round 6: five passed features (r2 to r6) wait for the owner. A dry-run merge of all five onto main was clean.
 
 ## Audit log: what failed first
 
@@ -18,6 +21,7 @@ This repo is public. Never write amounts, names or account details here, in comm
 - r3: a loan's budget is the whole payment, but only its interest was counted. Whole payments are now compared.
 - r4: holdings first recorded this year looked like purchases, and an unknown gain showed as 0.
 - r5: a yearly bill was spread over six months; a card with no new statements kept old subscriptions "repeating".
+- r6: a missing space in the intro text; the numbers were right first time.
 
 ## Lessons
 
