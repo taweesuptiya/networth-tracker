@@ -23,6 +23,8 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 15 | loop/r15-loan | Loan payoff: end date, extra payments, rate rises | PASS | 1 |
 | 16 | loop/r16-tax-funds | Tax funds: Thai ESG and RMF orders against yearly limits | PASS | 1 |
 | 17 | loop/r17-people | People: money sent to and received from each person | PASS on numbers and tests | 1 |
+| 18 | loop/r18-all-together | Every passed branch combined, for one preview | PASS | 1 |
+| 19 | r3, r4, r7, r16, r17 | Review fix: pages went blank in January | PASS with the clock set to January | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -54,12 +56,14 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Check a projection with a closed formula in SQL, not the same month by month loop.
 - Check what earlier rounds already show before building. "What moved net worth" was dropped because round 4 has it.
 - Tax limits live in src/lib/tax-funds.ts by year. Add each new year after checking the rules.
-- A green local build is not a green preview. Rounds 11 and 14 failed on Vercel; rebuilt with no code change to see if it was a one-off.
+- A green local build is not a green preview. Rounds 11 and 14 failed on Vercel; both passed when rebuilt with no code change, so it was a one-off.
 - Supabase returns 1,000 rows at most per read. Use fetchAllRows for transactions.
+- Test pages that say "this year" with the clock set to early January.
+- Ideas dropped: spending by card (too many rows have no account), what moved net worth (round 4 has it).
 
 ## Backlog
 
-- Year in review.
+- Year in review, only if it adds something the Spending, Savings and Places pages lack.
 
 ## Needs the owner (data or schema)
 
