@@ -40,6 +40,13 @@ export type SavingsSummary = {
 export const COVER_WINDOW = 6;
 const rateOf = (kept: number, earned: number) => (earned > 0 ? (kept / earned) * 100 : null);
 
+// The year of the last full month: in January there is none yet this year, so
+// the page looks back at the year just finished.
+export function reviewYear(today: string): string {
+  const year = Number(today.slice(0, 4));
+  return String(today.slice(5, 7) === "01" ? year - 1 : year);
+}
+
 export function summarizeSavings(input: {
   transactions: SavingsTx[]; // from the start of the year
   workspaces: { id: string; name: string }[];
@@ -52,7 +59,7 @@ export function summarizeSavings(input: {
   let unsortedSpending = 0;
   for (const t of transactions) {
     const month = String(t.occurred_at).slice(0, 7);
-    if (month >= thisMonth || month.slice(0, 4) !== today.slice(0, 4)) continue;
+    if (month >= thisMonth || month.slice(0, 4) !== reviewYear(today)) continue;
     const r = rows.get(month) ?? { earned: 0, spent: 0, loan: 0, seen: new Set<string>() };
     rows.set(month, r);
     r.seen.add(t.workspace_id);
