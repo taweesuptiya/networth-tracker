@@ -18,6 +18,9 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 10 | loop/r10-unsorted | Unsorted: rows with no category, with clues | PASS | 1 |
 | 11 | loop/r11-coverage | Missing statements: records by account and month | PASS | 1 |
 | 12 | loop/r12-places | Places: spending by shop or restaurant | PASS on larger payments | 1 |
+| 13 | none | Regular bills due soon | DROPPED: too few regular bills to be useful | 0 |
+| 14 | loop/r14-menu | Menu scrolls on short screens | PASS, needed once more pages go live | 1 |
+| 15 | loop/r15-loan | Loan payoff: end date, extra payments, rate rises | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -45,10 +48,11 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Never edit or load the Upload page for a feature: it reads saved PDF passwords.
 - Every sidebar slot now has a new line. Link later pages from a related page instead, or the branches will conflict.
 - To test on many real rows, load them from the query result in the session log.
+- Test the branches merged together too: the menu only broke with all the new links in it.
+- Check a projection with a closed formula in SQL, not the same month by month loop.
 
 ## Backlog
 
-- Regular bills due soon (round 13).
 - Year in review.
 
 ## Needs the owner (data or schema)
