@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 const items = [
   { href: "/", label: "Dashboard" },
+  { href: "/investments", label: "Investments" },
   { href: "/debt", label: "Debt & Equity" },
   { href: "/review", label: "Monthly review" },
   { href: "/spending", label: "Spending" },
