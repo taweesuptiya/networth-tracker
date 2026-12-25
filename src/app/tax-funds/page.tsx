@@ -16,7 +16,11 @@ const day = (iso: string) =>
     timeZone: "UTC",
   });
 
-export default async function TaxFundsPage() {
+export default async function TaxFundsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -24,9 +28,12 @@ export default async function TaxFundsPage() {
   if (!user) redirect("/login");
 
   // The tax year follows the calendar in Bangkok.
-  const year = Number(
-    new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date())
-  );
+  // January opens on the year just finished; either year is a click away.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const thisYear = Number(today.slice(0, 4));
+  const years = [thisYear, thisYear - 1];
+  const asked = Number((await searchParams).year);
+  const year = years.includes(asked) ? asked : today.slice(5, 7) === "01" ? thisYear - 1 : thisYear;
 
   const [purchaseRes, assetRes, monthRes] = await Promise.all([
     supabase
@@ -65,11 +72,26 @@ export default async function TaxFundsPage() {
     <AppShell userEmail={user.email ?? null}>
       <header className="px-4 pt-6 pb-4 md:px-10 md:pt-10 md:pb-6 border-b">
         <h1 className="display text-4xl md:text-5xl leading-[1.05]">Tax funds {year}</h1>
+        <nav aria-label="Year" className="flex gap-2 mt-4">
+          {years.map((y) => (
+            <Link
+              key={y}
+              href={`/tax-funds?year=${y}`}
+              aria-current={y === year ? "page" : undefined}
+              className={
+                "px-3 py-1 text-xs rounded-md border transition-colors " +
+                (y === year ? "bg-ink text-paper" : "text-ink-subtle hover:text-ink")
+              }
+            >
+              {y}
+            </Link>
+          ))}
+        </nav>
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-6 max-w-3xl">
-          Thai ESG and RMF orders saved this year, next to the yearly deduction limits. A record of
+          Thai ESG and RMF orders saved in {year}, next to the yearly deduction limits. A record of
           what was bought, not advice on what to buy.{" "}
           <Link href="/projection" className="underline hover:text-ink">
             Back to Projection
@@ -80,7 +102,7 @@ export default async function TaxFundsPage() {
           {s.groups.map((g) => (
             <StatCard
               key={g.group}
-              label={`${LABEL[g.group]} bought this year`}
+              label={`${LABEL[g.group]} bought in ${year}`}
               value={full(g.named + g.maybe)}
               unit="THB"
               sub={[
@@ -104,7 +126,7 @@ export default async function TaxFundsPage() {
                 savings. Those aren&apos;t counted here, so the real room is smaller.
               </p>
               <p>
-                Orders must go through by 31 December, and fund houses often close earlier. Check
+                Orders must go through by 31 December {year}, and fund houses often close earlier. Check
                 the cut-off and the rules with yours.
               </p>
             </>
@@ -116,7 +138,7 @@ export default async function TaxFundsPage() {
         {s.unnamedTotal > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
             {full(s.unnamedTotal)} THB of orders don&apos;t say which fund they bought.{" "}
-            {s.likely.map((l) => `${full(l.amount)} likely went to ${l.name}, which first appears this year. `)}
+            {s.likely.map((l) => `${full(l.amount)} likely went to ${l.name}, which first appears in ${year}. `)}
             {s.unexplained > 0 &&
               `${full(s.unexplained)} could be anything, so it isn't counted above.`}
           </p>
