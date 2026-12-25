@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { findSavedTwice, shopKey, type SavedTx } from "../src/lib/saved-twice.ts";
+
+let n = 0;
+const tx = (workspace_id: string, occurred_at: string, amount: number, description = "SHOP ONE", o: Partial<SavedTx> = {}): SavedTx => ({ id: `t${String(++n).padStart(3, "0")}`, workspace_id, occurred_at, amount, description, category: null, linked_tx_id: null, ...o });
+const days = (rows: SavedTx[]) => findSavedTwice(rows).pairs.map((p) => [p.first.occurred_at.slice(8), p.second.occurred_at.slice(8)]);
+
+test("finds a charge saved by purchase day in one workspace and posting day in the other", () => {
+  const s = findSavedTwice([tx("p", "2026-02-28", 469, "APPLE.COM/BILL CORK"), tx("m", "2026-03-02", 469, "Apple.com/bill 0800"), tx("p", "2026-02-10", 50)]);
+  assert.equal(s.pairs.length, 1);
+  assert.deepEqual([s.pairs[0].first.workspace_id, s.pairs[0].second.workspace_id, s.total], ["p", "m", 469]);
+  assert.deepEqual(s.months, [{ month: "2026-03", count: 1, total: 469 }]);
+});
+
+test("same workspace, another shop, another amount or too many days apart: not a pair", () => {
+  assert.deepEqual(days([tx("p", "2026-03-01", 80), tx("p", "2026-03-01", 80)]), []);
+  assert.deepEqual(days([tx("p", "2026-03-01", 80, "KOFFA"), tx("m", "2026-03-02", 80, "TRANSFER")]), []);
+  assert.deepEqual(days([tx("p", "2026-03-01", 80), tx("m", "2026-03-02", 80.01)]), []);
+  assert.deepEqual(days([tx("p", "2026-03-01", 80), tx("m", "2026-03-05", 80)]), []);
+  assert.deepEqual(days([tx("p", "2026-03-01", 80, "123"), tx("m", "2026-03-01", 80, null as never)]), []);
+});
+
+test("each row is used once, and a linked move is left alone", () => {
+  assert.deepEqual(days([tx("p", "2026-03-20", 124), tx("p", "2026-03-21", 124), tx("p", "2026-03-25", 124), tx("m", "2026-03-23", 124), tx("m", "2026-03-23", 124)]), [["20", "23"], ["21", "23"]]);
+  assert.deepEqual(days([tx("p", "2026-03-01", 80, "A SHOP", { linked_tx_id: "x" }), tx("m", "2026-03-01", 80, "A SHOP")]), []);
+});
+
+test("shop key keeps Thai letters and ignores case, digits and spacing", () => {
+  assert.equal(shopKey("7-Eleven #123"), "eleve");
+  assert.equal(shopKey("ร้านกาแฟ 12"), "ร้านก");
+  assert.equal(findSavedTwice([]).total, 0);
+});
