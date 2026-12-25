@@ -9,6 +9,7 @@ const items = [
   { href: "/review", label: "Monthly review" },
   { href: "/projection", label: "Projection" },
   { href: "/eol", label: "EOL Projection" },
+  { href: "/unsorted", label: "Unsorted" },
   { href: "/transactions", label: "Transactions" },
   { href: "/statements", label: "Upload" },
   { href: "/accounts", label: "Accounts & rules" },
