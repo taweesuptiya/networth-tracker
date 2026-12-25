@@ -9,6 +9,8 @@ const TOP = 50;
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 
+const count = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+
 const day = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -88,13 +90,13 @@ export default async function PeoplePage({
             label="You sent"
             value={full(s.paid)}
             unit="THB"
-            sub={`To ${s.people.filter((p) => p.paid > 0).length} people`}
+            sub={`To ${count(s.people.filter((p) => p.paid > 0).length)}`}
           />
           <StatCard
             label="They sent back"
             value={full(s.received)}
             unit="THB"
-            sub={`From ${s.people.filter((p) => p.received > 0).length} people`}
+            sub={`From ${count(s.people.filter((p) => p.received > 0).length)}`}
           />
           <StatCard
             label={s.paid >= s.received ? "Sent more than came back" : "More came back than sent"}
