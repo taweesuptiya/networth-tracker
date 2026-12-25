@@ -181,7 +181,12 @@ export default async function DebtPage({
           <h2 className="display text-xl mb-1">Home loan payments</h2>
           <p className="text-xs text-ink-subtle mb-3">
             Each payment&apos;s principal lowers the loan and adds the same amount to your equity.
-            Equity here is the condo&apos;s saved value less the loan left.
+            Equity here is the condo&apos;s saved value less the loan left.{" "}
+            {hasHomeLoan && (
+              <Link href="/payoff" className="underline hover:text-ink">
+                See when the loan ends
+              </Link>
+            )}
           </p>
           <Table
             head={[
