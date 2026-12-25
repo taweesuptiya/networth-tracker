@@ -13,6 +13,7 @@ const items = [
   { href: "/projection", label: "Projection" },
   { href: "/budget", label: "Budget" },
   { href: "/eol", label: "EOL Projection" },
+  { href: "/unsorted", label: "Unsorted" },
   { href: "/transactions", label: "Transactions" },
   { href: "/subscriptions", label: "Subscriptions" },
   { href: "/statements", label: "Upload" },
