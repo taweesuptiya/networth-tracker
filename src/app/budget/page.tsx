@@ -21,7 +21,6 @@ type TxRow = {
   direction: string;
   tx_type: string;
   category: string | null;
-  principal_amount: number | null;
   target_workspace_id: string | null;
 };
 
@@ -64,7 +63,7 @@ export default async function BudgetPage({
     fetchAllRows<TxRow>((from, to) =>
       supabase
         .from("transactions")
-        .select("id, occurred_at, amount, direction, tx_type, category, principal_amount, target_workspace_id")
+        .select("id, occurred_at, amount, direction, tx_type, category, target_workspace_id")
         .eq("workspace_id", active.id)
         .gte("occurred_at", `${year}-01-01`)
         .lte("occurred_at", today)
@@ -78,6 +77,8 @@ export default async function BudgetPage({
   if (failed) throw new Error(`Could not load budget: ${failed.message}`);
 
   const aliases = (aliasRes.data ?? []) as CategoryAlias[];
+  // principal_amount is left out on purpose: the budget for a loan is the whole
+  // payment, so the whole payment has to be compared with it.
   const spending = aggregateMonthly(
     txs.map((t) => ({
       ...t,
@@ -133,10 +134,10 @@ export default async function BudgetPage({
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-4">
           {period
-            ? `Full months only: ${period}, after money paid back. A loan payment counts its interest, not the part that pays the loan down.`
+            ? `Full months only: ${period}, after money paid back. Loan payments count in full, as the budget has them, so totals can be higher than on Monthly review.`
             : "No full month with both a budget and records yet this year."}
           {s.skipped.length > 0 &&
-            ` Left out because nothing is recorded: ${s.skipped.map((m) => month(m, "long")).join(", ")}.`}
+            ` Left out, budget included, because nothing is recorded: ${s.skipped.map((m) => month(m, "long")).join(", ")}. A bill from then that was paid later still counts as spent.`}
         </p>
 
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
