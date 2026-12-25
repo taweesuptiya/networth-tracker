@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/app-shell";
@@ -60,6 +61,11 @@ export default async function AccountsPage({
         </div>
       </header>
       <main className="flex-1 px-6 py-8 max-w-5xl w-full mx-auto">
+        <p className="mb-4 text-sm">
+          <Link href="/coverage" className="underline">
+            See which months have no statement saved
+          </Link>
+        </p>
         <AccountsManager workspaceId={active.id} accounts={accounts} />
         <AiInstructionsManager
           workspaceId={active.id}
