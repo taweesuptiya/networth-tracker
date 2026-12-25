@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -195,6 +196,11 @@ export default async function ProjectionPage({
       </header>
 
       <main className="flex-1 px-6 py-8 max-w-7xl w-full mx-auto">
+        <p className="text-xs text-ink-subtle mb-4">
+          <Link href="/tax-funds" className="underline hover:text-ink">
+            Tax funds bought this year
+          </Link>
+        </p>
         <ProjectionPageClient
           workspaceId={active.id}
           initialConfig={config as ProjectionConfig}
