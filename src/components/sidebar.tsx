@@ -65,8 +65,9 @@ export function Sidebar({
         )}
       </div>
 
-      <nav className="card-surface rounded-2xl flex-1 p-2 flex flex-col">
-        <div className="flex-1">
+      <nav className="card-surface rounded-2xl flex-1 min-h-0 p-2 flex flex-col">
+        {/* Only the links scroll, so Sign out stays in reach on short screens. */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
           {items.map((item, idx) => {
             const active =
               pathname === item.href ||
