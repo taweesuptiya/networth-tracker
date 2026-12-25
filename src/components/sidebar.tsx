@@ -13,6 +13,7 @@ const items = [
   { href: "/statements", label: "Upload" },
   { href: "/accounts", label: "Accounts & rules" },
   { href: "/health", label: "Data health" },
+  { href: "/export", label: "Export" },
 ];
 
 export function Sidebar({
