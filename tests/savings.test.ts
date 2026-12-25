@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { summarizeSavings, type SavingsTx } from "../src/lib/savings.ts";
+
+let n = 0;
+const tx = (occurred_at: string, tx_type: string, amount: number, o: Partial<SavingsTx> = {}): SavingsTx => ({ id: `t${++n}`, workspace_id: "p", occurred_at, amount, tx_type, category: "Dining", direction: ["income", "reimbursement", "transfer_in"].includes(tx_type) ? "credit" : "debit", principal_amount: null, target_workspace_id: null, ...o });
+const run = (transactions: SavingsTx[], cash = 0, today = "2026-12-25") =>
+  summarizeSavings({ transactions, cash, today, workspaces: [{ id: "p", name: "Personal" }, { id: "m", name: "Marriage" }] });
+
+test("kept is earned less spending, with loan paydown kept", () => {
+  const s = run([
+    tx("2026-11-01", "income", 1000), tx("2026-11-02", "expense", 300), tx("2026-11-03", "reimbursement", 50),
+    tx("2026-11-04", "expense", 200, { workspace_id: "m", principal_amount: 80 }), tx("2026-11-05", "auto", 30),
+  ]);
+  assert.deepEqual(s.months, [{ month: "2026-11", earned: 1000, spent: 400, loanPaidDown: 80, kept: 600, rate: 60, missing: [] }]);
+});
+
+test("spending with no category is reported, as part of what was spent", () => {
+  const s = run([tx("2026-11-01", "expense", 300), tx("2026-11-02", "expense", 200, { category: null, principal_amount: 50 }), tx("2026-11-03", "auto", 30, { category: " " }), tx("2026-11-04", "income", 9, { category: null }), tx("2026-12-01", "expense", 7, { category: null })]);
+  assert.deepEqual([s.spent, s.unsortedSpending], [480, 180]);
+});
+
+test("moves between workspaces, accounts and investments are neither earned nor spent", () => {
+  const s = run([
+    tx("2026-11-01", "expense", 800, { target_workspace_id: "m" }), tx("2026-11-01", "transfer_in", 800, { workspace_id: "m" }),
+    tx("2026-11-02", "transfer", 5), tx("2026-11-03", "asset_buy", 900), tx("2026-11-04", "cc_payment", 700), tx("2026-11-05", "auto", 9, { direction: "credit" }),
+  ]);
+  assert.deepEqual([s.earned, s.spent, s.kept, s.rate], [0, 0, 0, null]);
+});
+
+test("full months of this year only, newest first, naming workspaces with no records", () => {
+  const s = run([tx("2025-12-31", "income", 9), tx("2026-01-01", "income", 10), tx("2026-02-01", "income", 20, { workspace_id: "m" }), tx("2026-12-01", "income", 9)]);
+  assert.deepEqual(s.months.map((m) => [m.month, m.missing.join()]), [["2026-02", "Personal"], ["2026-01", "Marriage"]]);
+  assert.equal(s.earned, 30);
+});
+
+test("cash cover uses the last six full months, loan paydown included", () => {
+  const rows = ["04", "05", "06", "07", "08", "09", "10", "11"].map((m) => tx(`2026-${m}-01`, "expense", m < "06" ? 9999 : 100, { principal_amount: 40 }));
+  const s = run(rows, 250);
+  assert.deepEqual([s.outgoPerMonth, s.outgoMonths, s.coverMonths], [100, 6, 2.5]);
+  assert.equal(run([], 250).coverMonths, null);
+  assert.equal(run(rows, 250, "2026-01-10").months.length, 0);
+});

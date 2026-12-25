@@ -1,0 +1,105 @@
+// What the household keeps each month, all workspaces together, and how long
+// its cash would last. Pure functions with no imports, so tests can load this
+// file directly.
+
+export type SavingsTx = {
+  id: string;
+  workspace_id: string;
+  occurred_at: string;
+  amount: number;
+  direction: string;
+  tx_type: string;
+  category: string | null;
+  principal_amount: number | null;
+  target_workspace_id: string | null;
+};
+
+export type SavingsMonth = {
+  month: string;
+  earned: number;
+  spent: number; // after money paid back; loan payments count interest only
+  loanPaidDown: number;
+  kept: number; // earned less spent; paying down the loan is part of it
+  rate: number | null; // kept as a percent of earned; null when nothing was earned
+  missing: string[]; // workspaces with no records that month
+};
+export type SavingsSummary = {
+  months: SavingsMonth[]; // this year's full months, newest first
+  earned: number;
+  spent: number;
+  unsortedSpending: number; // part of spent that has no category
+  loanPaidDown: number;
+  kept: number;
+  rate: number | null;
+  outgoPerMonth: number; // spending plus loan paydown, over the last full months
+  outgoMonths: number;
+  cash: number;
+  coverMonths: number | null; // null when there is no outgo to measure against
+};
+
+export const COVER_WINDOW = 6;
+const rateOf = (kept: number, earned: number) => (earned > 0 ? (kept / earned) * 100 : null);
+
+export function summarizeSavings(input: {
+  transactions: SavingsTx[]; // from the start of the year
+  workspaces: { id: string; name: string }[];
+  cash: number;
+  today: string; // YYYY-MM-DD
+}): SavingsSummary {
+  const { transactions, workspaces, cash, today } = input;
+  const thisMonth = today.slice(0, 7);
+  const rows = new Map<string, { earned: number; spent: number; loan: number; seen: Set<string> }>();
+  let unsortedSpending = 0;
+  for (const t of transactions) {
+    const month = String(t.occurred_at).slice(0, 7);
+    if (month >= thisMonth || month.slice(0, 4) !== today.slice(0, 4)) continue;
+    const r = rows.get(month) ?? { earned: 0, spent: 0, loan: 0, seen: new Set<string>() };
+    rows.set(month, r);
+    r.seen.add(t.workspace_id);
+    const amount = Number(t.amount);
+    if (t.tx_type === "income") r.earned += amount;
+    else if (t.tx_type === "reimbursement") r.spent -= amount;
+    else if (t.tx_type === "auto" && t.direction === "debit") {
+      r.spent += amount;
+      if (!t.category?.trim()) unsortedSpending += amount;
+    } else if (t.tx_type === "expense" && !t.target_workspace_id) {
+      // Money sent to the other workspace is spent there, so it isn't counted here.
+      const principal = Math.min(amount, Math.max(0, Number(t.principal_amount ?? 0)));
+      r.spent += amount - principal;
+      r.loan += principal;
+      if (!t.category?.trim()) unsortedSpending += amount - principal;
+    }
+  }
+
+  const months = Array.from(rows, ([month, r]): SavingsMonth => {
+    const kept = r.earned - r.spent;
+    return {
+      month,
+      earned: r.earned,
+      spent: r.spent,
+      loanPaidDown: r.loan,
+      kept,
+      rate: rateOf(kept, r.earned),
+      missing: workspaces.filter((w) => !r.seen.has(w.id)).map((w) => w.name),
+    };
+  }).sort((a, b) => b.month.localeCompare(a.month));
+
+  const sum = (list: SavingsMonth[], pick: (m: SavingsMonth) => number) => list.reduce((s, m) => s + pick(m), 0);
+  const recent = months.slice(0, COVER_WINDOW);
+  const outgoPerMonth = recent.length > 0 ? sum(recent, (m) => m.spent + m.loanPaidDown) / recent.length : 0;
+  const earned = sum(months, (m) => m.earned);
+  const kept = sum(months, (m) => m.kept);
+  return {
+    months,
+    earned,
+    spent: sum(months, (m) => m.spent),
+    unsortedSpending,
+    loanPaidDown: sum(months, (m) => m.loanPaidDown),
+    kept,
+    rate: rateOf(kept, earned),
+    outgoPerMonth,
+    outgoMonths: recent.length,
+    cash,
+    coverMonths: outgoPerMonth > 0 ? cash / outgoPerMonth : null,
+  };
+}
