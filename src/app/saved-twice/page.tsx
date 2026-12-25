@@ -54,9 +54,7 @@ export default async function SavedTwicePage() {
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-4">
-          Charges that look like the same purchase saved in two workspaces: the same amount and shop, within{" "}
-          {MATCH_WITHIN_DAYS} days. Each one is counted twice when the workspaces are added together. Nothing is changed
-          here: to fix one, delete the copy that doesn&apos;t belong on Transactions.
+          {`Charges that look like the same purchase saved in two workspaces: the same amount and shop, within ${MATCH_WITHIN_DAYS} days. Each one is counted twice when the workspaces are added together. Nothing is changed here. To fix one, go to Transactions and delete the copy in the wrong workspace.`}
         </p>
 
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
