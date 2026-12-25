@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
-import { summarizeInvestments, type Holding, type HoldingSnapshot } from "@/lib/investments";
+import { reviewYear, summarizeInvestments, type Holding, type HoldingSnapshot } from "@/lib/investments";
 import { convertCurrency } from "@/lib/money";
 
 const full = (n: number | null) => {
@@ -31,7 +31,7 @@ export default async function InvestmentsPage({
 
   // The household's day, not the server's: Bangkok is ahead of UTC.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-  const year = today.slice(0, 4);
+  const year = reviewYear(today);
 
   const [workspaceRes, assetRes, snapshots] = await Promise.all([
     supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),

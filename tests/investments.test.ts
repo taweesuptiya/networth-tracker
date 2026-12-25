@@ -55,3 +55,8 @@ test("nothing recorded: zeros and no start month", () => {
   assert.deepEqual([s.startMonth, s.now, s.gain, s.holdings.length], [null, 0, null, 0]);
   assert.equal(run([asset({})], []).holdings[0].priceReturn, null);
 });
+
+test("January looks back at the year just finished", () => {
+  const r = run([asset({})], [snap("2026-11", 10, 10)], "2027-01-02");
+  assert.equal(r.startMonth, "2026-11");
+});

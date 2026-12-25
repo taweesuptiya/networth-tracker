@@ -53,6 +53,13 @@ export type InvestmentSummary = {
 type Point = { month: string; units: number | null; price: number | null; value: number };
 const num = (v: number | null) => (v == null ? null : Number(v));
 
+// The year of the last full month: in January there is none yet this year, so
+// the page looks back at the year just finished.
+export function reviewYear(today: string): string {
+  const year = Number(today.slice(0, 4));
+  return String(today.slice(5, 7) === "01" ? year - 1 : year);
+}
+
 export function summarizeInvestments(input: {
   assets: Holding[];
   snapshots: HoldingSnapshot[];
@@ -69,7 +76,7 @@ export function summarizeInvestments(input: {
       .filter((s) => s.asset_id === a.id)
       .map((s) => ({ month: String(s.month).slice(0, 7), units: num(s.units), price: num(s.price), value: Number(s.value) }))
       // This month's snapshot is older than the asset's own price.
-      .filter((p) => p.month.slice(0, 4) === today.slice(0, 4) && p.month < thisMonth)
+      .filter((p) => p.month.slice(0, 4) === reviewYear(today) && p.month < thisMonth)
       .sort((x, y) => x.month.localeCompare(y.month));
     const units = num(a.units);
     const price = num(a.price_per_unit);
