@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { summarizeSavings, type SavingsTx } from "../src/lib/savings.ts";
 
 let n = 0;
-const tx = (occurred_at: string, tx_type: string, amount: number, o: Partial<SavingsTx> = {}): SavingsTx => ({ id: `t${++n}`, workspace_id: "p", occurred_at, amount, tx_type, direction: ["income", "reimbursement", "transfer_in"].includes(tx_type) ? "credit" : "debit", principal_amount: null, target_workspace_id: null, ...o });
+const tx = (occurred_at: string, tx_type: string, amount: number, o: Partial<SavingsTx> = {}): SavingsTx => ({ id: `t${++n}`, workspace_id: "p", occurred_at, amount, tx_type, category: "Dining", direction: ["income", "reimbursement", "transfer_in"].includes(tx_type) ? "credit" : "debit", principal_amount: null, target_workspace_id: null, ...o });
 const run = (transactions: SavingsTx[], cash = 0, today = "2026-12-25") =>
   summarizeSavings({ transactions, cash, today, workspaces: [{ id: "p", name: "Personal" }, { id: "m", name: "Marriage" }] });
 
@@ -13,6 +13,11 @@ test("kept is earned less spending, with loan paydown kept", () => {
     tx("2026-11-04", "expense", 200, { workspace_id: "m", principal_amount: 80 }), tx("2026-11-05", "auto", 30),
   ]);
   assert.deepEqual(s.months, [{ month: "2026-11", earned: 1000, spent: 400, loanPaidDown: 80, kept: 600, rate: 60, missing: [] }]);
+});
+
+test("spending with no category is reported, as part of what was spent", () => {
+  const s = run([tx("2026-11-01", "expense", 300), tx("2026-11-02", "expense", 200, { category: null, principal_amount: 50 }), tx("2026-11-03", "auto", 30, { category: " " }), tx("2026-11-04", "income", 9, { category: null }), tx("2026-12-01", "expense", 7, { category: null })]);
+  assert.deepEqual([s.spent, s.unsortedSpending], [480, 180]);
 });
 
 test("moves between workspaces, accounts and investments are neither earned nor spent", () => {

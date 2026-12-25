@@ -9,6 +9,7 @@ export type SavingsTx = {
   amount: number;
   direction: string;
   tx_type: string;
+  category: string | null;
   principal_amount: number | null;
   target_workspace_id: string | null;
 };
@@ -26,6 +27,7 @@ export type SavingsSummary = {
   months: SavingsMonth[]; // this year's full months, newest first
   earned: number;
   spent: number;
+  unsortedSpending: number; // part of spent that has no category
   loanPaidDown: number;
   kept: number;
   rate: number | null;
@@ -47,6 +49,7 @@ export function summarizeSavings(input: {
   const { transactions, workspaces, cash, today } = input;
   const thisMonth = today.slice(0, 7);
   const rows = new Map<string, { earned: number; spent: number; loan: number; seen: Set<string> }>();
+  let unsortedSpending = 0;
   for (const t of transactions) {
     const month = String(t.occurred_at).slice(0, 7);
     if (month >= thisMonth || month.slice(0, 4) !== today.slice(0, 4)) continue;
@@ -56,12 +59,15 @@ export function summarizeSavings(input: {
     const amount = Number(t.amount);
     if (t.tx_type === "income") r.earned += amount;
     else if (t.tx_type === "reimbursement") r.spent -= amount;
-    else if (t.tx_type === "auto" && t.direction === "debit") r.spent += amount;
-    else if (t.tx_type === "expense" && !t.target_workspace_id) {
+    else if (t.tx_type === "auto" && t.direction === "debit") {
+      r.spent += amount;
+      if (!t.category?.trim()) unsortedSpending += amount;
+    } else if (t.tx_type === "expense" && !t.target_workspace_id) {
       // Money sent to the other workspace is spent there, so it isn't counted here.
       const principal = Math.min(amount, Math.max(0, Number(t.principal_amount ?? 0)));
       r.spent += amount - principal;
       r.loan += principal;
+      if (!t.category?.trim()) unsortedSpending += amount - principal;
     }
   }
 
@@ -87,6 +93,7 @@ export function summarizeSavings(input: {
     months,
     earned,
     spent: sum(months, (m) => m.spent),
+    unsortedSpending,
     loanPaidDown: sum(months, (m) => m.loanPaidDown),
     kept,
     rate: rateOf(kept, earned),

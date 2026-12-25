@@ -44,7 +44,7 @@ export default async function SavingsPage() {
   const transactions = await fetchAllRows<SavingsTx>((from, to) =>
     supabase
       .from("transactions")
-      .select("id, workspace_id, occurred_at, amount, direction, tx_type, principal_amount, target_workspace_id")
+      .select("id, workspace_id, occurred_at, amount, direction, tx_type, category, principal_amount, target_workspace_id")
       .in("workspace_id", workspaces.map((w) => w.id))
       .gte("occurred_at", `${year}-01-01`)
       .lte("occurred_at", today)
@@ -69,6 +69,12 @@ export default async function SavingsPage() {
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
             {gaps.map((m) => `${m.missing.join(" and ")} has no records for ${month(m.month)}`).join(". ")}. What was
             kept there looks higher or lower than it really was.
+          </p>
+        )}
+
+        {s.unsortedSpending > 0 && (
+          <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
+            {`${full(s.unsortedSpending)} ${currency} of the spending below has no category. If any of it is card bills, and the purchases on those cards are saved too, it is counted twice and you kept more than this page says.`}
           </p>
         )}
 
