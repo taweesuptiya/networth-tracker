@@ -2,7 +2,20 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
-import { PAID_BACK_WITHIN_DAYS, ROUNDED_UP_BY, WORK_CATEGORY, summarizeWorkCosts, type WorkTx } from "@/lib/work-costs";
+import { ClaimList } from "@/components/claim-list";
+import { RefileList } from "@/components/refile-list";
+import {
+  CLAIM_WITHIN_DAYS,
+  PAID_BACK_WITHIN_DAYS,
+  ROUNDED_UP_BY,
+  WORK_CATEGORY,
+  looksLikePay,
+  summarizeWorkCosts,
+  toClaim,
+  type WorkTx,
+} from "@/lib/work-costs";
+
+const PAY_CATEGORY = "Salary";
 
 const full = (n: number | null) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -20,7 +33,7 @@ const name = (t: WorkTx) => {
   return text.length > 40 ? `${text.slice(0, 40)}…` : text;
 };
 
-// Read-only: this page never writes. Costs and paybacks can sit in different
+// Rows change only when a button is pressed. Costs and paybacks can sit in different
 // workspaces, so they are always read together.
 export default async function WorkCostsPage() {
   const supabase = await createClient();
@@ -49,6 +62,19 @@ export default async function WorkCostsPage() {
   );
   const s = summarizeWorkCosts(transactions);
   const ahead = s.paidBack - s.cost;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const claim = toClaim(s.openCosts, today);
+  const used = await fetchAllRows<{ id: string; category: string }>((from, to) =>
+    supabase
+      .from("transactions")
+      .select("id, category")
+      .in("workspace_id", workspaces.map((w) => w.id))
+      .eq("tx_type", "expense")
+      .not("category", "is", null)
+      .order("id")
+      .range(from, to)
+  );
+  const categories = [...new Set(used.map((r) => r.category.trim()))].filter((c) => c && c !== WORK_CATEGORY).sort();
 
   return (
     <AppShell userEmail={user.email ?? null}>
@@ -84,36 +110,77 @@ export default async function WorkCostsPage() {
         </section>
 
         <section className="mb-6">
-          <h2 className="display text-xl mb-3">Costs with no matching payback</h2>
-          <Table
-            head={["Date", "Cost", `Amount (${currency})`]}
-            numeric={[2]}
-            empty="Every cost has a matching payback."
-            rows={s.openCosts.map((t) => ({ key: t.id, cells: [date(t.occurred_at), name(t), exact(t.amount)] }))}
+          <h2 className="display text-xl mb-1">Paybacks with no matching cost</h2>
+          <p className="text-xs text-ink-subtle mb-3">
+            Say what each one was. A claim that covers several receipts can stay as it is.
+          </p>
+          <RefileList
+            id="paybacks"
+            currency={currency}
+            categories={categories}
+            empty="Every payback has a matching cost."
+            items={s.otherPaybacks.map(({ payback, mayInclude }) => {
+              const pay = looksLikePay(payback.description);
+              return {
+                key: payback.id,
+                title: name(payback),
+                detail:
+                  date(payback.occurred_at) +
+                  (mayInclude.length > 0
+                    ? `. May include ${mayInclude.map((c) => `${name(c)}, ${exact(c.amount)}`).join("; ")}, which ends in the same satang`
+                    : ""),
+                amount: exact(payback.amount),
+                // A shared satang suggests a claim paid together with salary.
+                suggest: pay && mayInclude.length === 0,
+                hint: !pay
+                  ? undefined
+                  : mayInclude.length === 0
+                    ? "Its name says bonus or salary, so it looks like pay. Filed as pay, it counts as income."
+                    : "Its name says bonus or salary, but its satang match a work cost. Check the payslip before changing it.",
+                rows: [{ id: payback.id, was: { tx_type: payback.tx_type, category: WORK_CATEGORY } }],
+                choices: [{ label: "It's pay", to: { tx_type: "income", category: PAY_CATEGORY } }],
+                other: { label: "Paid back for something else", txType: "reimbursement" },
+              };
+            })}
           />
         </section>
 
         <section className="mb-6">
-          <h2 className="display text-xl mb-3">Paybacks with no matching cost</h2>
-          <Table
-            head={["Date", "Payback", `Amount (${currency})`, "May include"]}
-            numeric={[2]}
-            empty="Every payback has a matching cost."
-            rows={s.otherPaybacks.map(({ payback, mayInclude }) => ({
-              key: payback.id,
-              cells: [
-                date(payback.occurred_at),
-                name(payback),
-                exact(payback.amount),
-                mayInclude.map((c) => `${name(c)}, ${exact(c.amount)}`).join("; ") || "—",
-              ],
+          <h2 className="display text-xl mb-1">Costs with no matching payback</h2>
+          <p className="text-xs text-ink-subtle mb-3">
+            Leave a cost here if work still owes you for it. If it wasn&apos;t for work, give it another category.
+          </p>
+          <RefileList
+            id="costs"
+            currency={currency}
+            categories={categories}
+            empty="Every cost has a matching payback."
+            items={s.openCosts.map((t) => ({
+              key: t.id,
+              title: name(t),
+              detail: date(t.occurred_at),
+              amount: exact(t.amount),
+              rows: [{ id: t.id, was: { tx_type: t.tx_type, category: WORK_CATEGORY } }],
+              choices: [],
+              other: { label: "Not for work: new category", txType: "expense" },
             }))}
           />
-          <p className="text-xs text-ink-subtle mt-2">
-            &ldquo;May include&rdquo; is a clue, not proof: an earlier cost ending in the same satang, as happens when one
-            claim covers several receipts.
-          </p>
         </section>
+
+        {claim.length > 0 && (
+          <section className="mb-6">
+            <h2 className="display text-xl mb-1">Ready to claim</h2>
+            <p className="text-xs text-ink-subtle mb-3">
+              {`Costs from the last ${CLAIM_WITHIN_DAYS} days with no matching payback. Some may already be part of a claim above.`}
+            </p>
+            <ClaimList
+              text={[
+                ...claim.map((t) => `${date(t.occurred_at)}, ${name(t)}, ${exact(t.amount)} ${currency}`),
+                `Total: ${exact(claim.reduce((sum, t) => sum + Number(t.amount), 0))} ${currency}`,
+              ].join("\n")}
+            />
+          </section>
+        )}
 
         <section className="mb-6">
           <h2 className="display text-xl mb-3">Paid back</h2>
