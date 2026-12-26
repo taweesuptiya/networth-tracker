@@ -62,7 +62,7 @@ test("never guesses more than the unnamed orders add up to", () => {
 });
 
 test("no limit is shown for a year whose rules aren't set, and room never goes below zero", () => {
-  assert.equal(limitFor(2027, "esg"), null);
+  assert.equal(limitFor(2028, "esg"), null);
   const s = summarizeTaxFunds({
     purchases: [buy("1", 400_000, "Buy A-THAIESG")],
     holdings: [],
@@ -70,4 +70,8 @@ test("no limit is shown for a year whose rules aren't set, and room never goes b
     firstSavedMonth: null,
   });
   assert.equal(s.groups[0].left, 0);
+});
+
+test("the higher Thai ESG limit ends with 2026", () => {
+  assert.deepEqual([2026, 2027].map((y) => [limitFor(y, "esg"), limitFor(y, "retirement")]), [[300_000, 500_000], [100_000, 500_000]]);
 });

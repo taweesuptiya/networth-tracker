@@ -19,6 +19,8 @@ const LIMITS: Record<number, Record<TaxGroup, number>> = {
   2024: { esg: 300_000, retirement: 500_000 },
   2025: { esg: 300_000, retirement: 500_000 },
   2026: { esg: 300_000, retirement: 500_000 },
+  // The higher Thai ESG limit was for units bought in 2024 to 2026. Checked 27 Dec 2026.
+  2027: { esg: 100_000, retirement: 500_000 },
 };
 
 export function limitFor(year: number, group: TaxGroup): number | null {

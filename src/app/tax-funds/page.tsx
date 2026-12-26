@@ -88,6 +88,13 @@ export default async function TaxFundsPage({
         <div className="text-xs text-ink-subtle mb-6 max-w-3xl space-y-1">
           {hasLimits ? (
             <>
+              {year === 2027 && (
+                <p>
+                  The Thai ESG limit fell from 300,000 to 100,000 in 2027, and units bought from then must be held for 8
+                  years, not 5. That was the rule when last checked in December 2026. The government can change it, so
+                  confirm before you buy.
+                </p>
+              )}
               <p>
                 Each limit is also held to 30% of your taxable income, which this app doesn&apos;t
                 know. Whichever is lower applies.
