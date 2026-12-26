@@ -236,6 +236,7 @@ export function RulesManager({
             className="col-span-2 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1 font-mono"
           />
           <select
+            aria-label="How to match"
             value={matchType}
             onChange={(e) => setMatchType(e.target.value as typeof matchType)}
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
@@ -244,6 +245,7 @@ export function RulesManager({
             <option value="regex">Regex</option>
           </select>
           <select
+            aria-label="Account type"
             value={accountType}
             onChange={(e) =>
               setAccountType(e.target.value as Rule["applies_to_account_type"])
@@ -256,6 +258,7 @@ export function RulesManager({
             <option value="cash">Cash only</option>
           </select>
           <select
+            aria-label="Money in or out"
             value={direction}
             onChange={(e) => setDirection(e.target.value as Rule["applies_to_direction"])}
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
@@ -265,6 +268,7 @@ export function RulesManager({
             <option value="debit">Debit only</option>
           </select>
           <select
+            aria-label="Type to set"
             value={setTxType}
             onChange={(e) => setSetTxType(e.target.value as Rule["set_tx_type"])}
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
@@ -356,16 +360,18 @@ export function RulesManager({
         )}
         <form onSubmit={onAddAlias} className="flex gap-2 text-xs">
           <input
+            aria-label="Other spelling"
             value={aliasFrom}
             onChange={(e) => setAliasFrom(e.target.value)}
             placeholder="Other spelling"
-            className="flex-1 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+            className="flex-1 min-w-0 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
           />
           <input
+            aria-label="Budget name"
             value={aliasTo}
             onChange={(e) => setAliasTo(e.target.value)}
             placeholder="Budget name"
-            className="flex-1 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+            className="flex-1 min-w-0 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
           />
           <button
             type="submit"

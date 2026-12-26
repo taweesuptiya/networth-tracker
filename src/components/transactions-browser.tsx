@@ -564,6 +564,7 @@ export function TransactionsBrowser({
       {/* Filters */}
       <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 mb-4 grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
         <input
+          aria-label="Search description"
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -573,6 +574,7 @@ export function TransactionsBrowser({
           className="col-span-2 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
         />
         <select
+          aria-label="Account"
           value={accountId}
           onChange={(e) => {
             setAccountId(e.target.value);
@@ -588,6 +590,7 @@ export function TransactionsBrowser({
           ))}
         </select>
         <select
+          aria-label="Type"
           value={txType}
           onChange={(e) => {
             setTxType(e.target.value);
@@ -606,6 +609,7 @@ export function TransactionsBrowser({
           ))}
         </select>
         <select
+          aria-label="Category"
           value={category}
           onChange={(e) => {
             setCategory(e.target.value);
@@ -622,6 +626,7 @@ export function TransactionsBrowser({
         </select>
         <input
           type="date"
+          aria-label="From date"
           value={from}
           onChange={(e) => {
             setFrom(e.target.value);
@@ -632,6 +637,7 @@ export function TransactionsBrowser({
         />
         <input
           type="date"
+          aria-label="To date"
           value={to}
           onChange={(e) => {
             setTo(e.target.value);
@@ -647,6 +653,7 @@ export function TransactionsBrowser({
         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 mb-4 flex flex-wrap items-center gap-2 text-xs bg-zinc-50 dark:bg-zinc-900">
           <span className="font-medium">{selected.size} selected:</span>
           <select
+            aria-label="New type for the selected rows"
             value={bulkType}
             onChange={(e) => setBulkType(e.target.value)}
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
@@ -660,6 +667,7 @@ export function TransactionsBrowser({
           </select>
           <input
             list={bulkType ? `tx-cat-${bulkType}` : "tx-cat-auto"}
+            aria-label="New category for the selected rows"
             value={bulkCategory}
             onChange={(e) => setBulkCategory(e.target.value)}
             placeholder="— set category —"
@@ -845,6 +853,7 @@ export function TransactionsBrowser({
                 <th className="px-3 py-2 w-8">
                   <input
                     type="checkbox"
+                    aria-label="Select every row on this page"
                     checked={allOnPageSelected}
                     onChange={togglePage}
                     title={allOnPageSelected ? "Unselect page" : "Select page"}
@@ -896,6 +905,7 @@ export function TransactionsBrowser({
                     <td className="px-3 py-2">
                       <input
                         type="checkbox"
+                        aria-label={`Select ${t.description ?? "row"}`}
                         checked={selected.has(t.id)}
                         onChange={() => toggle(t.id)}
                       />
@@ -903,6 +913,7 @@ export function TransactionsBrowser({
                     <td className="px-3 py-2 whitespace-nowrap">{t.occurred_at}</td>
                     <td className="px-3 py-2">
                       <select
+                        aria-label={`Account for ${t.description ?? "row"}`}
                         value={t.account_id ?? ""}
                         onChange={(e) =>
                           onRowEdit(t.id, { account_id: e.target.value || null })
@@ -925,6 +936,7 @@ export function TransactionsBrowser({
                     </td>
                     <td className="px-3 py-2">
                       <select
+                        aria-label={`Type of ${t.description ?? "row"}`}
                         value={t.tx_type}
                         onChange={(e) => onRowEdit(t.id, { tx_type: e.target.value })}
                         className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-1 py-0.5"
@@ -938,6 +950,7 @@ export function TransactionsBrowser({
                     </td>
                     <td className="px-3 py-2">
                       <input
+                        aria-label={`Category of ${t.description ?? "row"}`}
                         list={`tx-cat-${t.tx_type}`}
                         defaultValue={t.category ?? ""}
                         onBlur={(e) => {

@@ -74,12 +74,14 @@ function AccountRow({
       <div className="rounded border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/20 p-3 space-y-2 text-xs">
         <div className="flex flex-wrap gap-2">
           <input
+            aria-label="Account name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Account name"
             className="flex-1 min-w-32 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1.5"
           />
           <select
+            aria-label="Account type"
             value={type}
             onChange={(e) => setType(e.target.value as Account["type"])}
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1.5"
@@ -89,6 +91,7 @@ function AccountRow({
             <option value="cash">Cash</option>
           </select>
           <input
+            aria-label="Last 4 digits"
             value={last4}
             onChange={(e) => setLast4(e.target.value.slice(0, 4))}
             placeholder="Last 4"
@@ -97,6 +100,7 @@ function AccountRow({
           />
         </div>
         <input
+          aria-label="Notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Notes (optional)"
@@ -216,6 +220,7 @@ export function AccountsManager({
       <form onSubmit={onAdd} className="space-y-2 text-xs">
         <div className="flex flex-wrap gap-2">
           <input
+            aria-label="Account name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Account name (e.g. KBANK Savings)"
@@ -223,6 +228,7 @@ export function AccountsManager({
             className="flex-1 min-w-40 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
           />
           <select
+            aria-label="Account type"
             value={type}
             onChange={(e) => setType(e.target.value as Account["type"])}
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
@@ -232,6 +238,7 @@ export function AccountsManager({
             <option value="cash">Cash</option>
           </select>
           <input
+            aria-label="Last 4 digits"
             value={last4}
             onChange={(e) => setLast4(e.target.value.slice(0, 4))}
             placeholder="Last 4"
@@ -247,6 +254,7 @@ export function AccountsManager({
           </button>
         </div>
         <input
+          aria-label="Notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Notes (optional — e.g. joint account, backup card)"

@@ -417,6 +417,7 @@ export function StatementUploader({
           </span>
         )}
         <select
+          aria-label="Account"
           value={accountId}
           onChange={(e) => setAccountId(e.target.value)}
           className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm"
@@ -432,6 +433,7 @@ export function StatementUploader({
           )}
         </select>
         <select
+          aria-label="Workspace"
           value={workspaceId}
           onChange={(e) => setWorkspaceId(e.target.value)}
           className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm"
