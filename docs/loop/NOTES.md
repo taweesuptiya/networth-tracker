@@ -143,6 +143,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - The people page skips the user by matching the sign-in email, so the test sign-in shows them as a person. Not a fault.
 - A new page must be added to `src/lib/pages.ts`, or `tests/pages.test.ts` fails.
 - Check pages in dark mode too: `globals.css` remaps colours with `!important`. Use `--on-fill` for text on a filled button.
+- Run `npm audit --omit=dev` and the database's own checks now and then. Package updates need the owner's OK.
 
 ## Backlog
 
