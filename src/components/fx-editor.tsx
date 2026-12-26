@@ -13,13 +13,16 @@ export function FxEditor({
   const [value, setValue] = useState(initial.toString());
   const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   function save() {
     const n = Number(value);
     if (!Number.isFinite(n) || n <= 0) return;
+    setError(null);
     startTransition(async () => {
-      await updateFxRate(workspaceId, n);
-      setEditing(false);
+      const res = await updateFxRate(workspaceId, n);
+      if (res.error) setError(res.error);
+      else setEditing(false);
     });
   }
 
@@ -55,12 +58,14 @@ export function FxEditor({
       <button
         onClick={() => {
           setValue(initial.toString());
+          setError(null);
           setEditing(false);
         }}
         className="text-zinc-500"
       >
         Cancel
       </button>
+      {error && <span className="text-red-500">Not saved: {error}</span>}
     </div>
   );
 }

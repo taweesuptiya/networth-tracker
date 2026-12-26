@@ -96,17 +96,21 @@ export async function saveCategoryAlias(workspaceId: string, alias: string, cate
   const c = category.trim();
   if (!a || !c) return { error: "Both names are needed" };
   // One alias per spelling (any capitals): replace an older mapping.
-  const { data: old } = await supabase
+  const { data: old, error: oldError } = await supabase
     .from("category_aliases")
     .select("id, alias")
     .eq("workspace_id", workspaceId);
+  if (oldError) return { error: oldError.message };
   const same = (old ?? []).filter((r) => String(r.alias).trim().toLowerCase() === a.toLowerCase());
-  if (same.length > 0) {
-    await supabase.from("category_aliases").delete().in("id", same.map((r) => r.id));
+  // Change the old mapping in place, so a failed save leaves it as it was.
+  const [first, ...extra] = same;
+  if (extra.length > 0) {
+    const { error } = await supabase.from("category_aliases").delete().in("id", extra.map((r) => r.id));
+    if (error) return { error: error.message };
   }
-  const { error } = await supabase
-    .from("category_aliases")
-    .insert({ workspace_id: workspaceId, alias: a, category: c });
+  const { error } = first
+    ? await supabase.from("category_aliases").update({ alias: a, category: c }).eq("id", first.id)
+    : await supabase.from("category_aliases").insert({ workspace_id: workspaceId, alias: a, category: c });
   if (error) return { error: error.message };
   revalidatePath("/accounts");
   return { error: null };

@@ -32,8 +32,10 @@ export function PdfPasswordsManager({ initial }: { initial: PdfPassword[] }) {
 
   function onDelete(id: string) {
     if (!confirm("Delete this password?")) return;
+    setError(null);
     startTransition(async () => {
-      await deletePdfPassword(id);
+      const res = await deletePdfPassword(id);
+      if (res.error) setError(res.error);
     });
   }
 

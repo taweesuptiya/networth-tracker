@@ -33,6 +33,7 @@ export function AssetTable({
   const [editing, setEditing] = useState<AssetFormData | null>(null);
   const [adding, setAdding] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   function onEdit(a: Asset) {
     setEditing({
@@ -52,8 +53,10 @@ export function AssetTable({
 
   function onDelete(id: string, name: string) {
     if (!confirm(`Delete "${name}"?`)) return;
+    setError(null);
     startTransition(async () => {
-      await deleteAsset(id);
+      const res = await deleteAsset(id);
+      if (res.error) setError(`"${name}" wasn't deleted: ${res.error}`);
     });
   }
 
@@ -68,6 +71,7 @@ export function AssetTable({
           + Add asset
         </button>
       </div>
+      {error && <p className="mb-3 text-sm text-red-500">{error}</p>}
 
       <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
         <table className="w-full text-sm">

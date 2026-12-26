@@ -42,13 +42,18 @@ export async function refreshAssetPrices(
     }
 
     if (r.asOf) {
-      const { data: latest } = await db
+      const { data: latest, error: latestError } = await db
         .from("price_history")
         .select("recorded_at")
         .eq("asset_id", a.id)
         .order("recorded_at", { ascending: false })
         .limit(1)
         .maybeSingle();
+      // Not knowing the newest saved price, this one could be older: leave it.
+      if (latestError) {
+        results.push({ id: a.id, name: a.name, ok: false, error: latestError.message });
+        continue;
+      }
       const latestDay = latest ? String(latest.recorded_at).slice(0, 10) : null;
       if (latestDay && r.asOf < latestDay) {
         results.push({ id: a.id, name: a.name, ok: true, price: r.price, as_of: r.asOf, note: `kept newer price from ${latestDay}` });
@@ -66,15 +71,16 @@ export async function refreshAssetPrices(
     }
 
     const recordedAt = r.asOf ? navTimestamp(r.asOf) : new Date().toISOString();
-    const { data: same } = r.asOf
+    const { data: same, error: sameError } = r.asOf
       ? await db
           .from("price_history")
           .select("id")
           .eq("asset_id", a.id)
           .eq("recorded_at", recordedAt)
           .limit(1)
-      : { data: [] as { id: number }[] };
-    if (!same || same.length === 0) {
+      : { data: [] as { id: number }[], error: null };
+    // If this can't be read, skip the history row rather than risk a second one.
+    if (!sameError && (!same || same.length === 0)) {
       await db.from("price_history").insert({
         asset_id: a.id,
         price: r.price,

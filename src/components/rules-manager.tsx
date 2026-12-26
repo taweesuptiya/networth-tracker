@@ -87,8 +87,10 @@ export function RulesManager({
   }
 
   function onDeleteAlias(id: string) {
+    setError(null);
     startTransition(async () => {
-      await deleteCategoryAlias(id);
+      const res = await deleteCategoryAlias(id);
+      if (res.error) setError(res.error);
       router.refresh();
     });
   }
@@ -128,8 +130,10 @@ export function RulesManager({
 
   function onDelete(id: string) {
     if (!confirm("Delete this rule?")) return;
+    setError(null);
     startTransition(async () => {
-      await deleteRule(id);
+      const res = await deleteRule(id);
+      if (res.error) setError(res.error);
       router.refresh();
     });
   }

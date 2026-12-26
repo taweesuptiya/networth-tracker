@@ -63,9 +63,11 @@ function AccountRow({
 
   function onDelete() {
     if (!confirm(`Delete account "${account.name}"? This won't delete existing transactions.`)) return;
+    setError(null);
     startTransition(async () => {
-      await deleteAccount(account.id);
-      onDeleted();
+      const res = await deleteAccount(account.id);
+      if (res.error) setError(`Not deleted: ${res.error}`);
+      else onDeleted();
     });
   }
 
@@ -138,6 +140,7 @@ function AccountRow({
         {account.notes && (
           <span className="text-zinc-400 truncate">{account.notes}</span>
         )}
+        {error && <span className="w-full text-red-500">{error}</span>}
       </div>
       <div className="flex gap-3 shrink-0 ml-3">
         <button
