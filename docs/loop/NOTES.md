@@ -29,7 +29,8 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 21 | loop/r21-bills | Bills due, mark a card bill paid, undo | PASS | 1 |
 | 22 | loop/r22-household | Household: who paid in, shortfall, next steps | PASS | 1 |
 | 23 | loop/r23-trip | Trip cost, bookings, plan the next one | PASS | 2 |
-| 24 | loop/r24-together | Rounds 20 to 23 combined | PASS | 1 |
+| 24 | loop/r24-together | Rounds 20 to 25 combined | PASS | 1 |
+| 25 | loop/r25-set-aside | Saved twice sets the extra copy aside, with undo | PASS | 3 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -71,10 +72,12 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - A card bill is double counted only when that card's purchases are saved. Check that before advising to refile it: here they were not.
 - Files check out with CRLF on Windows: read with universal newlines in edit scripts.
 - Large rows with no category distort averages. Leave them out and say so.
+- Test a fix on the full set of rows, then look at what the page shows afterwards. Setting copies aside freed their partners to match other purchases, which a one-row test missed.
+- Check how much of the live data the local copy holds before trusting a number from it.
 
 ## Backlog
 
-- Give the other pages a fix: Saved twice (remove one copy), Subscriptions, Work costs, Missing statements.
+- Give the other pages a fix: Subscriptions, Work costs, Missing statements.
 
 - Year in review, only if it adds something the Spending, Savings and Places pages lack.
 
