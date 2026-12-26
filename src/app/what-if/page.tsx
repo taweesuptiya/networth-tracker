@@ -183,14 +183,14 @@ export default async function WhatIfPage({
         {EXAMPLES.filter((e) => loan || !e.query.includes("rate")).map((e) => (
           <Link
             key={e.query}
-            href={`/what-if?${e.query}`}
+            href={`/what-if?${e.query}#results`}
             className="px-3 py-1.5 rounded-lg text-sm border border-zinc-300 dark:border-zinc-700 hover:text-ink"
           >
             {e.label}
           </Link>
         ))}
       </nav>
-      <form key={JSON.stringify(params)} className="mb-6">
+      <form key={JSON.stringify(params)} action="/what-if#results" className="mb-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-3">
           {(["a", "b"] as const).map((k) => (
             <fieldset key={k} className="card-surface rounded-2xl p-5">
@@ -225,7 +225,7 @@ export default async function WhatIfPage({
         </div>
       </form>
 
-      <section className="mb-6">
+      <section id="results" className="mb-6 scroll-mt-6">
         <h2 className="display text-xl mb-3">
           {`${owner.name} net worth to age ${points[points.length - 1]?.age ?? CHART_TO_AGE}, ${currency}`}
         </h2>
@@ -245,7 +245,8 @@ export default async function WhatIfPage({
                   const n = r.out.at[i].netWorth;
                   const plain = results[0].out.at[i].netWorth;
                   if (n == null) return "—";
-                  const gap = plain == null || !r.change ? "" : ` (${n - plain < 0 ? "−" : "+"}${millions(Math.abs(n - plain))})`;
+                  // Under 0.1M either way would show as no difference.
+                  const gap = plain == null || !r.change ? "" : Math.abs(n - plain) < 5e4 ? " (same)" : ` (${n - plain < 0 ? "−" : "+"}${millions(Math.abs(n - plain))})`;
                   return millions(n) + gap;
                 }),
               ],
@@ -267,10 +268,10 @@ export default async function WhatIfPage({
       </section>
 
       {home && loan && (
-        <section className="mb-6">
+        <section id="home" className="mb-6 scroll-mt-6">
           <h2 className="display text-xl mb-1">If the {home.name.toLowerCase()} loses value</h2>
           <p className="text-xs text-ink-subtle mb-3">Your long-term plan leaves the home out, so this is shown on its own.</p>
-          <form className="flex flex-wrap items-end gap-3 mb-4">
+          <form action="/what-if#home" className="flex flex-wrap items-end gap-3 mb-4">
             {KEYS.flatMap((key) =>
               (["a", "b"] as const).map((k) => {
                 const v = params[`${k}_${key}`];
