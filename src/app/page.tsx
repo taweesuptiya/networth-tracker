@@ -445,8 +445,8 @@ export default async function Home({
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto stagger">
         {/* TOP ROW: Hero NW card + 3 monthly metric cards */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
-          <div className="lg:col-span-5 card-hero rounded-2xl p-6 flex flex-col justify-between min-h-[180px]">
+        <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 mb-6">
+          <div className="xl:col-span-5 card-hero rounded-2xl p-6 flex flex-col justify-between min-h-[180px]">
             <div className="flex items-center justify-between">
               <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
                 Total net worth · {active.name}
@@ -509,7 +509,7 @@ export default async function Home({
             </div>
           </div>
 
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-5">
             <PillCard
               label={`${monthLabel}`}
               sub="Income"
