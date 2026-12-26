@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -45,6 +46,14 @@ export default async function CoveragePage() {
     today,
   });
 
+  const gaps = s.accounts
+    .map((r) => ({
+      key: r.key,
+      name: r.name,
+      months: r.cells.filter((c) => c.state === "empty" || c.state === "bill-only").map((c) => c.month),
+    }))
+    .filter((g) => g.months.length > 0);
+
   const row = (r: CoverageRow) => (
     <tr key={r.key} className="border-b last:border-b-0">
       <td className="px-3 py-3">{r.name}</td>
@@ -76,7 +85,10 @@ export default async function CoveragePage() {
         </p>
         {s.noAccountCount > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
-            {`${full(s.noAccountCount)} transactions here were saved without an account. They may belong to a month marked None, so compare them with the statement before uploading it, or charges could be saved twice.`}
+            {`${full(s.noAccountCount)} transactions here were saved without an account. They may belong to a month marked None, so put them in their accounts before uploading a statement, or charges could be saved twice. `}
+            <Link href="/no-account" className="underline hover:text-ink">
+              Put them in their accounts
+            </Link>
           </p>
         )}
 
@@ -85,6 +97,25 @@ export default async function CoveragePage() {
           <StatCard label="Card bills without purchases" value={s.billOnly} sub="A bill was paid, but no purchase is saved that month" />
           <StatCard label="Saved without an account" value={s.noAccountCount} sub="Transactions in the months shown" />
         </section>
+
+        {gaps.length > 0 && (
+          <section className="mb-6">
+            <h2 className="display text-xl mb-1">Statements to look for</h2>
+            <p className="text-xs text-ink-subtle mb-3">
+              Skip a month if you didn&apos;t use the account.{" "}
+              <Link href="/statements" className="underline hover:text-ink">
+                Upload a statement
+              </Link>
+            </p>
+            <ul className="card-surface rounded-2xl px-4">
+              {gaps.map((g) => (
+                <li key={g.key} className="border-t first:border-t-0 py-3 text-sm">
+                  <span className="font-medium">{g.name}:</span> {g.months.map((m) => month(m, "short")).join(", ")}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="mb-6">
           <h2 className="display text-xl mb-3">
