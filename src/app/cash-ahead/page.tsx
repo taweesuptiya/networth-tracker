@@ -7,6 +7,7 @@ import { CashAheadChart } from "@/components/cash-ahead-chart";
 import { StatCard, Table } from "@/components/page-parts";
 import { listBills, type BillDebt, type BillPayment, type LoanPayment } from "@/lib/bills";
 import {
+  LATE_MONTHS,
   PAY_MONTHS,
   SPEND_MONTHS,
   expectedEvents,
@@ -61,7 +62,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
       .from("transactions")
       .select("id, workspace_id, occurred_at, description, amount, direction, tx_type, category, target_workspace_id")
       .in("workspace_id", workspaces.map((w) => w.id))
-      .gte("occurred_at", `${nextMonth(thisMonth, -SPEND_MONTHS)}-01`)
+      .gte("occurred_at", `${nextMonth(thisMonth, -SPEND_MONTHS - LATE_MONTHS)}-01`)
       .order("occurred_at")
       .order("id")
       .range(from, to)

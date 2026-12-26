@@ -22,9 +22,18 @@ export function takeHomePay(transactions: PayTx[], today: string): number | null
   return three.some((t) => t <= 0) ? null : Math.floor(Math.min(...three));
 }
 
-// Salary in each of the last four full months, newest first.
-function salaries(transactions: PayTx[], today: string): number[] {
-  return Array.from({ length: PAY_MONTHS + 1 }, (_, i) => {
+// The lowest of the last three salaries saved in the past year, when some months
+// since are missing. Better than the old plan's figure, but only a guess.
+export function lastKnownPay(transactions: PayTx[], today: string): number | null {
+  const three = salaries(transactions, today, 12)
+    .filter((t) => t > 0)
+    .slice(0, PAY_MONTHS);
+  return three.length < PAY_MONTHS ? null : Math.floor(Math.min(...three));
+}
+
+// Salary in each of the last full months, newest first.
+function salaries(transactions: PayTx[], today: string, count = PAY_MONTHS + 1): number[] {
+  return Array.from({ length: count }, (_, i) => {
     const month = shift(today.slice(0, 7), -1 - i);
     return transactions
       .filter((t) => t.tx_type === "income" && /^salary$/i.test(t.category?.trim() ?? "") && t.occurred_at.slice(0, 7) === month)

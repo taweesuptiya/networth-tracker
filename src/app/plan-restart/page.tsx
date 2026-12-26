@@ -94,7 +94,7 @@ export default async function PlanRestartPage({
           </label>
           <button className="px-3 py-1.5 rounded-lg text-sm border border-zinc-300 dark:border-zinc-700">Try it</button>
           <p className="text-xs text-ink-subtle basis-full">
-            {`${plan.usualPay == null ? "Your last months don't all have a salary, so enter what arrives in your account." : "Pay starts at the lowest of your last three monthly salaries, after tax."} Investing starts at ${full(plan.usualInvest)}, what you put into funds and shares over the last year, spread over 12 months.`}
+            {`${plan.usualPay == null ? `Your last months don't all have a salary saved, so enter what arrives in your account.${plan.pastPay == null ? "" : ` The lowest of the last three saved was ${full(plan.pastPay)}.`}` : "Pay starts at the lowest of your last three monthly salaries, after tax."} Investing starts at ${full(plan.usualInvest)}, what you put into funds and shares over the last year, spread over 12 months.`}
           </p>
         </form>
         <section className="mb-6">

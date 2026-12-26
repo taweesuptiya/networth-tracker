@@ -41,15 +41,36 @@ function median(list: number[]): number {
 
 // Income that arrived three months running, at the lowest of them. Statements
 // can come weeks after payday, so the newest full month may still be missing:
-// `missing` names it. Two missing months means the pay has stopped.
+// `missing` names it. Two missing months means the pay has stopped, unless
+// hardly anything else is saved for them either.
 export type Pay = { category: string; amount: number; day: number; missing: string | null };
 export function regularPay(transactions: FlowTx[], today: string): Pay[] {
-  const newest = nextMonth(today.slice(0, 7), -1);
-  const onTime = payIn(transactions, newest).map((p) => ({ ...p, missing: null }));
+  const lastFull = nextMonth(today.slice(0, 7), -1);
+  const newest = lastRecorded(transactions, today);
+  const gap = newest === lastFull ? null : nextMonth(newest);
+  const onTime = payIn(transactions, newest).map((p) => ({ ...p, missing: gap }));
   const late = payIn(transactions, nextMonth(newest, -1))
     .filter((p) => !transactions.some((t) => isPay(t, p.category) && t.occurred_at.slice(0, 7) === newest))
     .map((p) => ({ ...p, missing: newest }));
   return [...onTime, ...late].sort((a, b) => b.amount - a.amount);
+}
+
+// The newest full month with records: one with under a quarter of the usual
+// number of rows is still waiting for its statements. Looks back three months.
+export const LATE_MONTHS = 3;
+export function lastRecorded(transactions: { occurred_at: string }[], today: string): string {
+  const lastFull = nextMonth(today.slice(0, 7), -1);
+  const rows = new Map<string, number>();
+  for (const t of transactions) {
+    const month = t.occurred_at.slice(0, 7);
+    if (month <= lastFull) rows.set(month, (rows.get(month) ?? 0) + 1);
+  }
+  const usual = median([...rows.values()]);
+  for (let n = 0; n < LATE_MONTHS; n += 1) {
+    const month = nextMonth(lastFull, -n);
+    if ((rows.get(month) ?? 0) > 0 && rows.get(month)! >= usual / 4) return month;
+  }
+  return lastFull;
 }
 
 const isPay = (t: FlowTx, category: string) => t.tx_type === "income" && t.category?.trim() === category;
@@ -82,10 +103,11 @@ function payIn(transactions: FlowTx[], last: string): Omit<Pay, "missing">[] {
 // have most likely not arrived.
 export function usualSpending(transactions: FlowTx[], today: string): number {
   const totals = new Map<string, number>();
-  const from = nextMonth(today.slice(0, 7), -SPEND_MONTHS);
+  const newest = lastRecorded(transactions, today);
+  const from = nextMonth(newest, 1 - SPEND_MONTHS);
   for (const t of transactions) {
     const month = t.occurred_at.slice(0, 7);
-    if (month < from || month >= today.slice(0, 7)) continue;
+    if (month < from || month > newest) continue;
     if (!t.category?.trim() || LOAN_CATEGORY.test(t.category)) continue;
     const amount = Number(t.amount);
     const out =
@@ -96,7 +118,6 @@ export function usualSpending(transactions: FlowTx[], today: string): number {
           : 0;
     totals.set(month, (totals.get(month) ?? 0) + out);
   }
-  const newest = nextMonth(today.slice(0, 7), -1);
   const before = [...totals].filter(([month]) => month !== newest).map(([, total]) => total);
   if (before.length >= PAY_MONTHS && (totals.get(newest) ?? 0) < median(before) / 2) return Math.max(0, median(before));
   return Math.max(0, median([...totals.values()]));

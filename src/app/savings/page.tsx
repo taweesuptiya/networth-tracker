@@ -5,7 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
 import { valueInBase, type AssetRow } from "@/lib/money";
-import { reviewYear, summarizeSavings, type SavingsTx } from "@/lib/savings";
+import { reviewYear, savingsFrom, summarizeSavings, type SavingsTx } from "@/lib/savings";
 
 const full = (n: number | null) => {
   if (n == null) return "—";
@@ -48,7 +48,7 @@ export default async function SavingsPage() {
       .from("transactions")
       .select("id, workspace_id, occurred_at, amount, direction, tx_type, category, principal_amount, target_workspace_id")
       .in("workspace_id", workspaces.map((w) => w.id))
-      .gte("occurred_at", `${year}-01-01`)
+      .gte("occurred_at", savingsFrom(today))
       .lte("occurred_at", today)
       .order("occurred_at")
       .order("id")
@@ -142,7 +142,7 @@ export default async function SavingsPage() {
           <p className="text-xs text-ink-subtle mt-2">
             Full months only. Spending is after money paid back, and a loan payment counts only its interest. Money moved
             between workspaces, and money put into or taken out of investments, is neither earned nor spent. Going out a
-            month is spending plus the loan paydown, averaged over the last {s.outgoMonths || 6} full months.
+            month is spending plus the loan paydown, averaged over the last {s.outgoMonths || 6} full months, without a newest month that looks unfinished.
           </p>
         </section>
       </main>

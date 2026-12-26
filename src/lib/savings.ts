@@ -31,13 +31,16 @@ export type SavingsSummary = {
   loanPaidDown: number;
   kept: number;
   rate: number | null;
-  outgoPerMonth: number; // spending plus loan paydown, over the last full months
+  recent: SavingsMonth[]; // the last months with records, across years, without an unfinished newest one
+  outgoPerMonth: number; // spending plus loan paydown, over `recent`
+  outgoUnsorted: number; // part of that spending with no category, all of `recent` together
   outgoMonths: number;
   cash: number;
   coverMonths: number | null; // null when there is no outgo to measure against
 };
 
 export const COVER_WINDOW = 6;
+const LATE_BELOW = 0.6;
 const rateOf = (kept: number, earned: number) => (earned > 0 ? (kept / earned) * 100 : null);
 
 // The year of the last full month: in January there is none yet this year, so
@@ -47,38 +50,48 @@ export function reviewYear(today: string): string {
   return String(today.slice(5, 7) === "01" ? year - 1 : year);
 }
 
+// Where to load records from: the year on show, and enough months before today
+// to average even when the year is new and its statements are late.
+export function savingsFrom(today: string): string {
+  const [y, m] = today.split("-").map(Number);
+  const back = new Date(Date.UTC(y, m - 1 - COVER_WINDOW - 3, 1)).toISOString().slice(0, 10);
+  const start = `${reviewYear(today)}-01-01`;
+  return back < start ? back : start;
+}
+const middle = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+
 export function summarizeSavings(input: {
-  transactions: SavingsTx[]; // from the start of the year
+  transactions: SavingsTx[]; // from savingsFrom(today)
   workspaces: { id: string; name: string }[];
   cash: number;
   today: string; // YYYY-MM-DD
 }): SavingsSummary {
   const { transactions, workspaces, cash, today } = input;
   const thisMonth = today.slice(0, 7);
-  const rows = new Map<string, { earned: number; spent: number; loan: number; seen: Set<string> }>();
-  let unsortedSpending = 0;
+  const rows = new Map<string, { earned: number; spent: number; loan: number; unsorted: number; count: number; seen: Set<string> }>();
   for (const t of transactions) {
     const month = String(t.occurred_at).slice(0, 7);
-    if (month >= thisMonth || month.slice(0, 4) !== reviewYear(today)) continue;
-    const r = rows.get(month) ?? { earned: 0, spent: 0, loan: 0, seen: new Set<string>() };
+    if (month >= thisMonth) continue;
+    const r = rows.get(month) ?? { earned: 0, spent: 0, loan: 0, unsorted: 0, count: 0, seen: new Set<string>() };
     rows.set(month, r);
     r.seen.add(t.workspace_id);
+    r.count += 1;
     const amount = Number(t.amount);
     if (t.tx_type === "income") r.earned += amount;
     else if (t.tx_type === "reimbursement") r.spent -= amount;
     else if (t.tx_type === "auto" && t.direction === "debit") {
       r.spent += amount;
-      if (!t.category?.trim()) unsortedSpending += amount;
+      if (!t.category?.trim()) r.unsorted += amount;
     } else if (t.tx_type === "expense" && !t.target_workspace_id) {
       // Money sent to the other workspace is spent there, so it isn't counted here.
       const principal = Math.min(amount, Math.max(0, Number(t.principal_amount ?? 0)));
       r.spent += amount - principal;
       r.loan += principal;
-      if (!t.category?.trim()) unsortedSpending += amount - principal;
+      if (!t.category?.trim()) r.unsorted += amount - principal;
     }
   }
 
-  const months = Array.from(rows, ([month, r]): SavingsMonth => {
+  const all = Array.from(rows, ([month, r]): SavingsMonth => {
     const kept = r.earned - r.spent;
     return {
       month,
@@ -92,19 +105,29 @@ export function summarizeSavings(input: {
   }).sort((a, b) => b.month.localeCompare(a.month));
 
   const sum = (list: SavingsMonth[], pick: (m: SavingsMonth) => number) => list.reduce((s, m) => s + pick(m), 0);
-  const recent = months.slice(0, COVER_WINDOW);
-  const outgoPerMonth = recent.length > 0 ? sum(recent, (m) => m.spent + m.loanPaidDown) / recent.length : 0;
+  const months = all.filter((m) => m.month.slice(0, 4) === reviewYear(today));
+  const count = (m: SavingsMonth) => rows.get(m.month)!.count;
+  const outgo = (m: SavingsMonth) => m.spent + m.loanPaidDown;
+  const unsorted = (list: SavingsMonth[]) => list.reduce((s, m) => s + rows.get(m.month)!.unsorted, 0);
+  // A newest month with far fewer records than usual is waiting for its statements.
+  // Records are counted, not added up: a quiet month can be complete.
+  const older = all.slice(1, COVER_WINDOW + 1);
+  const late = older.length >= 3 && count(all[0]) < middle(older.map(count)) * LATE_BELOW;
+  const recent = late ? older : all.slice(0, COVER_WINDOW);
+  const outgoPerMonth = recent.length > 0 ? sum(recent, outgo) / recent.length : 0;
   const earned = sum(months, (m) => m.earned);
   const kept = sum(months, (m) => m.kept);
   return {
     months,
     earned,
     spent: sum(months, (m) => m.spent),
-    unsortedSpending,
+    unsortedSpending: unsorted(months),
     loanPaidDown: sum(months, (m) => m.loanPaidDown),
     kept,
     rate: rateOf(kept, earned),
+    recent,
     outgoPerMonth,
+    outgoUnsorted: unsorted(recent),
     outgoMonths: recent.length,
     cash,
     coverMonths: outgoPerMonth > 0 ? cash / outgoPerMonth : null,

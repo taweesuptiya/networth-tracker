@@ -7,7 +7,7 @@ import { StatCard } from "@/components/page-parts";
 import { listBills, type BillDebt, type BillPayment } from "@/lib/bills";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { coverFrom, groupBySpeed, guessedLine, readAmount, type Speed } from "@/lib/reach";
-import { reviewYear, summarizeSavings, type SavingsTx } from "@/lib/savings";
+import { savingsFrom, summarizeSavings, type SavingsTx } from "@/lib/savings";
 
 const full = (n: number | null) => {
   if (n == null) return "—";
@@ -68,7 +68,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
       .from("transactions")
       .select("id, workspace_id, occurred_at, amount, direction, tx_type, category, principal_amount, target_workspace_id")
       .in("workspace_id", workspaces.map((w) => w.id))
-      .gte("occurred_at", `${reviewYear(today)}-01-01`)
+      .gte("occurred_at", savingsFrom(today))
       .lte("occurred_at", today)
       .order("occurred_at")
       .order("id")
@@ -109,7 +109,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
     today,
   }).reduce((s, b) => s + b.overstated, 0);
   const cards = cardDebts.reduce((s, d) => s + Number(d.balance), 0) - paidAlready;
-  const { outgoPerMonth, unsortedSpending } = summarizeSavings({ transactions, workspaces, cash, today });
+  const { outgoPerMonth, outgoUnsorted } = summarizeSavings({ transactions, workspaces, cash, today });
   const guess = guessedLine(tiers);
   const plan = need == null ? null : coverFrom(tiers, need);
 
@@ -141,7 +141,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
           />
         </section>
 
-        {(guess || unsortedSpending > 0 || paidAlready >= 1) && (
+        {(guess || outgoUnsorted > 0 || paidAlready >= 1) && (
           <ul className="card-surface rounded-2xl p-4 mb-6 text-sm space-y-2">
             {guess && (
               <li>
@@ -159,7 +159,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
                 </Link>
               </li>
             )}
-            {unsortedSpending > 0 && (
+            {outgoUnsorted > 0 && (
               <li>
                 {`Spending of about ${full(outgoPerMonth)} ${currency} a month may be too high: some payments have no category and could be card bills. `}
                 <Link href="/unsorted" className="underline">

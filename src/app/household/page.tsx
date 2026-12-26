@@ -115,7 +115,9 @@ export default async function HouseholdPage({ searchParams }: { searchParams: Pr
         <section className="card-surface rounded-2xl p-5 mb-6 text-sm">
           <h2 className="font-medium mb-2">What to do next</h2>
           <ul className="list-disc pl-5 space-y-2">
-            {s.left < 0 ? (
+            {recorded === 0 ? (
+              <li>Nothing is recorded in {active.name} for {year} yet, so there is nothing to compare.</li>
+            ) : s.left < 0 ? (
               <li>
                 Paying in about {full(Math.ceil(gap / 100) * 100)} {currency} more a month between you would have covered
                 the costs.

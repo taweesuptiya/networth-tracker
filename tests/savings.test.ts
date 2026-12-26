@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarizeSavings, type SavingsTx } from "../src/lib/savings.ts";
+import { savingsFrom, summarizeSavings, type SavingsTx } from "../src/lib/savings.ts";
 
 let n = 0;
 const tx = (occurred_at: string, tx_type: string, amount: number, o: Partial<SavingsTx> = {}): SavingsTx => ({ id: `t${++n}`, workspace_id: "p", occurred_at, amount, tx_type, category: "Dining", direction: ["income", "reimbursement", "transfer_in"].includes(tx_type) ? "credit" : "debit", principal_amount: null, target_workspace_id: null, ...o });
@@ -46,4 +46,20 @@ test("January looks back at the year just finished", () => {
   const row = { id: "1", workspace_id: "p", occurred_at: "2026-12-10", amount: 100, direction: "credit", tx_type: "income", category: "Salary", principal_amount: null, target_workspace_id: null };
   assert.equal(run([row], 0, "2027-01-02").earned, 100);
   assert.equal(run([row], 0, "2027-02-02").earned, 0);
+});
+
+test("early in a year the average reaches back, and skips an unfinished newest month", () => {
+  const rows = ["07", "08", "09", "10", "11", "12"].map((m) => tx(`2026-${m}-05`, "expense", 100, { category: null }));
+  const empty = run(rows, 250, "2027-02-14");
+  assert.deepEqual([empty.months.length, empty.unsortedSpending, empty.outgoPerMonth, empty.outgoMonths, empty.outgoUnsorted], [0, 0, 100, 6, 600]);
+  const twice = [...rows, ...rows];
+  const few = run([...twice, tx("2027-01-03", "expense", 900)], 250, "2027-02-14");
+  assert.deepEqual([few.spent, few.outgoPerMonth, few.recent[0].month], [900, 200, "2026-12"]);
+  // As many records as usual: a cheap month still counts.
+  const cheap = run([...twice, tx("2027-01-03", "expense", 1), tx("2027-01-04", "expense", 1)], 250, "2027-02-14");
+  assert.equal(cheap.recent[0].month, "2027-01");
+});
+
+test("records load from the year on show, or further back when it is new", () => {
+  assert.deepEqual(["2026-12-27", "2027-01-03", "2027-02-14"].map(savingsFrom), ["2026-01-01", "2026-01-01", "2026-05-01"]);
 });

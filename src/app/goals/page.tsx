@@ -8,7 +8,7 @@ import { StatCard } from "@/components/page-parts";
 import { SaveGoal } from "@/components/save-goal";
 import { planGoals, type GoalNeed, type PlanGoal } from "@/lib/goal-plan";
 import { valueInBase, type AssetRow } from "@/lib/money";
-import { reviewYear, summarizeSavings, type SavingsTx } from "@/lib/savings";
+import { reviewYear, savingsFrom, summarizeSavings, type SavingsTx } from "@/lib/savings";
 
 const RECENT = 6;
 const SAFETY_MONTHS = 3;
@@ -60,13 +60,13 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
       .from("transactions")
       .select("id, workspace_id, occurred_at, amount, direction, tx_type, category, principal_amount, target_workspace_id")
       .in("workspace_id", workspaces.map((w) => w.id))
-      .gte("occurred_at", `${reviewYear(today)}-01-01`)
+      .gte("occurred_at", savingsFrom(today))
       .order("occurred_at")
       .order("id")
       .range(from, to)
   );
   const savings = summarizeSavings({ transactions, workspaces, cash, today });
-  const recent = savings.months.slice(0, RECENT);
+  const recent = savings.recent.slice(0, RECENT);
   const kept =
     recent.length > 0 ? recent.reduce((s, m) => s + m.kept - m.loanPaidDown, 0) / recent.length : null;
   const gaps = recent.filter((m) => m.missing.length > 0).length;

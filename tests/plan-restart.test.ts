@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupHoldings, investedPerMonth, moveBudgets, restartPlan, startMonth, takeHomePay } from "../src/lib/plan-restart.ts";
+import { groupHoldings, investedPerMonth, lastKnownPay, moveBudgets, restartPlan, startMonth, takeHomePay } from "../src/lib/plan-restart.ts";
 import type { ProjectionConfig } from "../src/lib/projection.ts";
 
 const old: ProjectionConfig = {
@@ -72,4 +72,11 @@ test("without steady pay or a budget, the old figures stay", () => {
   assert.equal(next.income.salary_monthly, 100);
   assert.deepEqual(next.deductions, old.deductions);
   assert.deepEqual(next.expenses, [{ label: "Trips", monthly: 1, schedule: [] }]);
+});
+
+test("the last known pay fills in when recent months are missing", () => {
+  const rows = [pay("2026-08-29", 10), pay("2026-09-29", 80), pay("2026-10-29", 85), pay("2026-11-27", 90)];
+  assert.equal(takeHomePay(rows, "2027-02-14"), null);
+  assert.equal(lastKnownPay(rows, "2027-02-14"), 80);
+  assert.equal(lastKnownPay(rows.slice(2), "2027-02-14"), null);
 });

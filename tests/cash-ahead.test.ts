@@ -24,7 +24,11 @@ test("pay must arrive in each of the last three full months, and counts at the l
 test("pay still counts when only the newest month is not saved yet", () => {
   const rows = [pay("2026-09-29", 100), pay("2026-10-29", 120), pay("2026-11-27", 110)];
   assert.deepEqual(regularPay(rows, "2027-01-03"), [{ category: "Salary", amount: 100, day: 27, missing: "2026-12" }]);
-  assert.deepEqual(regularPay(rows, "2027-02-03"), []); // two months without it
+  // Two months with other records but no pay: it has stopped.
+  assert.deepEqual(regularPay([...rows, tx("2026-12-10", 1), tx("2027-01-10", 1)], "2027-02-03"), []);
+  // Two months with nothing saved at all: only the statements are missing.
+  assert.deepEqual(regularPay(rows, "2027-02-03"), [{ category: "Salary", amount: 100, day: 27, missing: "2026-12" }]);
+  assert.deepEqual(regularPay(rows, "2027-04-03"), []);
   assert.deepEqual(regularPay([rows[0], rows[2], pay("2026-08-29", 9)], "2027-01-03"), []);
   assert.equal(regularPay([...rows, pay("2026-12-29", 90)], "2027-01-03")[0].amount, 90);
 });
@@ -33,6 +37,12 @@ test("a newest month with few records does not pull usual spending down", () => 
   const rows = [tx("2026-08-10", 300), tx("2026-09-10", 1000), tx("2026-10-10", 400), tx("2026-11-10", 500)];
   assert.equal(usualSpending([...rows, tx("2026-12-10", 50)], "2027-01-03"), 450);
   assert.equal(usualSpending([...rows, tx("2026-12-10", 350)], "2027-01-03"), 400);
+});
+
+test("months with nothing saved yet do not pull usual spending down", () => {
+  const rows = [tx("2026-08-10", 300), tx("2026-09-10", 1000), tx("2026-10-10", 400), tx("2026-11-10", 500), tx("2026-12-10", 450)];
+  assert.equal(usualSpending(rows, "2027-01-03"), 450);
+  assert.equal(usualSpending(rows, "2027-02-14"), 450);
 });
 
 test("usual spending is the middle month, without loans, moves, unsorted rows or this month", () => {

@@ -5,6 +5,7 @@ import { isMarriageConfig, project, type MarriageProjectionConfig, type Projecti
 import {
   groupHoldings,
   investedPerMonth,
+  lastKnownPay,
   moveBudgets,
   restartPlan,
   startMonth,
@@ -63,7 +64,8 @@ export async function loadRestart(supabase: Client, asked: { pay: number | null;
   );
   const usualPay = takeHomePay(transactions, today);
   const usualInvest = investedPerMonth(transactions, today) ?? old.deductions.rmf_esg_monthly;
-  const pay = asked.pay ?? usualPay;
+  const pastPay = usualPay ?? lastKnownPay(transactions, today);
+  const pay = asked.pay ?? pastPay;
   const invest = asked.invest ?? usualInvest;
   const lines = (budgetRes.data?.[0]?.expense_lines ?? []) as { label: string; amount: number }[];
   const next = restartPlan(old, { month: startMonth(today), starting, pay, invest, lines });
@@ -87,6 +89,7 @@ export async function loadRestart(supabase: Client, asked: { pay: number | null;
     oldRows,
     rows,
     usualPay,
+    pastPay,
     usualInvest,
     hasBudget: lines.length > 0,
     budgets: moveBudgets(budgets, rows),
