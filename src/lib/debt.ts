@@ -155,3 +155,14 @@ export function debtKind(type: string): string {
   const text = type.replace(/_/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+// Where a debt's saved bill stands. A card with nothing owed was settled, even
+// though the old bill is still saved with it.
+export function dueState(
+  debt: Pick<Debt, "debt_type" | "balance" | "next_due_date">,
+  today: string
+): "none" | "paid" | "late" | "due" {
+  if (!debt.next_due_date) return "none";
+  if (debt.debt_type === "credit_card" && Number(debt.balance) <= 0) return "paid";
+  return debt.next_due_date.slice(0, 10) < today ? "late" : "due";
+}
