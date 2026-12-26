@@ -38,9 +38,57 @@ export function groupHoldings(held: HeldValue[]): ProjectionConfig["starting"] {
   };
 }
 
+// What went into funds and shares over the last year, as a monthly figure. Null
+// when nothing did.
+export function investedPerMonth(
+  transactions: { occurred_at: string; amount: number; tx_type: string; direction: string }[],
+  today: string
+): number | null {
+  const from = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const total = transactions
+    .filter((t) => t.tx_type === "asset_buy" && t.occurred_at.slice(0, 10) > from && t.occurred_at.slice(0, 10) <= today)
+    .reduce((s, t) => s + (t.direction === "debit" ? 1 : -1) * Number(t.amount), 0);
+  return total > 0 ? Math.round(total / 12) : null;
+}
+
+export type BudgetTotals = {
+  id: string;
+  month: string; // YYYY-MM-DD
+  income_budget: number;
+  expense_budget: number;
+  net_save_budget: number;
+  total_networth_budget: number;
+};
+
+// The saved budget's totals on the new plan. Its spending lines stay as they
+// are, so a month that budgets more than the plan ends up lower, and stays so.
+export function moveBudgets(
+  budgets: BudgetTotals[],
+  rows: { month: string; total_income: number; expenses: number; net_cash_save: number; total_networth: number }[]
+): { before: BudgetTotals; after: BudgetTotals }[] {
+  let carried = 0;
+  const moved: { before: BudgetTotals; after: BudgetTotals }[] = [];
+  for (const before of [...budgets].sort((a, b) => a.month.localeCompare(b.month))) {
+    const r = rows.find((x) => x.month === before.month.slice(0, 7));
+    if (!r) continue;
+    const more = before.expense_budget - r.expenses;
+    carried += more;
+    moved.push({
+      before,
+      after: {
+        ...before,
+        income_budget: r.total_income,
+        net_save_budget: r.net_cash_save - more,
+        total_networth_budget: r.total_networth - carried,
+      },
+    });
+  }
+  return moved;
+}
+
 export function restartPlan(
   old: ProjectionConfig,
-  now: { month: string; starting: ProjectionConfig["starting"]; pay: number | null; lines: { label: string; amount: number }[] }
+  now: { month: string; starting: ProjectionConfig["starting"]; pay: number | null; invest: number; lines: { label: string; amount: number }[] }
 ): ProjectionConfig {
   // Payments planned for months already gone don't belong in the new plan.
   const ahead = (list: { month: string; amount: number }[] | undefined) => (list ?? []).filter((s) => s.month >= now.month);
@@ -62,8 +110,8 @@ export function restartPlan(
     // Take-home pay already has tax, social security and the fund taken off.
     deductions:
       now.pay == null
-        ? old.deductions
-        : { ...old.deductions, sso_monthly: 0, provident_pct: 0, employer_match_pct: 0, withholding_tax_pct: 0 },
+        ? { ...old.deductions, rmf_esg_monthly: now.invest }
+        : { ...old.deductions, rmf_esg_monthly: now.invest, sso_monthly: 0, provident_pct: 0, employer_match_pct: 0, withholding_tax_pct: 0 },
     expenses,
   };
 }

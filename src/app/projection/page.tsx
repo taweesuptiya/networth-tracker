@@ -200,6 +200,10 @@ export default async function ProjectionPage({
           <Link href="/tax-funds" className="underline hover:text-ink">
             Tax funds bought this year
           </Link>
+          {" · "}
+          <Link href="/plan-restart" className="underline hover:text-ink">
+            Restart from today
+          </Link>
         </p>
         <ProjectionPageClient
           workspaceId={active.id}
