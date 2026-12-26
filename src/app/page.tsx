@@ -441,8 +441,10 @@ export default async function Home({
                 {dateString.split(" ").slice(0, 2).join(" ")}
               </span>
             </div>
-            <div className="mt-2">
-              <p className="metric text-6xl">{fmt(total)}</p>
+            <div className="mt-2 @container">
+              <p className="metric" style={fitText(fmt(total), "3.75rem")}>
+                {fmt(total)}
+              </p>
               <p className="text-xs text-ink-subtle mt-2 font-mono">{baseCurrency}</p>
             </div>
             <div className="flex items-end justify-between gap-3 mt-2 pt-3 border-t border-ink/10">
@@ -741,6 +743,10 @@ function fmt(n: number) {
   return Math.round(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 
+// As large as `max`, or smaller when the card is too narrow for the number.
+// The box around it must be a container (@container).
+const fitText = (text: string, max: string) => ({ fontSize: `min(${max}, ${(100 / (text.length * 0.68)).toFixed(1)}cqw)` });
+
 function PillCard({
   label,
   sub,
@@ -768,8 +774,10 @@ function PillCard({
         </p>
         <p className="text-[11px] text-ink-subtle mt-1 italic">{sub}</p>
       </div>
-      <div className="mt-3">
-        <p className={"metric text-3xl " + toneCls}>{value}</p>
+      <div className="mt-3 @container">
+        <p className={"metric " + toneCls} style={fitText(value, "1.875rem")}>
+          {value}
+        </p>
         <p className="text-xs text-ink-faint mt-2 font-mono">{unit}</p>
       </div>
     </div>
