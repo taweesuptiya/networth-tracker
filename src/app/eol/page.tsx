@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
@@ -37,6 +38,9 @@ export default async function EolPage({
           <h1 className="display text-lg">EOL Projection</h1>
           <WorkspaceSwitcher workspaces={workspaces} activeId={active.id} />
         </div>
+        <Link href="/what-if" className="text-sm underline text-ink-subtle hover:text-ink ml-auto mr-4">
+          What if?
+        </Link>
         <div className="text-xs text-zinc-500">Age {new Date().getFullYear() - config.birthYear}</div>
       </header>
       <main className="flex-1 overflow-auto px-4 md:px-6 py-6">
