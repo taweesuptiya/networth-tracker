@@ -39,7 +39,7 @@ export function NetworthChart({
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data}>
             <CartesianGrid strokeDasharray="3 3" stroke="#3f3f46" />
-            <XAxis dataKey="month" tick={{ fontSize: 10 }} interval={Math.floor(rows.length / 12)} />
+            <XAxis dataKey="month" tick={{ fontSize: 10 }} interval="preserveStart" minTickGap={16} />
             <YAxis tick={{ fontSize: 10 }} tickFormatter={fmt} />
             <Tooltip formatter={(v) => fmt(Number(v))} />
             <Legend />
