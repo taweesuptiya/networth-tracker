@@ -98,7 +98,9 @@ export default async function ReviewQueuePage() {
       categories: [...(used.get(first.workspace_id) ?? [])].sort((a, b) => b[1] - a[1]).map(([c]) => c),
     };
   });
-  const flagged = questions.reduce((s, q) => s + q.rows.length, 0);
+  const flagged = questions.length;
+  const waiting = questions.filter((q) => q.wait).length;
+  const ready = flagged - waiting;
 
   return (
     <AppShell userEmail={user.email ?? null}>
@@ -108,7 +110,7 @@ export default async function ReviewQueuePage() {
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-6 max-w-3xl">
           {flagged > 0 &&
-            `${flagged} flagged ${flagged === 1 ? "row" : "rows"} in ${questions.length} ${questions.length === 1 ? "question" : "questions"}. `}
+            `${ready} ${ready === 1 ? "question" : "questions"} to answer about flagged rows${waiting > 0 ? `, then ${waiting} that ${waiting === 1 ? "needs" : "need"} a statement uploaded first` : ""}. `}
           The tracker wasn&apos;t sure about these. Answer one at a time, biggest first. You can undo an answer until you
           leave the page.{" "}
           <Link href="/unsorted" className="underline hover:text-ink">

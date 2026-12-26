@@ -140,7 +140,7 @@ function CheckCard({ check }: { check: HealthCheck }) {
         <span className={`h-2.5 w-2.5 rounded-full ${DOT[check.status]}`} aria-hidden="true" />
         <h2 className="font-medium">{check.title}</h2>
         {check.id === "categories" && check.status !== "ok" && (
-          <Link href="/review-queue" className="ml-auto text-sm underline hover:text-ink">
+          <Link href="/questions" className="ml-auto text-sm underline hover:text-ink">
             Answer them
           </Link>
         )}
