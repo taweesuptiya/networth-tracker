@@ -134,7 +134,10 @@ export default async function SpendingPage({
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-4">
           {range(s.current)} compared with {range(s.previous)}. Full months only, after money paid back.
-          {!active && " Money sent from one workspace to the other is counted once, where it was spent."}
+          {!active && " Money sent from one workspace to the other is counted once, where it was spent."}{" "}
+          <Link href="/trip" className="underline hover:text-ink">
+            See what a trip cost
+          </Link>
         </p>
         {s.emptyMonths.length > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
