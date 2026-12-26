@@ -14,6 +14,7 @@ const tx = (description: string, category: string | null = "Dining", o: Partial<
   category,
   linked_tx_id: null,
   target_workspace_id: null,
+  principal_amount: null,
   ...o,
 });
 const three = (d: string, c: string | null = "Dining", o: Partial<FiledTx> = {}) => [1, 2, 3].map(() => tx(d, c, o));
@@ -32,6 +33,7 @@ test("mixed, unsorted, linked, old or nameless rows make none", () => {
   assert.deepEqual(find([...three("Shop"), tx("Shop", "Gifts")]), []);
   assert.deepEqual(find(three("Shop", null)), []);
   assert.deepEqual(find(three("Shop", "Dining", { linked_tx_id: "x" })), []);
+  assert.deepEqual(find(three("Shop", "Mortgage", { principal_amount: 5 })), []);
   assert.deepEqual(find(three("Shop", "Dining", { occurred_at: "2026-01-01" })), []);
   assert.deepEqual(find(three("2C2 99")), []);
 });

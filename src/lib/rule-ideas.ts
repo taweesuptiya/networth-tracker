@@ -13,6 +13,7 @@ export type FiledTx = {
   category: string | null;
   linked_tx_id: string | null;
   target_workspace_id: string | null;
+  principal_amount: number | null;
 };
 // What the current rules do with a description; null when none matches.
 export type Outcome = { tx_type: string; category: string | null; priority: number } | null;
@@ -71,9 +72,14 @@ export function findRuleIdeas(
       rows.length >= MIN_TIMES &&
       !!first.category?.trim() &&
       first.tx_type !== "auto" &&
-      // Moves between workspaces need more than a category to be right.
+      // Moves between workspaces and loan payments split into interest need
+      // more than a category to be right.
       rows.every(
-        (t) => !t.linked_tx_id && !t.target_workspace_id && t.tx_type === first.tx_type && same(t.category, first.category)
+        (t) =>
+          !t.linked_tx_id &&
+          !t.target_workspace_id &&
+          t.principal_amount == null &&
+          t.tx_type === first.tx_type && same(t.category, first.category)
       );
     if (!settled) continue;
     const lastDate = rows.reduce((d, t) => (t.occurred_at > d ? t.occurred_at : d), "").slice(0, 10);

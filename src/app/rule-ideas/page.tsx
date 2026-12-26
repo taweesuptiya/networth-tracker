@@ -6,7 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { RuleIdeasList } from "@/components/rule-ideas-list";
 import { findRuleIdeas, type FiledTx } from "@/lib/rule-ideas";
 import { classify, type CategoryAlias, type Rule } from "@/lib/tx-rules";
-import { SORT_TYPES } from "@/lib/unsorted";
+import { SORT_TYPES, filingError } from "@/lib/unsorted";
 
 const kind = (t: string) =>
   Object.values(SORT_TYPES)
@@ -46,7 +46,7 @@ export default async function RuleIdeasPage() {
     supabase
       .from("transactions")
       .select(
-        "id, workspace_id, account_id, occurred_at, description, amount, direction, tx_type, category, linked_tx_id, target_workspace_id"
+        "id, workspace_id, account_id, occurred_at, description, amount, direction, tx_type, category, linked_tx_id, target_workspace_id, principal_amount"
       )
       .in("workspace_id", workspaces.map((w) => w.id))
       .order("occurred_at")
@@ -71,7 +71,7 @@ export default async function RuleIdeasPage() {
     );
     const rule = own.find((r) => r.id === res.matched_rule_id);
     return rule ? { tx_type: res.tx_type, category: res.category ?? null, priority: rule.priority } : null;
-  });
+  }).filter((i) => !filingError(i.direction, i.txType, i.category));
   const nameOf = (id: string) => workspaces.find((w) => w.id === id)?.name ?? "";
 
   return (
