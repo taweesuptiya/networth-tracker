@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dueState } from "../src/lib/debt.ts";
+import { dueState } from "../src/lib/debt-due.ts";
 
 const card = { debt_type: "credit_card", balance: 500, next_due_date: "2030-05-10" };
 
