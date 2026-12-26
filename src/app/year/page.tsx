@@ -70,7 +70,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
     principal_amount: t.principal_amount == null ? null : Number(t.principal_amount),
     category: normalizeCategory(t.category, aliases),
   }));
-  const s = summarizeYear(aggregateMonthly(rows), year, today);
+  const s = summarizeYear(aggregateMonthly(rows), rows, year, today);
   const spending = rows.filter((t) => t.tx_type === "expense" || (t.tx_type === "auto" && t.direction === "debit"));
   const nameless = spending.filter((t) => !t.category);
   const biggest = [...spending].sort((a, b) => b.amount - a.amount).slice(0, BIGGEST);
@@ -79,10 +79,12 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
   const flow: [string, number][] = [
     ["Earned", s.earned],
     ["Moved in, loans included", s.movedIn],
+    ["Sold funds and shares", s.sold],
     ["Spent", -s.spent],
     ["Loans paid down", -s.loanPaid],
     ["Moved to your other workspace", -s.movedOut],
-    ["Put into funds and shares", -s.invested],
+    ["Put into funds and shares", -s.bought],
+    ["Sent to be invested elsewhere", -s.sentToInvest],
   ];
 
   return (
@@ -125,9 +127,15 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
               />
               <StatCard
                 label="Put into funds and shares"
-                value={full(s.invested)}
+                value={full(s.bought)}
                 unit={currency}
-                sub={s.earned > 0 ? `${((s.invested / s.earned) * 100).toFixed(0)}% of what you earned` : "From saved orders"}
+                sub={
+                  s.sold > 0
+                    ? `And sold ${full(s.sold)}`
+                    : s.earned > 0
+                      ? `${((s.bought / s.earned) * 100).toFixed(0)}% of what you earned`
+                      : "From saved orders"
+                }
               />
             </section>
 
@@ -188,7 +196,8 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
               <p className="text-xs text-ink-subtle mt-2">
                 {s.left < 0
                   ? "Short means more went out than came in, so it came from money you already had."
-                  : "What's left should be in your accounts."}
+                  : "What's left should have stayed in your accounts."}
+                {" Moves between your own accounts and card bills aren't listed, because the card purchases count instead."}
               </p>
             </section>
 
