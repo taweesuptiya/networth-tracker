@@ -144,6 +144,10 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - A new page must be added to `src/lib/pages.ts`, or `tests/pages.test.ts` fails.
 - Check pages in dark mode too: `globals.css` remaps colours with `!important`. Use `--on-fill` for text on a filled button.
 - Run `npm audit --omit=dev` and the database's own checks now and then. Package updates need the owner's OK.
+- r63-next-update: Next.js 16.2.4 to 16.5.3, PASS and live on 26 Dec 2026 with the owner's OK. Previous live commit was 261a372. All pages gave the same text before and after, and saving, page changes, charts and PDF reading were checked.
+- r64-together: every round so far on top of that update, 244 tests pass.
+- For a framework update, record every page's text before and after and compare. Also test PDF reading in a real build, since tests do not cover it.
+- Still flagged by `npm audit`, waiting for the owner's OK: ws, tar, es-toolkit, brace-expansion, source-map-js, semver, baseline-browser-mapping.
 
 ## Backlog
 
