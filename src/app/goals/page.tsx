@@ -119,12 +119,25 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
             sub={
               spare == null
                 ? "Needs a full month of records"
-                : spare < 0
-                  ? "At this pace the goals won't all be reached in time"
-                  : "Enough for every goal at this pace"
+                : plan.goals.length === 0
+                  ? spare < 0
+                    ? "More goes out than comes in, before saving for anything"
+                    : "Before saving for any goal"
+                  : spare < 0
+                    ? "At this pace the goals won't all be reached in time"
+                    : "Enough for every goal at this pace"
             }
           />
         </section>
+
+        {savings.unsortedSpending > 0 && (
+          <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
+            {`${full(savings.unsortedSpending)} ${currency} of this year's spending has no category, so what you keep may be off. `}
+            <Link href="/unsorted" className="underline hover:text-ink">
+              Sort it
+            </Link>
+          </p>
+        )}
 
         <section className="mb-6">
           <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
