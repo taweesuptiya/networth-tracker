@@ -165,6 +165,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r76-new-year: 2027 tax fund limits (Thai ESG back to 100,000, held 8 years; retirement 500,000), PASS. Sources: Thai SEC, PwC, Kasikorn Asset Management, Bangkok Post, checked 27 Dec 2026. Look for an extension early in 2027. Built on r75, so it is the newest combined preview.
 - r77-touch: phone fixes, PASS. 16px fields and bigger buttons on touch screens only, account names readable, three tables that hid their amount column now scroll, a stray character removed. Built on r76, so it is the newest combined preview.
 - Lesson: page-level overflow checks miss content cut off by `overflow-hidden`. Check element edges, and look at screenshots.
+- r78-error-page: an error page with Try again, a not-found page, and no more treating a failed read as empty, PASS. Before this, a database outage showed the new-user welcome, its button could add a second pair of workspaces, a failed plan load showed the default plan ready to save, and the nightly job could save a net worth of 0. Tested by failing each of 13 tables in turn across 25 pages. The nightly job's change is tested by type check and reading only. Built on r77, so it is the newest combined preview.
+- Lesson: every `const { data } = await` needs its error read. Statement import and some server actions still ignore theirs; check those next.
 
 ## Backlog
 
