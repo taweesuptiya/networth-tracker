@@ -4,7 +4,8 @@ import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, Responsive
 
 type Point = { date: string; balance: number };
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-const short = (n: number) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`);
+const short = (n: number) =>
+  n === 0 ? "0" : Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`;
 const day = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const axisTick = { fontSize: 11, fill: "var(--ink-subtle)" };
