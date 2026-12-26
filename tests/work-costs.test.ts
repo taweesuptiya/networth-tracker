@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarizeWorkCosts, type WorkTx } from "../src/lib/work-costs.ts";
+import { summarizeWorkCosts, type WorkTx , looksLikePay, toClaim } from "../src/lib/work-costs.ts";
 
 let n = 0;
 const tx = (tx_type: string, occurred_at: string, amount: number): WorkTx => ({ id: `t${String(++n).padStart(3, "0")}`, workspace_id: "p", occurred_at, amount, tx_type, description: null });
@@ -32,4 +32,17 @@ test("a larger payback with the same odd satang may include an earlier cost", ()
   assert.deepEqual(s.otherPaybacks.map((p) => p.mayInclude.map((c) => c.amount)), [[277.46], []]);
   assert.deepEqual(summarizeWorkCosts([rows[0], back("2027-01-01", 961.46)]).otherPaybacks[0].mayInclude, []);
   assert.equal(summarizeWorkCosts([]).cost, 0);
+});
+
+test("only names with bonus, salary or payroll look like pay", () => {
+  assert.equal(looksLikePay("ACME CO bonus"), true);
+  assert.equal(looksLikePay("Payroll 12/26"), true);
+  assert.equal(looksLikePay("Bonusland cafe"), false);
+  assert.equal(looksLikePay(null), false);
+});
+
+test("costs to claim are the recent ones, oldest first", () => {
+  const cost = (id: string, occurred_at: string) => ({ id, workspace_id: "w", occurred_at, description: id, amount: 1, tx_type: "expense" });
+  const list = toClaim([cost("new", "2026-12-20"), cost("edge", "2026-09-27"), cost("old", "2026-09-26")], "2026-12-26");
+  assert.deepEqual(list.map((t) => t.id), ["edge", "new"]);
 });

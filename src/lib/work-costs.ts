@@ -17,6 +17,14 @@ export const PAID_BACK_WITHIN_DAYS = 45;
 // A claim covering several receipts keeps the odd satang of one of them.
 export const CLAIM_WITHIN_DAYS = 90;
 
+// Names that usually mean pay, not money back for a cost.
+export const looksLikePay = (description: string | null) => /\b(bonus|salary|payroll)\b/i.test(description ?? "");
+
+// Costs recent enough to still claim, oldest first.
+export function toClaim(openCosts: WorkTx[], today: string): WorkTx[] {
+  return openCosts.filter((t) => dayNumber(today) - dayNumber(t.occurred_at) <= CLAIM_WITHIN_DAYS).sort((a, b) => newest(b, a));
+}
+
 export type WorkSummary = {
   cost: number;
   paidBack: number;
