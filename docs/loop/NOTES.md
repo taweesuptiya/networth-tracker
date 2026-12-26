@@ -37,6 +37,13 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 29 | loop/r29-what-if | What if: two changes compared with the long-term plan | PASS | 2 |
 | 30 | loop/r30-todo | What to fix next, on the dashboard (includes r26) | PASS | 1 |
 | 31 | loop/r31-five-together | Rounds 26 to 30 combined | PASS | 1 |
+| 32 | loop/r32-work-costs-fix | Work costs: refile paybacks and costs, copy the list to claim | PASS | 1 |
+| 33 | loop/r33-subscriptions-fix | Subscriptions: what stopping some would save, refile the rest | PASS | 1 |
+| 34 | loop/r34-accounts-fix | Rows without an account, and statements to look for | PASS | 2 |
+| 35 | loop/r35-together | Rounds 26 to 34 combined | PASS | 1 |
+| 36 | loop/r36-rule-ideas | Import rules suggested from how payees are filed, with undo | PASS | 2 |
+| 37 | loop/r37-cash-ahead | Cash day by day to the end of next month, lowest point | PASS | 1 |
+| 38 | loop/r38-together | Rounds 26 to 37 combined | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -87,10 +94,14 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - A route that starts with another route's name (/review-queue and /review) lights up the wrong menu line.
 - After renaming a page, tsc may complain about old files in .next/types. Rebuild before believing it.
 - When a page and the check differ by one row, look for that row: here it was a charge saved in both workspaces.
+- Push one branch at a time. Several at once got no Vercel builds, and GitHub says "pending" both while building and when no build exists.
+- The stand-in database must honour every filter a page uses. It ignored "is not null" once and a page failed for no real reason.
+- "Add all" must leave out anything that goes against a choice the owner already made.
+- A suggested rule can't split a loan payment. Leave those rows out.
 
 ## Backlog
 
-- Give the other pages a fix: Subscriptions, Work costs, Missing statements.
+- Money in filed as a loan with no matching debt: ask whether it was borrowed or paid back. The dashboard counts it as income.
 
 - Year in review, only if it adds something the Spending, Savings and Places pages lack.
 
