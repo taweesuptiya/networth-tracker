@@ -4,9 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/app-shell";
 import {
   breakEvenRate,
+  compareOffer,
   firstPaymentMonth,
   paymentFor,
   payoff,
+  readNumber,
+  worthMovingBelow,
   yearsAndMonths,
   type Payoff,
 } from "@/lib/payoff";
@@ -14,6 +17,10 @@ import {
 const EXTRA_MONTHLY = [5_000, 10_000, 20_000, 50_000];
 const EXTRA_ONCE = [100_000, 500_000, 1_000_000];
 const RATE_RISES = [0.5, 1, 2, 3];
+const OFFER_YEARS = 3;
+const MAX_COSTS = 100_000_000;
+
+type Asked = { stay?: string; offer?: string; costs?: string; years?: string };
 
 type Loan = {
   id: string;
@@ -44,7 +51,17 @@ const day = (iso: string) =>
     timeZone: "UTC",
   });
 
-export default async function PayoffPage() {
+export default async function PayoffPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const one = (key: string) => {
+    const v = params[key];
+    return (Array.isArray(v) ? v[0] : v)?.slice(0, 15);
+  };
+  const asked: Asked = { stay: one("stay"), offer: one("offer"), costs: one("costs"), years: one("years") };
   const supabase = await createClient();
   const {
     data: { user },
@@ -102,6 +119,7 @@ export default async function PayoffPage() {
           <LoanPlan
             key={loan.id}
             loan={loan}
+            asked={asked}
             payment={loan.next_due_amount == null ? (lastPaid.get(loan.id) ?? null) : Number(loan.next_due_amount)}
             currency={currencyOf.get(loan.workspace_id) ?? "THB"}
           />
@@ -113,10 +131,12 @@ export default async function PayoffPage() {
 
 function LoanPlan({
   loan,
+  asked,
   payment,
   currency,
 }: {
   loan: Loan;
+  asked: Asked;
   payment: number | null;
   currency: string;
 }) {
@@ -201,6 +221,8 @@ function LoanPlan({
         </p>
       </section>
 
+      <OfferCheck asked={asked} balance={balance} rate={rate} payment={payment} currency={currency} />
+
       <section className="mb-6">
         <h2 className="display text-xl mb-1">If the rate goes up</h2>
         {limit != null && (
@@ -233,6 +255,102 @@ function LoanPlan({
         />
       </section>
     </div>
+  );
+}
+
+// Nothing is saved: the form only changes the address.
+function OfferCheck({
+  asked,
+  balance,
+  rate,
+  payment,
+  currency,
+}: {
+  asked: Asked;
+  balance: number;
+  rate: number;
+  payment: number;
+  currency: string;
+}) {
+  const stayRate = asked.stay?.trim() ? readNumber(asked.stay, 0, 25) : rate;
+  const offerRate = readNumber(asked.offer, 0, 25);
+  const costs = asked.costs?.trim() ? readNumber(asked.costs, 0, MAX_COSTS) : 0;
+  const years = asked.years?.trim() ? readNumber(asked.years, 1, 30) : OFFER_YEARS;
+  const wrong = [
+    stayRate == null && "your rate",
+    offerRate == null && "the offered rate",
+    costs == null && "the costs",
+    years == null && "the years (1 to 30)",
+  ].filter(Boolean);
+  const months = Math.round((years ?? OFFER_YEARS) * 12);
+  const input = { balance, payment, stayRate: stayRate ?? rate, costs: costs ?? 0, months };
+  const o = wrong.length === 0 ? compareOffer({ ...input, offerRate: offerRate! }) : null;
+  const below = wrong.length === 0 ? worthMovingBelow(input) : null;
+  const period = yearsAndMonths(months);
+  const box = "block mt-1 w-32 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm text-ink";
+  const fields = [
+    { name: "stay", label: "Your rate (%)", value: asked.stay || rate.toFixed(2) },
+    { name: "offer", label: "Offered rate (%)", value: asked.offer ?? "" },
+    { name: "costs", label: `Costs of moving (${currency})`, value: asked.costs ?? "" },
+    { name: "years", label: "Years to compare", value: asked.years || String(OFFER_YEARS) },
+  ];
+
+  return (
+    <section className="mb-6" id="offer">
+      <h2 className="display text-xl mb-1">Is a new rate worth it?</h2>
+      <p className="text-xs text-ink-subtle mb-3 max-w-3xl">
+        {`Compares a bank's offer with the loan you have, paying ${full(payment)} a month either way. If your rate is about to change, type the new one under "Your rate". Compare only the years each rate is promised for.`}
+      </p>
+      <div className="card-surface rounded-2xl p-5">
+        <form action="#offer" className="flex flex-wrap items-end gap-3">
+          {fields.map((f) => (
+            <label key={f.name} className="text-xs text-ink-subtle">
+              {f.label}
+              <input name={f.name} inputMode="decimal" defaultValue={f.value} className={box} />
+            </label>
+          ))}
+          <button className="px-3 py-1.5 rounded-lg text-sm bg-ink text-paper">Compare</button>
+        </form>
+        <div aria-live="polite" className="text-sm mt-4 space-y-1">
+          {asked.offer != null && wrong.length > 0 && <p>{`Check ${wrong.join(" and ")}.`}</p>}
+          {o && (
+            <>
+              <p className="font-medium">
+                {o.net > 0
+                  ? `Moving keeps about ${full(o.net)} ${currency} over ${period}, after its costs.`
+                  : o.net < 0
+                    ? `Moving loses about ${full(-o.net)} ${currency} over ${period}.`
+                    : `Moving makes no difference over ${period}.`}
+              </p>
+              <p>{`Interest: ${full(o.stay)} if you stay, ${full(o.move)} if you move.`}</p>
+              {(costs ?? 0) > 0 && (
+                <p>
+                  {o.paidBackIn == null
+                    ? `The costs aren't earned back within ${period}.`
+                    : `The costs are earned back after ${yearsAndMonths(o.paidBackIn)}.`}
+                </p>
+              )}
+              {(costs ?? 0) > 0 && (
+                <p>
+                  {below == null
+                    ? "With these costs, no offered rate would be worth it."
+                    : `With these costs, an offer is worth it at ${below.toFixed(2)}% or lower.`}
+                </p>
+              )}
+              {o.growsAt.map((r) => (
+                <p key={r}>
+                  {`At ${r.toFixed(2)}%, ${full(payment)} a month doesn't cover the interest. The loan would grow, so expect the bank to ask for a higher payment.`}
+                </p>
+              ))}
+            </>
+          )}
+        </div>
+      </div>
+      <p className="text-xs text-ink-subtle mt-2 max-w-3xl">
+        Ask both banks for every cost: closing the old loan early, valuation, registering the new mortgage and insurance.
+        Your own bank may also lower the rate if you ask.
+      </p>
+    </section>
   );
 }
 

@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import {
   addMonths,
   breakEvenRate,
+  compareOffer,
   firstPaymentMonth,
   paymentFor,
   payoff,
+  readNumber,
+  worthMovingBelow,
   yearsAndMonths,
 } from "../src/lib/payoff.ts";
 
@@ -47,4 +50,35 @@ test("dates and lengths read correctly", () => {
   assert.equal(yearsAndMonths(25), "2 years 1 month");
   assert.equal(yearsAndMonths(12), "1 year");
   assert.equal(yearsAndMonths(0), "0 months");
+});
+
+test("an offer is compared over the same months, after its costs", () => {
+  // Month 1: 12,000 at 12% is 120, at 6% is 60. Month 2: 11,120 and 11,060 give 111.20 and 55.30.
+  const base = { balance: 12000, payment: 1000, stayRate: 12, offerRate: 6, months: 2 };
+  assert.deepEqual(compareOffer({ ...base, costs: 100 }), { stay: 231.2, move: 115.3, net: 15.9, paidBackIn: 2, growsAt: [] });
+  assert.deepEqual(compareOffer({ ...base, costs: 200 }), { stay: 231.2, move: 115.3, net: -84.1, paidBackIn: null, growsAt: [] });
+  assert.equal(compareOffer({ ...base, costs: 0 }).paidBackIn, 1);
+});
+test("the same or a higher rate never pays back its costs", () => {
+  const base = { balance: 12000, payment: 1000, stayRate: 6, costs: 0, months: 12 };
+  assert.deepEqual([compareOffer({ ...base, offerRate: 6 })?.net, compareOffer({ ...base, offerRate: 6 }).paidBackIn], [0, null]);
+  assert.ok(compareOffer({ ...base, offerRate: 7 }).net < 0);
+});
+test("a payment below the interest still compares and says so, and a cleared loan stops costing", () => {
+  // 12,000 at 12% is 120, then 12,020 gives 120.20. At 2%: 20, then 11,920 gives 19.87.
+  assert.deepEqual(compareOffer({ balance: 12000, payment: 100, stayRate: 12, offerRate: 2, costs: 0, months: 2 }), { stay: 240.2, move: 39.87, net: 200.33, paidBackIn: 1, growsAt: [12] });
+  assert.equal(compareOffer({ balance: 100, payment: 1000, stayRate: 12, offerRate: 0, costs: 0, months: 24 }).stay, 1);
+});
+test("the highest rate worth moving for", () => {
+  const base = { balance: 1_000_000, payment: 10_000, stayRate: 3, costs: 10_000, months: 36 };
+  const r = worthMovingBelow(base)!;
+  assert.ok(compareOffer({ ...base, offerRate: r }).net >= 0);
+  assert.ok(compareOffer({ ...base, offerRate: r + 0.01 }).net < 0);
+  assert.equal(worthMovingBelow({ ...base, costs: 9_000_000 }), null);
+  assert.equal(worthMovingBelow({ ...base, costs: 0 }), 3);
+});
+test("typed numbers", () => {
+  assert.equal(readNumber("1.99%", 0, 25), 1.99);
+  assert.equal(readNumber("50,000", 0, 1e6), 50000);
+  for (const t of [undefined, "", " ", "abc", "-1", "26"]) assert.equal(readNumber(t, 0, 25), null);
 });

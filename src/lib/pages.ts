@@ -10,7 +10,7 @@ export const PAGE_GROUPS: PageGroup[] = [
       { href: "/", name: "Dashboard", answers: "What are we worth today, and what should I fix next?", words: "net worth assets home" },
       { href: "/investments", name: "Investments", answers: "Did prices or new money move each holding?", words: "funds shares stocks gain" },
       { href: "/debt", name: "Debt & Equity", answers: "How much do we owe, and how much of the home is ours?", words: "loan mortgage cards condo" },
-      { href: "/payoff", name: "Loan payoff", answers: "When does the home loan end, and what if I pay more?", words: "mortgage interest extra" },
+      { href: "/payoff", name: "Loan payoff", answers: "When does the home loan end, and is a new rate worth it?", words: "mortgage interest extra refinance offer pay more" },
       { href: "/bills", name: "Bills due", answers: "Which bills are due, and are they paid?", words: "card late payment" },
       { href: "/owed", name: "Lent and borrowed", answers: "Who owes me money, and whom do I owe?", words: "loan friend repay gift" },
       { href: "/reach", name: "Money within reach", answers: "How much could we get at quickly?", words: "liquid emergency sell cash fund" },
