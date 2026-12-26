@@ -1,0 +1,96 @@
+// One year of money, added up from the monthly totals. Pure functions with no
+// imports, so tests can load this file directly.
+
+export type YearMonth = {
+  month: string; // YYYY-MM
+  earned_income: number;
+  moved_in: number;
+  moved_out: number;
+  unsorted_in: number;
+  debt_principal: number;
+  invested: number;
+  expense: number;
+  expense_by_category: Map<string, number>;
+};
+
+export type YearCategory = { category: string; spent: number; share: number; perMonth: number; topMonth: string; topAmount: number };
+export type YearSummary = {
+  months: string[]; // with records
+  missing: string[]; // months of the year so far without any
+  earned: number;
+  movedIn: number;
+  spent: number;
+  loanPaid: number;
+  movedOut: number;
+  invested: number;
+  left: number; // what came in less all of the above
+  unsortedIn: number; // money in nobody has said the meaning of; in none of the totals
+  categories: YearCategory[]; // most spent first
+  dearest: { month: string; spent: number } | null;
+  cheapest: { month: string; spent: number } | null;
+};
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+// In January the year worth looking at is the one just finished.
+export function yearToShow(asked: string | undefined, today: string): number {
+  const now = Number(today.slice(0, 4));
+  const n = Number(asked);
+  if (n === now || n === now - 1) return n;
+  return today.slice(5, 7) === "01" ? now - 1 : now;
+}
+
+export function summarizeYear(monthly: YearMonth[], year: number, today: string): YearSummary {
+  const rows = monthly.filter((m) => m.month.startsWith(`${year}-`)).sort((a, b) => a.month.localeCompare(b.month));
+  const months = rows.map((r) => r.month);
+  const thisMonth = today.slice(0, 7);
+  const missing = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).filter(
+    (m) => m <= thisMonth && !months.includes(m)
+  );
+  const sum = (pick: (m: YearMonth) => number) => cents(rows.reduce((s, r) => s + pick(r), 0));
+
+  const byCategory = new Map<string, { spent: number; topMonth: string; topAmount: number }>();
+  for (const r of rows)
+    for (const [category, amount] of r.expense_by_category) {
+      const c = byCategory.get(category) ?? { spent: 0, topMonth: r.month, topAmount: -Infinity };
+      c.spent += amount;
+      if (amount > c.topAmount) Object.assign(c, { topMonth: r.month, topAmount: amount });
+      byCategory.set(category, c);
+    }
+  const spent = sum((r) => r.expense);
+  const categories = [...byCategory]
+    .map(([category, c]) => ({
+      category,
+      spent: cents(c.spent),
+      share: spent > 0 ? (c.spent / spent) * 100 : 0,
+      perMonth: c.spent / Math.max(1, rows.length),
+      topMonth: c.topMonth,
+      topAmount: cents(c.topAmount),
+    }))
+    .filter((c) => c.spent !== 0)
+    .sort((a, b) => b.spent - a.spent);
+
+  // The month still running isn't comparable with whole ones.
+  const whole = rows.filter((r) => r.month < thisMonth).sort((a, b) => a.expense - b.expense);
+  const pick = (r: YearMonth | undefined) => (r ? { month: r.month, spent: cents(r.expense) } : null);
+  const earned = sum((r) => r.earned_income);
+  const movedIn = sum((r) => r.moved_in);
+  const loanPaid = sum((r) => r.debt_principal);
+  const movedOut = sum((r) => r.moved_out);
+  const invested = sum((r) => r.invested);
+  return {
+    months,
+    missing,
+    earned,
+    movedIn,
+    spent,
+    loanPaid,
+    movedOut,
+    invested,
+    left: cents(earned + movedIn - spent - loanPaid - movedOut - invested),
+    unsortedIn: sum((r) => r.unsorted_in),
+    categories,
+    dearest: whole.length > 1 ? pick(whole[whole.length - 1]) : null,
+    cheapest: whole.length > 1 ? pick(whole[0]) : null,
+  };
+}
