@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -8,6 +9,7 @@ import { AllocationChart } from "@/components/allocation-chart";
 import { FxEditor } from "@/components/fx-editor";
 import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
+import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import type { SavedBudget } from "@/components/projection-table";
 import { valueInBase, convertCurrency, formatMoney } from "@/lib/money";
@@ -521,6 +523,10 @@ export default async function Home({
             />
           </div>
         </section>
+
+        <Suspense fallback={<TodoListLoading />}>
+          <TodoList />
+        </Suspense>
 
         {/* MIDDLE ROW: Charts (2/3) + Allocation (1/3) */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
