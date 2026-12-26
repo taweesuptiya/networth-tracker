@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveBorrowed, saveGift, savePaidBack, saveRepayment, undoOwed, type OwedChange } from "@/app/actions/owed";
@@ -155,8 +156,12 @@ export function OwedLists({ ask, owe, owed, currency }: { ask: AskRow[]; owe: Lo
             ))}
           </ul>
           <p className="text-xs text-ink-subtle mt-2">
-            A loan is added to your debts and stops counting as income. A repayment lowers what they owe you. A gift stays
-            income.
+            A loan is added to your debts and stops counting as income. A repayment lowers what they owe you. A gift counts
+            as income. For anything else,{" "}
+            <Link href="/unsorted" className="underline hover:text-ink">
+              file it on Unsorted
+            </Link>
+            .
           </p>
         </section>
       )}
