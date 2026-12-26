@@ -108,6 +108,11 @@ export default async function HealthPage() {
           {counts.ok} fine, {counts.warn} to look at, {counts.bad} broken. Checked {today}, all
           workspaces.
         </p>
+        <p className="text-sm mt-2">
+          <Link href="/balances" className="underline text-ink-subtle hover:text-ink">
+            Check the balances you type in by hand
+          </Link>
+        </p>
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-5xl w-full mx-auto">
