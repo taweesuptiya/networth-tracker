@@ -73,6 +73,10 @@ export default async function SavingsPage() {
           {", "}
           <Link href="/household" className="underline hover:text-ink">
             who paid into the household
+          </Link>
+          {", "}
+          <Link href="/reach" className="underline hover:text-ink">
+            how much we could get at quickly
           </Link>{" or "}
           <Link href="/goals" className="underline hover:text-ink">
             plan your goals
