@@ -18,6 +18,7 @@ import { GoalTracker, type Goal, type AssetSummary } from "@/components/goal-tra
 import { PortfolioHistoryChart } from "@/components/portfolio-history-chart";
 import { CashflowCalendar } from "@/components/cashflow-calendar";
 import { projectRecurring } from "@/lib/recurring";
+import { planGoals } from "@/lib/goal-plan";
 import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 
 export default async function Home({
@@ -363,6 +364,17 @@ export default async function Home({
     name: a.name,
     value: valueInBase(a, baseCurrency, usdToThb),
   }));
+
+  // Goals saved in the same account share its money, soonest first.
+  const savedFor = Object.fromEntries(
+    planGoals({
+      goals: goals.map((g) => ({ ...g, workspace_id: active.id })),
+      balances: new Map(assetSummaries.map((a) => [a.id, a.value])),
+      netWorth: new Map(),
+      keep: 0,
+      today: new Date().toISOString().slice(0, 10),
+    }).goals.map((g) => [g.goal.id, g.saved])
+  );
 
   // Average monthly net savings (last 12 months with income data)
   const monthsWithIncome = actuals.filter((a) => a.income > 0).slice(-12);
@@ -711,6 +723,7 @@ export default async function Home({
               currentNetworth={total}
               baseCurrency={baseCurrency}
               avgMonthlySavings={avgMonthlySavings}
+              savedFor={savedFor}
             />
           </div>
         </section>

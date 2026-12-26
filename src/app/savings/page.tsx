@@ -69,6 +69,9 @@ export default async function SavingsPage() {
         <p className="text-sm text-ink-subtle mb-4">
           <Link href="/household" className="underline hover:text-ink">
             See who paid into the household, and if it covered the costs
+          </Link>{" or "}
+          <Link href="/goals" className="underline hover:text-ink">
+            plan your goals
           </Link>
         </p>
         {gaps.length > 0 && (
