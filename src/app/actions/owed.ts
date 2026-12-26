@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rawValue } from "@/lib/money";
 import { LOAN_CATEGORY, leftAfter, withValue, type OwedAsset } from "@/lib/owed";
 
-type Filed = { tx_type: string; category: string | null };
+type Filed = { tx_type: string; category: string | null; needs_review: boolean };
 type Worth = { manual_value: number | null; price_per_unit: number | null; updated_at: string | null };
 // What was changed, so Undo can put it back.
 export type OwedChange = {
@@ -20,7 +20,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 const CHANGED = "This was changed in the meantime. Refresh the page to see it.";
 const SIGN_IN = "Sign in again to save.";
 const fail = (error: string): Result => ({ change: null, error });
-const refreshPages = () => ["/owed", "/debt", "/bills", "/transactions", "/"].forEach((p) => revalidatePath(p));
+const refreshPages = () => ["/owed", "/questions", "/debt", "/bills", "/transactions", "/"].forEach((p) => revalidatePath(p));
 
 async function signedIn(): Promise<Client | null> {
   const supabase = await createClient();
@@ -62,13 +62,16 @@ async function swapDebt(
 async function readTx(supabase: Client, id: string) {
   const { data } = await supabase
     .from("transactions")
-    .select("id, workspace_id, occurred_at, amount, direction, tx_type, category, linked_tx_id, target_workspace_id")
+    .select("id, workspace_id, occurred_at, amount, direction, tx_type, category, needs_review, linked_tx_id, target_workspace_id")
     .eq("id", id)
     .maybeSingle();
   return data && data.direction === "credit" && data.tx_type !== "transfer" && !data.linked_tx_id && !data.target_workspace_id
     ? data
     : null;
 }
+// Answering here also answers the review question about the same row.
+const filedAs = (tx: Filed): Filed => ({ tx_type: tx.tx_type, category: tx.category, needs_review: !!tx.needs_review });
+
 async function assetAfter(supabase: Client, id: string, paid: number) {
   const { data } = await supabase
     .from("assets")
@@ -96,8 +99,8 @@ export async function saveBorrowed(txId: string, lender: string): Promise<Result
   if (!name || name.length > 80) return fail("Enter who you borrowed from.");
   const tx = await readTx(supabase, txId);
   if (!tx) return fail(CHANGED);
-  const before = { tx_type: tx.tx_type as string, category: tx.category as string | null };
-  const after = { tx_type: "transfer", category: LOAN_CATEGORY };
+  const before = filedAs(tx);
+  const after = { tx_type: "transfer", category: LOAN_CATEGORY, needs_review: false };
   const problem = await swapTx(supabase, txId, before, after);
   if (problem) return fail(problem);
   const balance = Number(tx.amount);
@@ -129,8 +132,8 @@ export async function savePaidBack(txId: string, assetId: string): Promise<Resul
   if (!tx) return fail(CHANGED);
   const worth = await assetAfter(supabase, assetId, Number(tx.amount));
   if ("problem" in worth) return fail(worth.problem!);
-  const before = { tx_type: tx.tx_type as string, category: tx.category as string | null };
-  const after = { tx_type: "transfer", category: LOAN_CATEGORY };
+  const before = filedAs(tx);
+  const after = { tx_type: "transfer", category: LOAN_CATEGORY, needs_review: false };
   const problem = await swapTx(supabase, txId, before, after);
   if (problem) return fail(problem);
   const assetProblem = await swapAsset(supabase, assetId, worth.before, worth.after);
@@ -148,8 +151,8 @@ export async function saveGift(txId: string): Promise<Result> {
   if (!supabase) return fail(SIGN_IN);
   const tx = await readTx(supabase, txId);
   if (!tx) return fail(CHANGED);
-  const before = { tx_type: tx.tx_type as string, category: tx.category as string | null };
-  const after = { tx_type: "income", category: "Gift" };
+  const before = filedAs(tx);
+  const after = { tx_type: "income", category: "Gift", needs_review: false };
   const problem = await swapTx(supabase, txId, before, after);
   if (problem) return fail(problem);
   refreshPages();
