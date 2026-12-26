@@ -3,9 +3,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { CancelPlanner } from "@/components/cancel-planner";
+import { RefileList } from "@/components/refile-list";
 import {
   REPEAT_WITHIN_DAYS,
   WINDOW_MONTHS,
+  manageLink,
+  serviceName,
   summarizeSubscriptions,
   yearStart,
   type SubscriptionTx,
@@ -21,7 +25,9 @@ const date = (iso: string) =>
   });
 const STATUS = { repeating: "Repeating", quiet: "No recent charge", once: "Charged in one month" };
 
-// Read-only: this page never writes.
+type FiledTx = SubscriptionTx & { category: string };
+
+// Rows change only when a button is pressed.
 export default async function SubscriptionsPage({
   searchParams,
 }: {
@@ -54,17 +60,27 @@ export default async function SubscriptionsPage({
   // The household's day, not the server's: Bangkok is ahead of UTC.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 
-  const [transactions, recorded] = await Promise.all([
-    fetchAllRows<SubscriptionTx>((from, to) =>
+  const [transactions, used, recorded] = await Promise.all([
+    fetchAllRows<FiledTx>((from, to) =>
       supabase
         .from("transactions")
-        .select("id, workspace_id, account_id, occurred_at, description, amount, tx_type")
+        .select("id, workspace_id, account_id, occurred_at, description, amount, tx_type, category")
         .in("workspace_id", ids)
         .in("category", ["Subscription", "Subscriptions"])
         .in("tx_type", ["expense", "reimbursement"])
         .gte("occurred_at", yearStart(today))
         .lte("occurred_at", today)
         .order("occurred_at")
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAllRows<{ id: string; category: string }>((from, to) =>
+      supabase
+        .from("transactions")
+        .select("id, category")
+        .in("workspace_id", ids)
+        .eq("tx_type", "expense")
+        .not("category", "is", null)
         .order("id")
         .range(from, to)
     ),
@@ -86,6 +102,9 @@ export default async function SubscriptionsPage({
     ),
   ]);
   const s = summarizeSubscriptions({ transactions, today, recordedTo: new Map(recorded) });
+  const categories = [...new Set(used.map((r) => r.category.trim()))].filter((c) => c && !/^subscriptions?$/i.test(c)).sort();
+  const stopped = s.services.filter((x) => x.status !== "repeating");
+  const paying = s.services.filter((x) => x.status === "repeating" && (x.perMonth ?? 0) > 0);
   const repeatTotal = s.repeats.reduce((sum, r) => sum + r.amount, 0);
 
   return (
@@ -148,11 +167,55 @@ export default async function SubscriptionsPage({
           </p>
         </section>
 
+        {paying.length > 0 && (
+          <section className="mb-6">
+            <h2 className="display text-xl mb-3">What could you stop?</h2>
+            <CancelPlanner
+              key={viewName}
+              currency={currency}
+              services={paying.map((x) => ({ service: x.service, perMonth: x.perMonth!, manage: manageLink(x.service) }))}
+            />
+          </section>
+        )}
+
+        <section className="mb-6">
+          <h2 className="display text-xl mb-1">Is this a subscription?</h2>
+          <p className="text-xs text-ink-subtle mb-3">
+            These haven&apos;t repeated lately. If one was a single purchase, move its charges from the last 12 months to
+            another category. Yearly plans can stay.
+          </p>
+          <RefileList
+            key={viewName}
+            id="services"
+            currency={currency}
+            categories={categories}
+            empty="Every service here is repeating."
+            items={stopped.map((x) => {
+              const rows = transactions.filter((t) => serviceName(t.description) === x.service);
+              return {
+                key: x.service,
+                title: x.service,
+                detail: `${rows.length} ${rows.length === 1 ? "charge" : "charges"}, the last on ${date(x.lastDate)}`,
+                amount: full(x.lastYear),
+                rows: rows.map((t) => ({ id: t.id, was: { tx_type: t.tx_type, category: t.category } })),
+                choices: [],
+                other: { label: "Not a subscription: new category" },
+              };
+            })}
+          />
+        </section>
+
         <section className="mb-6">
           <h2 className="display text-xl mb-1">Charges to check</h2>
           <p className="text-xs text-ink-subtle mb-3">
             The same service and amount twice within {REPEAT_WITHIN_DAYS} days. It can be two real purchases, a double
-            charge, or one charge saved in both workspaces.
+            charge, or one charge saved in both workspaces. If it was charged twice, ask the service or your bank for a
+            refund.{" "}
+            {s.repeats.some((r) => r.workspaces[0] !== r.workspaces[1]) && (
+              <Link href="/saved-twice" className="underline hover:text-ink">
+                Fix the ones saved in both workspaces
+              </Link>
+            )}
           </p>
           <Table
             head={["Service", `Amount (${currency})`, "First", "Again", "Saved in"]}
