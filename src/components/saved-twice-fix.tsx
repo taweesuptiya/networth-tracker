@@ -86,7 +86,7 @@ export function SavedTwiceFix({ pairs, currency }: { pairs: TwicePair[]; currenc
           {keepAll ? (
             <>
               <p className="mb-3">
-                {`Keep ${inKeepAll.length} charges in ${keepAll.name} and set the other copies aside? Household spending falls by ${full(inKeepAll.reduce((s, p) => s + p.value, 0))} ${currency}. Nothing is deleted.`}
+                {`Keep ${inKeepAll.length === 1 ? "1 charge" : `${inKeepAll.length} charges`} in ${keepAll.name} and set the other ${inKeepAll.length === 1 ? "copy" : "copies"} aside? Household spending falls by ${full(inKeepAll.reduce((s, p) => s + p.value, 0))} ${currency}. Nothing is deleted.`}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -94,7 +94,7 @@ export function SavedTwiceFix({ pairs, currency }: { pairs: TwicePair[]; currenc
                   disabled={pending}
                   onClick={() => keep(inKeepAll, keepAll.id, `kept in ${keepAll.name}`)}
                 >
-                  Set aside {inKeepAll.length} copies
+                  Set aside {inKeepAll.length === 1 ? "1 copy" : `${inKeepAll.length} copies`}
                 </button>
                 <button className={plain} disabled={pending} onClick={() => setKeepAll(null)}>
                   Cancel
