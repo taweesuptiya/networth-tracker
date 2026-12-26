@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { LateMonthNote } from "@/components/late-month-note";
 import { LARGE_PAYMENT, fullMonths, lateStarts, summarizeSpending, type Period, type SpendTx } from "@/lib/spending";
 import { normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
@@ -132,6 +133,7 @@ export default async function SpendingPage({
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
+        <LateMonthNote today={today} workspaceId={active?.id} />
         <p className="text-sm text-ink-subtle mb-4">
           {range(s.current)} compared with {range(s.previous)}. Full months only, after money paid back.
           {!active && " Money sent from one workspace to the other is counted once, where it was spent."}{" "}
