@@ -511,7 +511,7 @@ export function TransactionsBrowser({
             ↺ {recurring.length} recurring transaction{recurring.length !== 1 ? "s" : ""} detected
             <span className="text-ink-faint font-normal">(click to expand)</span>
           </summary>
-          <div className="p-4">
+          <div className="p-4 overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-[10px] text-ink-faint uppercase tracking-wider border-b pb-1">

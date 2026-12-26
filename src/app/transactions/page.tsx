@@ -65,7 +65,7 @@ export default async function TransactionsPage({
 
   return (
     <AppShell userEmail={user.email ?? null}>
-      <header className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-y-3 border-b border-zinc-200 dark:border-zinc-800 px-6 py-4">
         <div className="flex items-center gap-4">
           <h1 className="text-lg font-semibold">Transactions</h1>
           <WorkspaceSwitcher workspaces={workspaces} activeId={active.id} />
