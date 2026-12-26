@@ -6,7 +6,7 @@ import { rawValue } from "@/lib/money";
 import { LOAN_CATEGORY, leftAfter, withValue, type OwedAsset } from "@/lib/owed";
 
 type Filed = { tx_type: string; category: string | null };
-type Worth = { manual_value: number | null; price_per_unit: number | null };
+type Worth = { manual_value: number | null; price_per_unit: number | null; updated_at: string | null };
 // What was changed, so Undo can put it back.
 export type OwedChange = {
   tx?: { id: string; before: Filed; after: Filed };
@@ -37,7 +37,7 @@ async function swapTx(supabase: Client, id: string, from: Filed, to: Filed): Pro
   return error?.message ?? (data?.length ? null : CHANGED);
 }
 async function swapAsset(supabase: Client, id: string, from: Worth, to: Worth): Promise<string | null> {
-  let q = supabase.from("assets").update({ ...to, updated_at: new Date().toISOString() }).eq("id", id);
+  let q = supabase.from("assets").update(to).eq("id", id);
   q = from.manual_value == null ? q.is("manual_value", null) : q.eq("manual_value", from.manual_value);
   q = from.price_per_unit == null ? q.is("price_per_unit", null) : q.eq("price_per_unit", from.price_per_unit);
   const { data, error } = await q.select("id");
@@ -72,7 +72,7 @@ async function readTx(supabase: Client, id: string) {
 async function assetAfter(supabase: Client, id: string, paid: number) {
   const { data } = await supabase
     .from("assets")
-    .select("id, workspace_id, name, type, units, price_per_unit, manual_value, currency")
+    .select("id, workspace_id, name, type, units, price_per_unit, manual_value, currency, updated_at")
     .eq("id", id)
     .eq("type", "Other")
     .maybeSingle();
@@ -80,8 +80,12 @@ async function assetAfter(supabase: Client, id: string, paid: number) {
   const asset = data as OwedAsset;
   const next = leftAfter(rawValue(asset), paid);
   if ("problem" in next) return next;
-  const before = { manual_value: asset.manual_value, price_per_unit: asset.price_per_unit };
-  return { before, after: withValue(asset, next.left) };
+  const before = {
+    manual_value: asset.manual_value,
+    price_per_unit: asset.price_per_unit,
+    updated_at: data.updated_at as string | null,
+  };
+  return { before, after: { ...withValue(asset, next.left), updated_at: new Date().toISOString() } };
 }
 
 // "I borrowed it": saves the debt and takes the money out of income.
