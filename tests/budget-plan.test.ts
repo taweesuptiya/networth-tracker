@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changeLine, planRows, roundUp, type PlanMonth } from "../src/lib/budget-plan.ts";
+import { changeLine, fullMonths, planRows, roundUp, type PlanMonth } from "../src/lib/budget-plan.ts";
 
 const month = (m: string, lines: [string, number][]): PlanMonth => ({
   id: m,
@@ -40,6 +40,27 @@ test("changing a line keeps the totals right in every later month", () => {
   assert.deepEqual(next.map((m) => m.total_networth_budget), [4950, 4900]);
   assert.deepEqual(changeLine(ahead, "Travel", 40)[0].expense_lines[1], { label: "Travel", amount: 40 });
   assert.equal(changeLine(ahead, "Dining", 100, "Eating out")[0].expense_lines[0].label, "Eating out");
+});
+
+test("a cost that began partway through isn't flagged, and the name used most wins", () => {
+  const months = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
+  const { rows } = planRows({
+    ahead: [month("2027-01", [["Housing", 80000], ["Health", 8000]])],
+    spent: months.map((m, i) =>
+      spent(m, { Housing: i < 2 ? 0 : 80000, Healthcare: 100, "Health & Fitness": i === 0 ? 50000 : 0 })
+    ),
+    recorded: months,
+  });
+  const by = Object.fromEntries(rows.map((r) => [r.label, r]));
+  assert.deepEqual([by.Housing.average, by.Housing.usual, by.Housing.off], [48000, 80000, false]);
+  assert.equal(by.Health.rename, "Healthcare");
+  assert.equal(by["Health & Fitness"].budget, null);
+});
+
+test("leaves out a first month that began late", () => {
+  assert.deepEqual(fullMonths(["2026-01-02", "2025-12-26", "2026-02-01"]), ["2026-01", "2026-02"]);
+  assert.deepEqual(fullMonths(["2026-01-02", "2026-02-20"]), ["2026-01", "2026-02"]);
+  assert.deepEqual(fullMonths([]), []);
 });
 
 test("suggests round numbers", () => assert.deepEqual([0, 120, 1001, 9500].map(roundUp), [0, 200, 1500, 9500]));

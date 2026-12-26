@@ -23,6 +23,16 @@ export type PlanRow = {
 };
 
 export const HISTORY_MONTHS = 12;
+const STARTED_LATE = 7;
+
+// Full months with records. A first month whose records begin late is only a
+// part of one, so it is left out.
+export function fullMonths(dates: string[]): string[] {
+  const sorted = dates.map((d) => d.slice(0, 10)).sort();
+  const months = [...new Set(sorted.map((d) => d.slice(0, 7)))];
+  return sorted.length > 0 && Number(sorted[0].slice(8)) > STARTED_LATE ? months.slice(1) : months;
+}
+
 const key = (s: string) => s.trim().toLowerCase();
 const cents = (n: number) => Math.round(n * 100) / 100;
 function median(list: number[]): number {
@@ -59,13 +69,15 @@ export function planRows(input: {
 
   const row = (label: string, budget: number | null, varies: boolean, amounts: number[], rename: string | null): PlanRow => {
     const average = cents(amounts.reduce((s, a) => s + a, 0) / Math.max(1, months.length));
-    const gap = Math.abs(average - (budget ?? 0));
+    const usual = cents(median(amounts));
+    // A cost that began partway through has a low average but a steady usual month.
+    const gap = Math.min(Math.abs(average - (budget ?? 0)), budget == null ? Infinity : Math.abs(usual - budget));
     return {
       label,
       budget,
       varies,
       average,
-      usual: cents(median(amounts)),
+      usual,
       suggest: roundUp(average),
       off: !varies && months.length > 0 && gap > Math.max(1000, (budget ?? 0) * 0.2),
       rename,
@@ -78,9 +90,12 @@ export function planRows(input: {
     let rename: string | null = null;
     if (!found && k.length >= 5) {
       // "Health" and "Healthcare": one name starts with the other, and that
-      // category has no line of its own.
-      const near = [...history].filter(([h]) => !lines.has(h) && h.length >= 5 && (h.startsWith(k) || k.startsWith(h)));
-      if (near.length === 1) {
+      // category has no line of its own. Several: the one used in most months.
+      const timesUsed = (h: { amounts: number[] }) => h.amounts.filter((a) => a > 0).length;
+      const near = [...history]
+        .filter(([h]) => !lines.has(h) && h.length >= 5 && (h.startsWith(k) || k.startsWith(h)))
+        .sort((a, b) => timesUsed(b[1]) - timesUsed(a[1]));
+      if (near.length > 0) {
         found = near[0][1];
         rename = found.name;
         used.add(near[0][0]);
