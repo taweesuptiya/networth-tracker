@@ -148,6 +148,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r64-together: every round so far on top of that update, 244 tests pass.
 - For a framework update, record every page's text before and after and compare. Also test PDF reading in a real build, since tests do not cover it.
 - Still flagged by `npm audit`, waiting for the owner's OK: ws, tar, es-toolkit, brace-expansion, source-map-js, semver, baseline-browser-mapping.
+- All rounds up to 64 went live on 27 Dec 2026 with the owner's OK (`8819998`). Previous live commit was 04270bc. Start new branches from origin/main.
 
 ## Backlog
 
