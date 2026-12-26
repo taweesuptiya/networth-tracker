@@ -13,6 +13,7 @@ export const PAGE_GROUPS: PageGroup[] = [
       { href: "/payoff", name: "Loan payoff", answers: "When does the home loan end, and what if I pay more?", words: "mortgage interest extra" },
       { href: "/bills", name: "Bills due", answers: "Which bills are due, and are they paid?", words: "card late payment" },
       { href: "/owed", name: "Lent and borrowed", answers: "Who owes me money, and whom do I owe?", words: "loan friend repay gift" },
+      { href: "/reach", name: "Money within reach", answers: "How much could we get at quickly?", words: "liquid emergency sell cash fund" },
       { href: "/balances", name: "Check your balances", answers: "Which balances have I not updated lately?", words: "assets old stale update" },
     ],
   },
