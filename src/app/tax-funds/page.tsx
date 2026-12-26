@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/app-shell";
+import type { TaxGroup } from "@/lib/tax-funds";
 import { loadTaxFunds } from "@/lib/tax-funds-load";
 
 const LABEL: Record<TaxGroup, string> = { esg: "Thai ESG", retirement: "RMF" };
