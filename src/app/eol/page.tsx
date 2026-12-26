@@ -5,6 +5,7 @@ import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { AppShell } from "@/components/app-shell";
 import { loadEolConfig } from "@/app/actions/eol";
 import { EolClient } from "@/components/eol-client";
+import { valueInBase, type AssetRow } from "@/lib/money";
 
 export default async function EolPage({
   searchParams,
@@ -29,7 +30,16 @@ export default async function EolPage({
   const activeId = params.ws ?? defaultId;
   const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
 
-  const config = await loadEolConfig(active.id);
+  const [config, assetRes] = await Promise.all([
+    loadEolConfig(active.id),
+    supabase.from("assets").select("units, price_per_unit, manual_value, currency").eq("workspace_id", active.id),
+  ]);
+  if (assetRes.error) throw new Error(`Could not load what you own: ${assetRes.error.message}`);
+  const usdToThb = Number(active.usd_to_thb ?? 32.33);
+  const worthNow = ((assetRes.data ?? []) as AssetRow[]).reduce(
+    (s, a) => s + valueInBase(a, active.base_currency, usdToThb),
+    0
+  );
 
   return (
     <AppShell userEmail={user.email ?? null}>
@@ -48,7 +58,8 @@ export default async function EolPage({
           workspaceId={active.id}
           initialConfig={config}
           currency={active.base_currency}
-          usdToThb={Number(active.usd_to_thb ?? 32.33)}
+          usdToThb={usdToThb}
+          worthNow={worthNow}
         />
       </main>
     </AppShell>
