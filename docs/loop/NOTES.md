@@ -57,6 +57,8 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 49 | loop/r49-review-now | Monthly review starts at this month, and keeps tracking changes out of net worth | PASS | 2 |
 | 50 | loop/r50-tax-card | Dashboard tax card shows funds really bought | PASS | 2 |
 | 51 | loop/r51-together | Rounds 26 to 50 combined | PASS | 2 |
+| 52 | loop/r52-year | The year in review, with what to settle before it ends | PASS | 3 |
+| 53 | loop/r53-together | Rounds 26 to 52 combined | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -123,6 +125,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - A one-day jump in net worth of more than a fifth is a change in what is tracked, not a gain or loss.
 - A card built from planned figures must not be worded as if it happened. Use the saved orders.
 - Dashboard branches all touch the imports at the top of page.tsx; add new ones beside the lib imports.
+- Transfers with the category Investment and no target workspace are money that left the books. Leave them out and the year looks far richer than the cash.
+- The test copy ages. When SQL and the page differ, compare the newest created_at first.
 
 ## Backlog
 
