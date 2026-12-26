@@ -31,6 +31,12 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 23 | loop/r23-trip | Trip cost, bookings, plan the next one | PASS | 2 |
 | 24 | loop/r24-together | Rounds 20 to 25 combined | PASS | 1 |
 | 25 | loop/r25-set-aside | Saved twice sets the extra copy aside, with undo | PASS | 3 |
+| 26 | loop/r26-review-queue | Review queue: answer flagged rows one question at a time, with undo | PASS | 2 |
+| 27 | loop/r27-big-costs | Big costs: what to set aside each month, saved as a goal | PASS | 1 |
+| 28 | loop/r28-goals | Goals: monthly plan, and a goal from any trip estimate | PASS | 2 |
+| 29 | loop/r29-what-if | What if: two changes compared with the long-term plan | PASS | 2 |
+| 30 | loop/r30-todo | What to fix next, on the dashboard (includes r26) | PASS | 1 |
+| 31 | loop/r31-five-together | Rounds 26 to 30 combined | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -74,6 +80,13 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Large rows with no category distort averages. Leave them out and say so.
 - Test a fix on the full set of rows, then look at what the page shows afterwards. Setting copies aside freed their partners to match other purchases, which a one-row test missed.
 - Check how much of the live data the local copy holds before trusting a number from it.
+
+- Rounds 20 to 25 went live on 26 Dec 2026.
+- A commit already built as a preview reports success at once. After going live, look for the Production deployment of that commit.
+- Raw SQL sees every workspace. Filter to the owner's two before comparing with a page.
+- A route that starts with another route's name (/review-queue and /review) lights up the wrong menu line.
+- After renaming a page, tsc may complain about old files in .next/types. Rebuild before believing it.
+- When a page and the check differ by one row, look for that row: here it was a charge saved in both workspaces.
 
 ## Backlog
 
