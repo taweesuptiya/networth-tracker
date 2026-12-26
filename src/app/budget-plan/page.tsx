@@ -71,9 +71,8 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
       .filter((t) => t.category?.trim())
       .map((t) => ({ ...t, category: normalizeCategory(t.category, aliases), principal_amount: null }))
   );
-  const { rows, months } = planRows({ ahead, spent, recorded: fullMonths(transactions.map((t) => t.occurred_at)) });
+  const { rows, months, average } = planRows({ ahead, spent, recorded: fullMonths(transactions.map((t) => t.occurred_at)) });
   const budget = ahead.length > 0 ? Number(ahead[0].expense_budget) : 0;
-  const average = rows.reduce((s, r) => s + r.average, 0);
   const span = (list: string[]) => (list.length === 1 ? month(list[0]) : `${month(list[0])} to ${month(list[list.length - 1])}`);
 
   return (

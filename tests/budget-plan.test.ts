@@ -57,6 +57,11 @@ test("a cost that began partway through isn't flagged, and the name used most wi
   assert.equal(by["Health & Fitness"].budget, null);
 });
 
+test("the total includes categories where more was paid back", () => {
+  const p = planRows({ ahead: [], spent: [spent("2026-11", { Travel: 900, Work: -300 })], recorded: ["2026-11"] });
+  assert.deepEqual([p.average, p.rows.map((r) => r.label)], [600, ["Travel"]]);
+});
+
 test("leaves out a first month that began late", () => {
   assert.deepEqual(fullMonths(["2026-01-02", "2025-12-26", "2026-02-01"]), ["2026-01", "2026-02"]);
   assert.deepEqual(fullMonths(["2026-01-02", "2026-02-20"]), ["2026-01", "2026-02"]);
