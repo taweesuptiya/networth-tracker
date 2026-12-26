@@ -25,6 +25,9 @@
 
   --rule: #E2E8F0;
 
+  /* Text on a filled button: the fills turn light in dark mode, so this turns dark. */
+  --on-fill: #FFFFFF;
+
   --background: var(--paper);
   --foreground: var(--ink);
 }
@@ -45,6 +48,7 @@
     --jade-bright: #6EE7B7;
     --oxblood: #F87171;
     --oxblood-bright: #FCA5A5;
+    --on-fill: #0B0F1A;
   }
 }
 
@@ -150,7 +154,7 @@ table, .tabular {
 .text-zinc-500 { color: var(--ink-subtle) !important; }
 .text-zinc-400 { color: var(--ink-faint) !important; }
 .text-zinc-900 { color: var(--ink) !important; }
-.text-zinc-100 { color: white !important; }
+.text-zinc-100 { color: var(--on-fill) !important; }
 .bg-zinc-50  { background: var(--paper-darker) !important; }
 .bg-zinc-900 { background: var(--ink) !important; }
 .bg-zinc-100 { background: var(--paper-darker) !important; }
@@ -179,6 +183,11 @@ table, .tabular {
 .dark\:bg-blue-950\/30 { background: var(--paper-darker) !important; }
 
 button.bg-zinc-900,
-button.dark\:bg-zinc-100 {
-  color: white !important;
+button.dark\:bg-zinc-100,
+.bg-ink.text-white,
+.bg-green-600.text-white,
+.bg-blue-600.text-white,
+.bg-oxblood.text-white,
+.bg-jade-bright.text-white {
+  color: var(--on-fill) !important;
 }

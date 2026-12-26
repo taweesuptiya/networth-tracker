@@ -96,14 +96,14 @@ export function Sidebar({
                 <span
                   className={
                     "font-mono text-[10px] tabular-nums w-6 " +
-                    (active ? "text-white/60" : "text-ink-faint")
+                    (active ? "opacity-60" : "text-ink-faint")
                   }
                 >
                   {String(idx + 1).padStart(2, "0")}
                 </span>
                 <span className="font-medium">{item.label}</span>
                 {active && (
-                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-white/80" />
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-current opacity-80" />
                 )}
               </Link>
             );
