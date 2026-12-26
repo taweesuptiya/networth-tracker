@@ -73,6 +73,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
   const s = summarizeYear(aggregateMonthly(rows), rows, year, today);
   const spending = rows.filter((t) => t.tx_type === "expense" || (t.tx_type === "auto" && t.direction === "debit"));
   const nameless = spending.filter((t) => !t.category);
+  const repaid = rows.filter((t) => t.tx_type === "reimbursement" && !t.category);
   const biggest = [...spending].sort((a, b) => b.amount - a.amount).slice(0, BIGGEST);
   const currency = active.base_currency;
   const link = "underline hover:text-ink";
@@ -147,6 +148,14 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
                     {`${nameless.length} ${nameless.length === 1 ? "payment has" : "payments have"} no category, ${full(nameless.reduce((a, t) => a + t.amount, 0))} ${currency} in all. `}
                     <Link href="/unsorted" className={link}>
                       Sort them
+                    </Link>
+                  </li>
+                )}
+                {repaid.length > 0 && (
+                  <li>
+                    {`${full(repaid.reduce((a, t) => a + t.amount, 0))} ${currency} was paid back to you with no category. `}
+                    <Link href="/unsorted" className={link}>
+                      Say what it was for
                     </Link>
                   </li>
                 )}
