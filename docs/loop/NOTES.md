@@ -59,6 +59,8 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 51 | loop/r51-together | Rounds 26 to 50 combined | PASS | 2 |
 | 52 | loop/r52-year | The year in review, with what to settle before it ends | PASS | 3 |
 | 53 | loop/r53-together | Rounds 26 to 52 combined | PASS | 1 |
+| 54 | loop/r54-long-plan | Long-term plan says when returns cover costs, and can start from today | PASS | 1 |
+| 55 | loop/r55-together | Rounds 26 to 54 combined | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -127,6 +129,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Dashboard branches all touch the imports at the top of page.tsx; add new ones beside the lib imports.
 - Transfers with the category Investment and no target workspace are money that left the books. Leave them out and the year looks far richer than the cash.
 - The test copy ages. When SQL and the page differ, compare the newest created_at first.
+- Reading the live pages in full found more real faults than new ideas did. Do that sweep first.
+- Don't pair a debt with a person because the amounts match. Check everything else sent to and from them; it may be family.
 
 ## Backlog
 
