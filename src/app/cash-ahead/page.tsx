@@ -169,7 +169,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             }))}
           />
           <p className="text-xs text-ink-subtle mt-2">
-            {`Pay counts only if it arrived in each of the last ${PAY_MONTHS} full months, at the lowest of the three.`}
+            {`Pay counts only if it arrived in each of the last ${PAY_MONTHS} full months, at the lowest of the three. Investments you plan to buy aren't in here, so take them off the lowest point yourself.`}
           </p>
         </section>
       </main>
