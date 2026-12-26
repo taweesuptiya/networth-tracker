@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
+
+const today = "2026-12-26";
+const tx = (occurred_at: string, amount: number, o: Partial<FlowTx> = {}): FlowTx => ({
+  occurred_at,
+  amount,
+  direction: "debit",
+  tx_type: "expense",
+  category: "Dining",
+  target_workspace_id: null,
+  ...o,
+});
+const pay = (d: string, amount: number, category: string | null = "Salary") => tx(d, amount, { tx_type: "income", direction: "credit", category });
+
+test("pay must arrive in each of the last three full months, and counts at the lowest", () => {
+  const rows = [pay("2026-09-29", 100), pay("2026-10-29", 120), pay("2026-11-02", 5), pay("2026-11-27", 110), pay("2026-12-20", 999)];
+  assert.deepEqual(regularPay(rows, today), [{ category: "Salary", amount: 100, day: 27 }]);
+  assert.deepEqual(regularPay(rows.slice(1), today), []);
+  assert.deepEqual(regularPay([pay("2026-09-29", 1, null), pay("2026-10-29", 1, null), pay("2026-11-29", 1, null)], today), []);
+});
+
+test("usual spending is the middle month, without loans, moves, unsorted rows or this month", () => {
+  const rows = [
+    tx("2026-09-10", 1000),
+    tx("2026-10-10", 300),
+    tx("2026-10-11", 100, { tx_type: "reimbursement", direction: "credit" }),
+    tx("2026-11-10", 400),
+    tx("2026-11-11", 5000, { category: "Mortgage" }),
+    tx("2026-11-12", 5000, { category: null }),
+    tx("2026-11-13", 5000, { target_workspace_id: "m" }),
+    tx("2026-12-10", 5000),
+    tx("2026-05-31", 5000),
+  ];
+  assert.equal(usualSpending(rows, today), 400);
+  assert.equal(usualSpending([], today), 0);
+});
+
+test("the balance falls by spending and bills, and finds its lowest day", () => {
+  const events = [
+    { date: "2026-12-18", label: "late bill", amount: -50 },
+    { date: "2026-12-30", label: "pay", amount: 500 },
+  ];
+  const p = project({ cash: 100, today, until: "2026-12-31", events, spendPerMonth: 310 });
+  assert.deepEqual(p.points.map((x) => Math.round(x.balance)), [100, 40, 30, 20, 510, 500]);
+  assert.deepEqual([p.lowest.date, p.belowZero], ["2026-12-29", null]);
+  assert.equal(project({ cash: 10, today, until: "2026-12-31", events, spendPerMonth: 0 }).belowZero, "2026-12-27");
+});
+
+test("a day the month doesn't have moves to its last day", () => {
+  assert.equal(onDay("2027-02", 30), "2027-02-28");
+  assert.equal(onDay("2027-01", 5), "2027-01-05");
+});

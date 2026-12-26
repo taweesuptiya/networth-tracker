@@ -1,0 +1,113 @@
+// Where cash is heading: today's balance, regular pay, bills due and usual
+// spending, day by day. Pure functions with no imports, so tests can load this
+// file directly.
+
+export type FlowTx = {
+  occurred_at: string;
+  amount: number;
+  direction: string;
+  tx_type: string;
+  category: string | null;
+  target_workspace_id: string | null;
+};
+export type CashEvent = { date: string; label: string; amount: number }; // money in is positive
+export type CashPoint = { date: string; balance: number };
+
+export const PAY_MONTHS = 3;
+export const SPEND_MONTHS = 6;
+const LOAN_CATEGORY = /mortgage|home loan/i;
+
+const time = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+export const addDays = (date: string, n: number) => iso(time(date) + n * 86_400_000);
+export const monthEnd = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return iso(Date.UTC(y, m, 0));
+};
+export const nextMonth = (month: string, n = 1) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+export function onDay(month: string, day: number): string {
+  const last = monthEnd(month);
+  const date = `${month}-${String(day).padStart(2, "0")}`;
+  return date > last ? last : date;
+}
+function median(list: number[]): number {
+  const s = [...list].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length === 0 ? 0 : s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+// Income that arrived in each of the last full months, at the lowest of them.
+export function regularPay(transactions: FlowTx[], today: string): { category: string; amount: number; day: number }[] {
+  const months = Array.from({ length: PAY_MONTHS }, (_, i) => nextMonth(today.slice(0, 7), -1 - i));
+  const byCategory = new Map<string, { totals: Map<string, number>; last: string; biggest: number }>();
+  for (const t of transactions) {
+    const category = t.category?.trim();
+    const month = t.occurred_at.slice(0, 7);
+    if (t.tx_type !== "income" || !category || !months.includes(month)) continue;
+    const c = byCategory.get(category) ?? { totals: new Map(), last: "", biggest: 0 };
+    byCategory.set(category, c);
+    c.totals.set(month, (c.totals.get(month) ?? 0) + Number(t.amount));
+    // The day of the main payment in the newest month.
+    if (month > c.last.slice(0, 7) || (month === c.last.slice(0, 7) && Number(t.amount) > c.biggest)) {
+      c.last = t.occurred_at.slice(0, 10);
+      c.biggest = Number(t.amount);
+    }
+  }
+  return [...byCategory]
+    .filter(([, c]) => c.totals.size === PAY_MONTHS)
+    .map(([category, c]) => ({ category, amount: Math.min(...c.totals.values()), day: Number(c.last.slice(8, 10)) }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+// The middle month's spending, after money paid back. Rows with no category
+// may be card bills, and loan payments are listed as bills, so both are out.
+export function usualSpending(transactions: FlowTx[], today: string): number {
+  const totals = new Map<string, number>();
+  const from = nextMonth(today.slice(0, 7), -SPEND_MONTHS);
+  for (const t of transactions) {
+    const month = t.occurred_at.slice(0, 7);
+    if (month < from || month >= today.slice(0, 7)) continue;
+    if (!t.category?.trim() || LOAN_CATEGORY.test(t.category)) continue;
+    const amount = Number(t.amount);
+    const out =
+      t.tx_type === "reimbursement"
+        ? -amount
+        : (t.tx_type === "expense" && !t.target_workspace_id) || (t.tx_type === "auto" && t.direction === "debit")
+          ? amount
+          : 0;
+    totals.set(month, (totals.get(month) ?? 0) + out);
+  }
+  return Math.max(0, median([...totals.values()]));
+}
+
+// The balance at the end of each day. Today keeps the saved balance, and
+// anything already due counts tomorrow.
+export function project(input: {
+  cash: number;
+  today: string;
+  until: string;
+  events: CashEvent[];
+  spendPerMonth: number;
+}): { points: CashPoint[]; lowest: CashPoint; belowZero: string | null } {
+  const { cash, today, until, events, spendPerMonth } = input;
+  const first = addDays(today, 1);
+  const byDate = new Map<string, number>();
+  for (const e of events) {
+    const date = e.date < first ? first : e.date;
+    byDate.set(date, (byDate.get(date) ?? 0) + e.amount);
+  }
+  const points: CashPoint[] = [{ date: today, balance: cash }];
+  let balance = cash;
+  for (let date = first; date <= until; date = addDays(date, 1)) {
+    balance += (byDate.get(date) ?? 0) - spendPerMonth / Number(monthEnd(date.slice(0, 7)).slice(8));
+    points.push({ date, balance });
+  }
+  return {
+    points,
+    lowest: points.reduce((low, p) => (p.balance < low.balance ? p : low)),
+    belowZero: points.find((p) => p.balance < 0)?.date ?? null,
+  };
+}
