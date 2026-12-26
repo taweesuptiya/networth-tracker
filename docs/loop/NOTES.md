@@ -172,6 +172,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r80-safe-edits (off main): edits and deletes read everything first and stop if they can't, PASS. Before this, a failed account lookup while changing a linked transfer deleted the real bank row on the other side, a failed match lookup added a second deposit, a deleted purchase could keep its units, and single-row edits hid their errors. Tested in the page against the stand-in: refused delete, purchase units taken back, app-made copy removed, real row kept for a look. No sign in the live data that it had happened.
 - Lesson: read, decide, then write. A row whose owner can't be worked out is kept, never deleted.
 - Still to check: ignored read errors in the set-aside, owed, save-goal and accounts actions and in price-refresh; import linking failures are not reported.
+- r81-safe-names (on r80, so the newest combined preview): replacing a category name updates it in place, a price is left alone when its history can't be read, and six buttons that hid a failed save or delete now show it, PASS. Tested in the page with saves refused, except the password list and the price job, which are checked by type check and reading.
 
 ## Backlog
 
