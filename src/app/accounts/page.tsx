@@ -20,10 +20,11 @@ export default async function AccountsPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: workspaces } = await supabase
+  const { data: workspaces, error: workspacesError } = await supabase
     .from("workspaces")
     .select("id, name, ai_categorization_instructions")
     .order("name");
+  if (workspacesError) throw new Error(`Could not load your workspaces: ${workspacesError.message}`);
   if (!workspaces || workspaces.length === 0) redirect("/");
 
   const params = await searchParams;
@@ -32,25 +33,28 @@ export default async function AccountsPage({
   const activeId = params.ws ?? defaultId;
   const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
 
-  const { data: accountRows } = await supabase
+  const { data: accountRows, error: accountRowsError } = await supabase
     .from("accounts")
     .select("id, name, type, last4, notes")
     .eq("workspace_id", active.id)
     .order("name");
+  if (accountRowsError) throw new Error(`Could not load your accounts: ${accountRowsError.message}`);
   const accounts: Account[] = accountRows ?? [];
 
-  const { data: ruleRows } = await supabase
+  const { data: ruleRows, error: ruleRowsError } = await supabase
     .from("tx_rules")
     .select("*")
     .eq("workspace_id", active.id)
     .order("priority");
+  if (ruleRowsError) throw new Error(`Could not load your rules: ${ruleRowsError.message}`);
   const rules: Rule[] = (ruleRows ?? []) as Rule[];
 
-  const { data: aliasRows } = await supabase
+  const { data: aliasRows, error: aliasRowsError } = await supabase
     .from("category_aliases")
     .select("id, alias, category")
     .eq("workspace_id", active.id)
     .order("alias");
+  if (aliasRowsError) throw new Error(`Could not load your categories: ${aliasRowsError.message}`);
 
   return (
     <AppShell userEmail={user.email ?? null}>

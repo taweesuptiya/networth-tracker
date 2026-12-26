@@ -47,10 +47,15 @@ export async function GET(request: Request) {
   const currentMonthStart = new Date().toISOString().slice(0, 7) + "-01";
 
   for (const w of workspaces ?? []) {
-    const { data: rows } = await admin
+    const { data: rows, error: rowsError } = await admin
       .from("assets")
       .select("id, units, price_per_unit, manual_value, currency, price_source")
       .eq("workspace_id", w.id);
+    if (rowsError) {
+      // A total of 0 would show as a crash in the net worth chart.
+      failures.push(`Snapshot skipped: ${rowsError.message}`);
+      continue;
+    }
     const total = (rows ?? []).reduce((s, a) => {
       const raw = a.manual_value != null
         ? Number(a.manual_value)

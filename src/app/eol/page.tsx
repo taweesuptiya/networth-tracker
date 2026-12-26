@@ -18,10 +18,11 @@ export default async function EolPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: workspaces } = await supabase
+  const { data: workspaces, error: workspacesError } = await supabase
     .from("workspaces")
     .select("id, name, base_currency, usd_to_thb")
     .order("name");
+  if (workspacesError) throw new Error(`Could not load your workspaces: ${workspacesError.message}`);
   if (!workspaces || workspaces.length === 0) redirect("/");
 
   const params = await searchParams;

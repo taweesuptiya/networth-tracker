@@ -23,10 +23,11 @@ export default async function ProjectionPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: workspaces } = await supabase
+  const { data: workspaces, error: workspacesError } = await supabase
     .from("workspaces")
     .select("id, name, base_currency, usd_to_thb")
     .order("name");
+  if (workspacesError) throw new Error(`Could not load your workspaces: ${workspacesError.message}`);
   if (!workspaces || workspaces.length === 0) redirect("/");
 
   const params = await searchParams;
@@ -62,16 +63,18 @@ export default async function ProjectionPage({
     }))
   );
 
-  const { data: budgetRows } = await supabase
+  const { data: budgetRows, error: budgetRowsError } = await supabase
     .from("monthly_budgets")
     .select("month, income_budget, expense_budget, net_save_budget, total_networth_budget, expense_lines")
     .eq("workspace_id", active.id)
     .order("month");
+  if (budgetRowsError) throw new Error(`Could not load your budget: ${budgetRowsError.message}`);
 
-  const { data: assetsData } = await supabase
+  const { data: assetsData, error: assetsDataError } = await supabase
     .from("assets")
     .select("units, price_per_unit, manual_value, currency, type")
     .eq("workspace_id", active.id);
+  if (assetsDataError) throw new Error(`Could not load your holdings: ${assetsDataError.message}`);
   const usdToThb = Number(active.usd_to_thb ?? 32.33);
   const startingNetworth = (assetsData ?? []).reduce(
     (s, a) => s + valueInBase(a, active.base_currency, usdToThb),
@@ -136,14 +139,16 @@ export default async function ProjectionPage({
   }
 
   // Personal flow — existing rich projection
-  const { data: massRows } = await supabase
+  const { data: massRows, error: massRowsError } = await supabase
     .from("monthly_asset_snapshots")
     .select("month, value, asset_id, currency")
     .eq("workspace_id", active.id);
-  const { data: assetMeta } = await supabase
+  if (massRowsError) throw new Error(`Could not load your monthly values: ${massRowsError.message}`);
+  const { data: assetMeta, error: assetMetaError } = await supabase
     .from("assets")
     .select("id, name, type")
     .eq("workspace_id", active.id);
+  if (assetMetaError) throw new Error(`Could not load your holdings: ${assetMetaError.message}`);
   const assetNameById = new Map((assetMeta ?? []).map((a) => [a.id as string, a.name as string]));
   const assetMonthValues = new Map<string, Map<string, number>>();
   for (const r of massRows ?? []) {

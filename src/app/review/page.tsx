@@ -40,10 +40,11 @@ export default async function ReviewPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: workspaces } = await supabase
+  const { data: workspaces, error: workspacesError } = await supabase
     .from("workspaces")
     .select("id, name, base_currency, usd_to_thb")
     .order("name");
+  if (workspacesError) throw new Error(`Could not load your workspaces: ${workspacesError.message}`);
   if (!workspaces || workspaces.length === 0) redirect("/");
 
   const params = await searchParams;
@@ -78,10 +79,11 @@ export default async function ReviewPage({
   );
 
   // Saved budgets per month
-  const { data: budgetRows } = await supabase
+  const { data: budgetRows, error: budgetRowsError } = await supabase
     .from("monthly_budgets")
     .select("month, income_budget, expense_budget, net_save_budget, total_networth_budget, expense_lines")
     .eq("workspace_id", active.id);
+  if (budgetRowsError) throw new Error(`Could not load your budget: ${budgetRowsError.message}`);
   const budgetMap = new Map(
     (budgetRows ?? []).map((b) => [
       String(b.month).slice(0, 7),
@@ -142,10 +144,11 @@ export default async function ReviewPage({
   );
 
   // Per-asset monthly snapshots — sum to get a precise per-month investment total
-  const { data: massRows } = await supabase
+  const { data: massRows, error: massRowsError } = await supabase
     .from("monthly_asset_snapshots")
     .select("month, value, currency")
     .eq("workspace_id", active.id);
+  if (massRowsError) throw new Error(`Could not load your monthly values: ${massRowsError.message}`);
   const investmentByMonth = new Map<string, number>();
   for (const r of massRows ?? []) {
     const m = String(r.month).slice(0, 7);
@@ -160,10 +163,11 @@ export default async function ReviewPage({
   }
 
   // Current assets — for "today" baseline reference
-  const { data: assetsData } = await supabase
+  const { data: assetsData, error: assetsDataError } = await supabase
     .from("assets")
     .select("name, type, units, price_per_unit, manual_value, currency")
     .eq("workspace_id", active.id);
+  if (assetsDataError) throw new Error(`Could not load your holdings: ${assetsDataError.message}`);
   const currentTotal = (assetsData ?? []).reduce(
     (s, a) => s + valueInBase(a, baseCurrency, usdToThb),
     0

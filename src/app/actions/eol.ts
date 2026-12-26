@@ -10,11 +10,13 @@ import {
 
 export async function loadEolConfig(workspaceId: string): Promise<EolConfig> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("eol_projections")
     .select("config")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  // Never fall back to the default plan on a failed read: saving it would replace the real one.
+  if (error) throw new Error(`Could not load your plan: ${error.message}`);
 
   const stored = data?.config as Partial<EolConfig> | undefined;
   if (stored && stored.rows && stored.rows.length > 0) {

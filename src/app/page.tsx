@@ -37,10 +37,11 @@ export default async function Home({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: workspaces } = await supabase
+  const { data: workspaces, error: workspacesError } = await supabase
     .from("workspaces")
     .select("id, name, base_currency, usd_to_thb")
     .order("name");
+  if (workspacesError) throw new Error(`Could not load your workspaces: ${workspacesError.message}`);
 
   if (!workspaces || workspaces.length === 0) {
     return (
@@ -73,12 +74,13 @@ export default async function Home({
   const baseCurrency = active.base_currency;
   const usdToThb = Number(active.usd_to_thb ?? 32.33);
 
-  const { data: assetsData } = await supabase
+  const { data: assetsData, error: assetsDataError } = await supabase
     .from("assets")
     .select("id, name, type, symbol, price_source, units, price_per_unit, manual_value, cost_basis, currency, notes")
     .eq("workspace_id", active.id)
     .order("type")
     .order("name");
+  if (assetsDataError) throw new Error(`Could not load your holdings: ${assetsDataError.message}`);
 
   const assets: Asset[] = assetsData ?? [];
 
@@ -163,11 +165,12 @@ export default async function Home({
     expense_by_category: Object.fromEntries(m.expense_by_category),
   }));
 
-  const { data: budgetRows } = await supabase
+  const { data: budgetRows, error: budgetRowsError } = await supabase
     .from("monthly_budgets")
     .select("month, income_budget, expense_budget, net_save_budget, total_networth_budget, expense_lines")
     .eq("workspace_id", active.id)
     .order("month");
+  if (budgetRowsError) throw new Error(`Could not load your budget: ${budgetRowsError.message}`);
   const savedBudgets: SavedBudget[] = (budgetRows ?? []).map((b) => ({
     month: String(b.month).slice(0, 7),
     income_budget: Number(b.income_budget),
@@ -180,11 +183,12 @@ export default async function Home({
   // Compute actual net worth per month from per-asset snapshots (precise) when available;
   // anchor today on currentTotal; for months without snapshots, walk back from today by
   // subtracting subsequent cash flow as a fallback estimate.
-  const { data: massRows } = await supabase
+  const { data: massRows, error: massRowsError } = await supabase
     .from("monthly_asset_snapshots")
     .select("month, asset_id, value, currency")
     .eq("workspace_id", active.id)
     .order("month");
+  if (massRowsError) throw new Error(`Could not load your monthly values: ${massRowsError.message}`);
   const { rows: monthlySnaps, filledMonths } = fillSnapshotGaps(
     (massRows ?? []).map((r) => ({
       month: String(r.month),
@@ -317,11 +321,12 @@ export default async function Home({
   const nwChangePct = prevMonthNw > 0 ? (nwChangeAmt! / prevMonthNw) * 100 : null;
 
   // Goals
-  const { data: goalsData } = await supabase
+  const { data: goalsData, error: goalsDataError } = await supabase
     .from("goals")
     .select("id, name, description, target_amount, target_date, asset_id")
     .eq("workspace_id", active.id)
     .order("created_at");
+  if (goalsDataError) throw new Error(`Could not load your goals: ${goalsDataError.message}`);
   const goals: Goal[] = (goalsData ?? []).map((g) => ({
     ...g,
     target_amount: Number(g.target_amount),

@@ -21,10 +21,11 @@ export default async function TransactionsPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: workspaces } = await supabase
+  const { data: workspaces, error: workspacesError } = await supabase
     .from("workspaces")
     .select("id, name, base_currency")
     .order("name");
+  if (workspacesError) throw new Error(`Could not load your workspaces: ${workspacesError.message}`);
   if (!workspaces || workspaces.length === 0) redirect("/");
 
   const params = await searchParams;
@@ -54,10 +55,11 @@ export default async function TransactionsPage({
   // Load all accounts across workspaces so the name lookup works for any
   // account_id, including cross-workspace transfer_in rows and statements
   // uploaded to this workspace but linked to an account in another workspace.
-  const { data: accountRows } = await supabase
+  const { data: accountRows, error: accountRowsError } = await supabase
     .from("accounts")
     .select("id, name, type, workspace_id")
     .order("name");
+  if (accountRowsError) throw new Error(`Could not load your accounts: ${accountRowsError.message}`);
   const accounts: AccountRef[] = accountRows ?? [];
 
   const projectionConfig = await loadProjectionConfig(active.id);

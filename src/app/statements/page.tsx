@@ -27,10 +27,11 @@ export default async function StatementsPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: workspaces } = await supabase
+  const { data: workspaces, error: workspacesError } = await supabase
     .from("workspaces")
     .select("id, name")
     .order("name");
+  if (workspacesError) throw new Error(`Could not load your workspaces: ${workspacesError.message}`);
 
   const { data: pdfPasswords } = await supabase
     .from("pdf_passwords")
@@ -49,25 +50,29 @@ export default async function StatementsPage({
     .order("created_at", { ascending: false })
     .limit(15);
 
-  const { data: accounts } = await supabase
+  const { data: accounts, error: accountsError } = await supabase
     .from("accounts")
     .select("id, name, type")
     .order("name");
+  if (accountsError) throw new Error(`Could not load your accounts: ${accountsError.message}`);
 
   // Assets across all workspaces (for asset_buy dropdown — typically RMF/Stock are in Personal)
-  const { data: assets } = await supabase
+  const { data: assets, error: assetsError } = await supabase
     .from("assets")
     .select("id, name, type, workspace_id")
     .order("name");
+  if (assetsError) throw new Error(`Could not load your holdings: ${assetsError.message}`);
 
-  const { data: ruleRows } = await supabase
+  const { data: ruleRows, error: ruleRowsError } = await supabase
     .from("tx_rules")
     .select("*")
     .order("priority");
+  if (ruleRowsError) throw new Error(`Could not load your rules: ${ruleRowsError.message}`);
   const rules: Rule[] = (ruleRows ?? []) as Rule[];
-  const { data: aliasRows } = await supabase
+  const { data: aliasRows, error: aliasRowsError } = await supabase
     .from("category_aliases")
     .select("workspace_id, alias, category");
+  if (aliasRowsError) throw new Error(`Could not load your categories: ${aliasRowsError.message}`);
 
   // Use the projection config's categories so dropdowns match the budget tracker
   const activeWorkspaceId = (workspaces ?? [])[0]?.id;
@@ -115,11 +120,12 @@ export default async function StatementsPage({
     };
   });
 
-  const { data: recentTx } = await supabase
+  const { data: recentTx, error: recentTxError } = await supabase
     .from("transactions")
     .select("id, occurred_at, description, amount, currency, direction, category, workspace_id")
     .order("occurred_at", { ascending: false })
     .limit(50);
+  if (recentTxError) throw new Error(`Could not load your transactions: ${recentTxError.message}`);
 
   return (
     <AppShell userEmail={user.email ?? null}>

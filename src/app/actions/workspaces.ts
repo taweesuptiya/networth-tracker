@@ -12,10 +12,12 @@ export async function setupWorkspaces() {
   if (!user) redirect("/login");
 
   // Check if they already have workspaces (idempotent)
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from("workspaces")
     .select("id")
     .eq("user_id", user.id);
+  // Without this check, a failed read would add a second pair of workspaces.
+  if (existingError) throw new Error(`Could not check your workspaces: ${existingError.message}`);
   if (existing && existing.length > 0) redirect("/");
 
   const { error } = await supabase.from("workspaces").insert([

@@ -18,18 +18,21 @@ export async function loadProjectionConfig(workspaceId: string): Promise<AnyProj
   const supabase = await createClient();
 
   // Look up workspace to know if it's Marriage or Personal (drives the default)
-  const { data: ws } = await supabase
+  const { data: ws, error: wsError } = await supabase
     .from("workspaces")
     .select("name")
     .eq("id", workspaceId)
     .maybeSingle();
+  if (wsError) throw new Error(`Could not load your workspace: ${wsError.message}`);
   const isMarriageWorkspace = (ws?.name ?? "").toLowerCase() === "marriage";
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("projections")
     .select("config")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+  // Never fall back to the default plan on a failed read: saving it would replace the real one.
+  if (error) throw new Error(`Could not load your plan: ${error.message}`);
   const stored = data?.config as AnyProjectionConfig | undefined;
   if (stored && Object.keys(stored).length > 0) {
     // If the stored config doesn't have a kind tag yet, infer from workspace name
