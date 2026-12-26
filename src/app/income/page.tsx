@@ -130,9 +130,9 @@ export default async function IncomePage() {
           <ul className="card-surface rounded-2xl p-4 mb-6 text-sm space-y-2">
             {c && (
               <li>
-                {`Pay went from about ${full(c.before)} to ${full(c.now)} a month in ${monthName(c.since)}. If that will last, your plan should use the new figure. `}
-                <Link href="/projection" className="underline">
-                  Check the plan&apos;s salary
+                {`Pay went from about ${full(c.before)} to ${full(c.now)} a month in ${monthName(c.since)}. If that will last, your plan should use it. `}
+                <Link href="/plan-restart" className="underline">
+                  Restart the plan with it
                 </Link>
               </li>
             )}
