@@ -59,7 +59,9 @@ export default async function PlanRestartPage({
     body = (
       <>
         <p className="text-sm text-ink-subtle mb-6">
-          {`Your projection began in ${month(old.start_month)} and has drifted from what you own. This starts it again in ${month(next.start_month)} from today's balances, your pay and your saved budget. `}
+          {old.start_month >= next.start_month
+            ? `Your projection already starts in ${month(old.start_month)}. You can start it again from today's balances. `
+            : `Your projection began in ${month(old.start_month)} and has drifted from what you own. This starts it again in ${month(next.start_month)} from today's balances, your pay and your saved budget. `}
           {back}
         </p>
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
@@ -117,7 +119,7 @@ export default async function PlanRestartPage({
           </p>
         </section>
         <p className="text-sm text-ink-subtle mb-3">
-          {`This replaces your saved projection${plan.budgets.length > 0 ? ` and moves the net worth targets of ${plan.budgets.length} budget ${plan.budgets.length === 1 ? "month" : "months"}. Your spending lines stay as they are` : ""}.`}
+          {`This replaces your saved projection${plan.budgets.length > 0 ? ` and moves the net worth targets of ${plan.budgets.length} budget ${plan.budgets.length === 1 ? "month" : "months"}. Your spending lines stay as they are` : ""}. Projection will show ${month(next.start_month)} onwards; earlier months stay on Budget and Monthly review.`}
         </p>
         {steady ? (
           <PlanRestartButton pay={pay} invest={invest} seen={plan.updatedAt} />
