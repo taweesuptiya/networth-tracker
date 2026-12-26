@@ -164,11 +164,13 @@ export default async function ReviewPage({
     0
   );
 
-  // Show months that have either actual data OR a saved budget, sorted newest-first
+  // Months with records or a saved budget, newest first. Budgets are saved well
+  // ahead, and a month that hasn't begun has nothing to review.
+  const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date()).slice(0, 7);
   const allMonths = new Set<string>();
   for (const m of monthly) allMonths.add(m.month);
   for (const m of budgetMap.keys()) allMonths.add(m);
-  const months = Array.from(allMonths).sort().reverse();
+  const months = Array.from(allMonths).filter((m) => m <= thisMonth).sort().reverse();
 
   // Spending pattern alerts — flag months with expense > 1.25× rolling 3-month average
   const monthlyByKey = new Map(monthly.map((x) => [x.month, x]));
