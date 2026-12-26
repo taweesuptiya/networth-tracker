@@ -65,6 +65,7 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 57 | loop/r57-together | Rounds 26 to 56 combined | PASS | 1 |
 | 58 | loop/r58-join-categories | Join categories saved under two names, with undo | PASS | 1 |
 | 59 | loop/r59-together | Rounds 26 to 58 combined | PASS | 1 |
+| 60 | loop/r60-all-pages | One searchable list of every page, on top of rounds 26 to 58 | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -138,6 +139,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - `src/lib/debt.ts` uses the `@/` alias, so tests can't load it. Put new tested logic in its own file.
 - Saved category names (aliases) apply only to uploaded statements. Rows added any other way keep the old name.
 - The people page skips the user by matching the sign-in email, so the test sign-in shows them as a person. Not a fault.
+- A new page must be added to `src/lib/pages.ts`, or `tests/pages.test.ts` fails.
 
 ## Backlog
 
