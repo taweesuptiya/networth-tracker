@@ -171,7 +171,10 @@ export default async function DebtPage({
           />
           <p className="text-xs text-ink-subtle mt-2">
             A card&apos;s balance is its latest statement total until that statement is seen as
-            paid. Later spending counts once the next statement arrives.
+            paid. Later spending counts once the next statement arrives.{" "}
+            <Link href="/bills" className="underline hover:text-ink">
+              See bills due and mark them paid
+            </Link>
           </p>
         </section>
 

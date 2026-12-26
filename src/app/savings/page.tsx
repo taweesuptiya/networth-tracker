@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -65,6 +66,11 @@ export default async function SavingsPage() {
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
+        <p className="text-sm text-ink-subtle mb-4">
+          <Link href="/household" className="underline hover:text-ink">
+            See who paid into the household, and if it covered the costs
+          </Link>
+        </p>
         {gaps.length > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
             {gaps.map((m) => `${m.missing.join(" and ")} has no records for ${month(m.month)}`).join(". ")}. What was
