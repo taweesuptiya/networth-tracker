@@ -143,6 +143,7 @@ export function AiInstructionsManager({
         <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Quick add merchant</p>
         <div className="flex flex-wrap gap-2 items-center">
           <input
+            aria-label="Shop or payee"
             value={merchant}
             onChange={(e) => setMerchant(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onQuickAdd(); } }}
@@ -150,6 +151,7 @@ export function AiInstructionsManager({
             className="flex-1 min-w-44 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1.5 text-xs"
           />
           <select
+            aria-label="Category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1.5 text-xs"
@@ -175,6 +177,7 @@ export function AiInstructionsManager({
 
       {/* Full textarea */}
       <textarea
+        aria-label="Instructions"
         value={text}
         onChange={(e) => {
           setText(e.target.value);

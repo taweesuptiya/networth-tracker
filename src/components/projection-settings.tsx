@@ -8,15 +8,18 @@ function NumInput({
   value,
   onChange,
   step = "any",
+  label,
 }: {
   value: number;
   onChange: (n: number) => void;
   step?: string;
+  label?: string;
 }) {
   return (
     <input
       type="number"
       step={step}
+      aria-label={label}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
       className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs w-32"
@@ -39,9 +42,10 @@ function ScheduleEditor({
     <div className="space-y-1">
       <div className="text-xs font-medium text-zinc-500">{label}</div>
       {schedule.map((s, i) => (
-        <div key={i} className="flex gap-2 text-xs items-center">
+        <div key={i} className="flex flex-wrap gap-2 text-xs items-center">
           <input
             type="month"
+            aria-label={`${label}, month`}
             value={s.month}
             onChange={(e) => {
               const next = [...schedule];
@@ -51,6 +55,7 @@ function ScheduleEditor({
             className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
           />
           <NumInput
+            label={`${label}, amount`}
             value={s.amount}
             onChange={(n) => {
               const next = [...schedule];
@@ -67,14 +72,15 @@ function ScheduleEditor({
           </button>
         </div>
       ))}
-      <div className="flex gap-2 text-xs items-center">
+      <div className="flex flex-wrap gap-2 text-xs items-center">
         <input
           type="month"
+          aria-label={`${label}, new month`}
           value={newMonth}
           onChange={(e) => setNewMonth(e.target.value)}
           className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
         />
-        <NumInput value={newAmount} onChange={setNewAmount} />
+        <NumInput label={`${label}, new amount`} value={newAmount} onChange={setNewAmount} />
         <button
           type="button"
           onClick={() => {
@@ -250,15 +256,17 @@ export function ProjectionSettings({
           {cfg.expenses.map((e, i) => (
             <div key={i} className="flex gap-2 items-center text-xs">
               <input
+                aria-label="Expense name"
                 value={e.label}
                 onChange={(ev) => {
                   const next = [...cfg.expenses];
                   next[i] = { ...next[i], label: ev.target.value };
                   update((c) => ({ ...c, expenses: next }));
                 }}
-                className="flex-1 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
+                className="flex-1 min-w-0 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1"
               />
               <NumInput
+                label={`${e.label || "Expense"} a month`}
                 value={e.monthly}
                 onChange={(n) => {
                   const next = [...cfg.expenses];
