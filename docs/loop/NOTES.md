@@ -149,6 +149,14 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - For a framework update, record every page's text before and after and compare. Also test PDF reading in a real build, since tests do not cover it.
 - Still flagged by `npm audit`, waiting for the owner's OK: ws, tar, es-toolkit, brace-expansion, source-map-js, semver, baseline-browser-mapping.
 - All rounds up to 64 went live on 27 Dec 2026 with the owner's OK (`8819998`). Previous live commit was 04270bc. Start new branches from origin/main.
+- r65-income: `/income`, PASS. Sources, pay changes, and income rows that may be refunds or paybacks.
+- r66-reach: `/reach`, PASS. Holdings by how fast they turn into cash, and where an amount could come from.
+- r68-late-pay: PASS. In the first weeks of a month, last month's pay and card rows are not saved yet. Pay counts if only the newest month is missing, and usual spending skips a newest month under half the usual.
+- r70-late-month: PASS. Shared `LateMonthNote` on seven pages when the newest full month looks unfinished.
+- r71-together: all of the above on the live version.
+- Lesson: view every page with the clock moved into the next month or year. Nothing crashed, but the numbers were wrong.
+- Lesson: records arrive 10 to 40 days late, so a "this week" page would mislead. Dropped.
+- Lesson: use `components/page-parts.tsx` for cards and tables instead of copying them.
 
 ## Backlog
 
