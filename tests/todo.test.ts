@@ -10,6 +10,7 @@ const none: Findings = {
   statements: { cardMonths: 0, quietMonths: 0 },
   oldValues: [],
   loans: { payments: 0, total: 0 },
+  income: { payments: 0, total: 0 },
   rules: 0,
   cashOut: null,
 };
@@ -61,4 +62,9 @@ test("a cash shortfall is urgent; loans go by size and rules come last", () => {
   });
   assert.deepEqual(t.map((x) => x.id), ["cash", "loans", "twice", "rules"]);
   assert.equal(t[1].title, "Say what 1 large payment from someone was");
+});
+
+test("income that may be a refund is on the list with its total", () => {
+  const todo = buildTodos({ ...none, income: { payments: 1, total: 900 } });
+  assert.deepEqual(todo.map((t) => [t.id, t.title, t.amount, t.href]), [["income", "Check 1 payment counted as income", 900, "/income"]]);
 });

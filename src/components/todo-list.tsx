@@ -5,6 +5,7 @@ import { listBills, type BillDebt, type LoanPayment } from "@/lib/bills";
 import { summarizeCoverage, type CoverageAccount } from "@/lib/coverage";
 import { toCheck, type HandAsset } from "@/lib/balances";
 import { expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
+import { summarizeIncome } from "@/lib/income";
 import { valueInBase } from "@/lib/money";
 import { maybeLoans } from "@/lib/owed";
 import { parsePerson } from "@/lib/people";
@@ -93,6 +94,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       accountRes.data ?? []
     )
   ).filter((i) => !i.now && !filingError(i.direction, i.txType, i.category));
+  const doubts = summarizeIncome(transactions, today).doubts;
   const until = monthEnd(nextMonth(today.slice(0, 7)));
   const cashAhead = project({
     cash: assets.filter((a) => a.type === "Cash").reduce((s, a) => s + valueInBase(a, currency, rate.get(a.workspace_id)!), 0),
@@ -117,6 +119,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
         .filter((a) => a.due)
         .map((a) => a.name),
       loans: { payments: loans.length, total: sum(loans) },
+      income: { payments: doubts.length, total: sum(doubts.map((d) => d.tx)) },
       rules: rules.length,
       cashOut: !cashAhead.belowZero
         ? null

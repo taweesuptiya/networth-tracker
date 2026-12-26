@@ -20,6 +20,7 @@ export type Findings = {
   statements: { cardMonths: number; quietMonths: number };
   oldValues: string[]; // names of holdings whose value was typed in long ago
   loans: { payments: number; total: number }; // money in that may be a loan
+  income: { payments: number; total: number }; // counted as income, but may be a refund or payback
   rules: number; // import rules worth adding
   cashOut: { date: string; short: number } | null; // when cash would run out at the usual pace
 };
@@ -122,6 +123,16 @@ export function buildTodos(f: Findings): Todo[] {
       urgent: false,
       href: "/owed",
       action: "Answer",
+    });
+  if (f.income.payments > 0)
+    todos.push({
+      id: "income",
+      title: `Check ${count(f.income.payments, "payment")} counted as income`,
+      why: `${f.income.payments === 1 ? "It" : "They"} may be a refund or money paid back, which makes what you earn look higher than it is.`,
+      amount: f.income.total,
+      urgent: false,
+      href: "/income",
+      action: "Check them",
     });
   if (f.rules > 0)
     todos.push({
