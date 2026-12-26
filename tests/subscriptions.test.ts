@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { serviceName, summarizeSubscriptions, yearStart, type SubscriptionTx } from "../src/lib/subscriptions.ts";
+import { manageLink, serviceName, summarizeSubscriptions, yearStart, type SubscriptionTx } from "../src/lib/subscriptions.ts";
 
 let n = 0;
 const tx = (occurred_at: string, description: string, amount: number, tx_type = "expense"): SubscriptionTx => ({ id: `t${++n}`, workspace_id: "p", account_id: "card", occurred_at, description, amount, tx_type });
@@ -51,4 +51,9 @@ test("flags the same amount again within five days, across workspaces too", () =
 test("nothing recorded", () => {
   const s = run([]);
   assert.deepEqual([s.services.length, s.lastYear, s.perMonth, s.repeats.length], [0, 0, 0, 0]);
+});
+
+test("known services link to their account page, others don't", () => {
+  assert.match(manageLink(serviceName("NETFLIX.COM SINGAPORE")) ?? "", /^https:\/\/www\.netflix\.com\//);
+  assert.equal(manageLink("STORYLOG"), null);
 });

@@ -38,6 +38,17 @@ export function serviceName(description: string | null): string {
   return words || "No description";
 }
 
+// Where each service is changed or cancelled.
+const MANAGE: Record<string, string> = {
+  Apple: "https://apps.apple.com/account/subscriptions",
+  Netflix: "https://www.netflix.com/account",
+  Spotify: "https://www.spotify.com/account",
+  Claude: "https://claude.ai/settings/billing",
+  "Disney+": "https://www.disneyplus.com/account",
+  Medium: "https://medium.com/me/settings/membership",
+};
+export const manageLink = (service: string): string | null => MANAGE[service] ?? null;
+
 export const WINDOW_MONTHS = 6;
 // Monthly bills drift by a few days; past this with no charge, it has likely stopped.
 export const QUIET_AFTER_DAYS = 45;
