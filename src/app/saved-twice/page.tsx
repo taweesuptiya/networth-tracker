@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { SavedTwiceFix } from "@/components/saved-twice-fix";
-import { MATCH_WITHIN_DAYS, findSavedTwice, type SavedTx } from "@/lib/saved-twice";
+import { ASIDE_CATEGORY, MATCH_WITHIN_DAYS, findSavedTwice, type SavedTx } from "@/lib/saved-twice";
 
 const full = (n: number | null) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -37,9 +37,9 @@ export default async function SavedTwicePage() {
   const transactions = await fetchAllRows<SavedTx>((from, to) =>
     supabase
       .from("transactions")
-      .select("id, workspace_id, occurred_at, description, amount, category, linked_tx_id")
+      .select("id, workspace_id, occurred_at, description, amount, category, linked_tx_id, tx_type")
       .in("workspace_id", workspaces.map((w) => w.id))
-      .eq("tx_type", "expense")
+      .or(`tx_type.eq.expense,and(tx_type.eq.transfer,category.eq."${ASIDE_CATEGORY}")`)
       .order("occurred_at")
       .order("id")
       .range(from, to)
