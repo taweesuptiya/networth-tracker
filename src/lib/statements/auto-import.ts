@@ -173,14 +173,16 @@ export async function importStatementText(
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return { status: "review", reason: "ANTHROPIC_API_KEY not set", inserted: 0, duplicates: 0 };
 
-  const { data: wsRows } = await admin.from("workspaces").select("id, name").eq("user_id", userId);
+  const { data: wsRows, error: wsError } = await admin.from("workspaces").select("id, name").eq("user_id", userId);
+  if (wsError) return { status: "review", reason: `couldn't read your workspaces (${wsError.message.slice(0, 80)})`, inserted: 0, duplicates: 0 };
   const workspaces = (wsRows ?? []) as Workspace[];
   const wsIds = workspaces.map((w) => w.id);
   if (wsIds.length === 0) return { status: "review", reason: "no workspaces", inserted: 0, duplicates: 0 };
-  const { data: accRows } = await admin
+  const { data: accRows, error: accError } = await admin
     .from("accounts")
     .select("id, name, type, last4, workspace_id")
     .in("workspace_id", wsIds);
+  if (accError) return { status: "review", reason: `couldn't read your accounts (${accError.message.slice(0, 80)})`, inserted: 0, duplicates: 0 };
   const accounts = (accRows ?? []) as Account[];
 
   // Route once before parsing (so the right workspace's AI instructions are used)…
@@ -220,16 +222,19 @@ export async function importStatementText(
     return { status: "skipped", reason: "no transactions in statement", workspace_id: route.workspace_id, inserted: 0, duplicates: 0 };
   }
 
-  const { data: ruleRows } = await admin
+  const { data: ruleRows, error: ruleError } = await admin
     .from("tx_rules")
     .select("*")
     // Only the target workspace's rules, as on the Upload page.
     .eq("workspace_id", route.workspace_id)
     .order("priority");
-  const { data: aliasRows } = await admin
+  const { data: aliasRows, error: aliasError } = await admin
     .from("category_aliases")
     .select("alias, category")
     .eq("workspace_id", route.workspace_id);
+  // Without the rules, a whole statement would be saved unsorted. The next run tries again.
+  const unread = ruleError ?? aliasError;
+  if (unread) return { status: "review", reason: `couldn't read your sorting rules (${unread.message.slice(0, 80)})`, inserted: 0, duplicates: 0 };
   const classified = classify(txs, (ruleRows ?? []) as Rule[], route.account_type, {
     aliases: (aliasRows ?? []) as CategoryAlias[],
   });

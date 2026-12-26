@@ -132,12 +132,17 @@ export async function runStatementImport(
       continue;
     }
 
-    const { data: prevRows } = await admin
+    const { data: prevRows, error: prevError } = await admin
       .from("statement_imports")
       .select("gmail_message_id, attachment_name, drive_file_id, detail")
       .eq("user_id", userId)
       .eq("status", "saved")
       .in("gmail_message_id", ids.length ? ids : ["-"]);
+    if (prevError) {
+      // Without the list of finished files, every statement would be saved to Drive again.
+      summary.problems.push(`${conn.email}: couldn't read past imports (${prevError.message})`);
+      continue;
+    }
     // saved + imported → skip; saved but not imported yet → import only (no second Drive file)
     const prev = new Map(
       (prevRows ?? []).map((r) => [
