@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { LateMonthNote } from "@/components/late-month-note";
 import { StatCard, Table, ViewLink } from "@/components/page-parts";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 import { summarizeYear, yearToShow } from "@/lib/year";
@@ -108,6 +109,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
         </div>
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-5xl w-full mx-auto">
+        <LateMonthNote today={today} workspaceId={active.id} year={Number(year)} />
         {s.months.length === 0 ? (
           <p className="card-surface rounded-2xl p-5 text-sm text-ink-subtle">Nothing is recorded for {year}.</p>
         ) : (

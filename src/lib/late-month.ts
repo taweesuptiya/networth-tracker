@@ -1,0 +1,38 @@
+// Spots a finished month whose statements are not all saved yet, so its low
+// totals aren't read as a drop in spending. Pure functions with no imports, so
+// tests can load this file directly.
+
+export type MonthTx = { workspace_id: string; occurred_at: string };
+export type LateMonth = { workspaceId: string; month: string; saved: number; usual: number };
+
+export const LOOK_BACK_MONTHS = 6;
+const LATE_BELOW = 0.6;
+const ENOUGH = 5; // with fewer payments a month, a small one says nothing
+
+export const monthsBefore = (today: string, n: number) => {
+  const [y, m] = today.slice(0, 7).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 - n, 1)).toISOString().slice(0, 7);
+};
+const middle = (list: number[]) => {
+  const s = [...list].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length === 0 ? 0 : s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+};
+
+// Payments are counted, not added up: one large payment can hide a missing card.
+export function lateMonths(spending: MonthTx[], today: string): LateMonth[] {
+  const month = monthsBefore(today, 1);
+  const first = monthsBefore(today, LOOK_BACK_MONTHS);
+  const counts = new Map<string, Map<string, number>>();
+  for (const t of spending) {
+    const m = t.occurred_at.slice(0, 7);
+    if (m < first || m > month) continue;
+    const c = counts.get(t.workspace_id) ?? new Map<string, number>();
+    counts.set(t.workspace_id, c.set(m, (c.get(m) ?? 0) + 1));
+  }
+  return [...counts].flatMap(([workspaceId, c]) => {
+    const saved = c.get(month) ?? 0;
+    const usual = Math.round(middle([...c].filter(([m]) => m !== month).map(([, n]) => n)));
+    return usual >= ENOUGH && saved < usual * LATE_BELOW ? [{ workspaceId, month, saved, usual }] : [];
+  });
+}

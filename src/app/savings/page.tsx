@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { LateMonthNote } from "@/components/late-month-note";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { reviewYear, summarizeSavings, type SavingsTx } from "@/lib/savings";
 
@@ -66,6 +67,7 @@ export default async function SavingsPage() {
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
+        <LateMonthNote today={today} />
         <p className="text-sm text-ink-subtle mb-4">
           <Link href="/income" className="underline hover:text-ink">
             See where our income comes from

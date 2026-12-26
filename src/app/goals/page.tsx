@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { LateMonthNote } from "@/components/late-month-note";
 import { StatCard } from "@/components/page-parts";
 import { SaveGoal } from "@/components/save-goal";
 import { planGoals, type GoalNeed, type PlanGoal } from "@/lib/goal-plan";
@@ -84,6 +85,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
         <h1 className="display text-4xl md:text-5xl leading-[1.05]">Goals</h1>
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
+        <LateMonthNote today={today} />
         <p className="text-sm text-ink-subtle mb-6 max-w-3xl">
           What to put away each month to reach every goal on time, in both workspaces. When goals share an account, the
           soonest gets the money first. To change or delete a goal, use the{" "}

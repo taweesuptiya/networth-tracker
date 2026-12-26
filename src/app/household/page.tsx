@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { LateMonthNote } from "@/components/late-month-note";
 import { StatCard, Table, ViewLink } from "@/components/page-parts";
 import { NO_NAME, reviewYear, sharedWorkspace, summarizeHousehold, type HouseholdTx } from "@/lib/household";
 
@@ -78,6 +79,7 @@ export default async function HouseholdPage({ searchParams }: { searchParams: Pr
         )}
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
+        <LateMonthNote today={today} workspaceId={active.id} />
         <p className="text-sm text-ink-subtle mb-6 max-w-3xl">
           Who paid into {active.name} in {year}, and whether it covered the costs there. Money sent back is taken off,
           and loan payments count in full.{" "}

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { LateMonthNote } from "@/components/late-month-note";
 import { BudgetPlanList } from "@/components/budget-plan-list";
 import { StatCard, ViewLink } from "@/components/page-parts";
 import { HISTORY_MONTHS, fullMonths, planRows, type PlanMonth } from "@/lib/budget-plan";
@@ -86,6 +87,7 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
         </nav>
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-3xl w-full mx-auto">
+        <LateMonthNote today={today} workspaceId={active.id} />
         {ahead.length === 0 || months.length === 0 ? (
           <p className="card-surface rounded-2xl p-5 text-sm text-ink-subtle">
             {ahead.length === 0 ? "No budget is saved for the months ahead. " : "No full month of records to compare with yet. "}
