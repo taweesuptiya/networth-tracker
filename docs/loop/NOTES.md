@@ -157,6 +157,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: view every page with the clock moved into the next month or year. Nothing crashed, but the numbers were wrong.
 - Lesson: records arrive 10 to 40 days late, so a "this week" page would mislead. Dropped.
 - Lesson: use `components/page-parts.tsx` for cards and tables instead of copying them.
+- r72-loan-rate: `/payoff` compares a bank's offer with the present loan, PASS. It must still answer when the payment falls short of the interest, because that is when the offer matters most.
+- r73-together: r65, r66, r68, r70 and r72 on the live version.
 
 ## Backlog
 
