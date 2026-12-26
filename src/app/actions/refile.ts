@@ -60,7 +60,7 @@ async function save(list: Refiling[], undo: boolean): Promise<{ saved: Refiling[
     saved.push(...done.filter((r): r is Refiling => r !== null));
   }
   if (saved.length > 0)
-    for (const path of ["/work-costs", "/subscriptions", "/transactions", "/unsorted", "/projection", "/"]) revalidatePath(path);
+    for (const path of ["/income", "/work-costs", "/subscriptions", "/transactions", "/unsorted", "/projection", "/"]) revalidatePath(path);
   return { saved, error };
 }
 

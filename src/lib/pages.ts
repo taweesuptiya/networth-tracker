@@ -19,6 +19,7 @@ export const PAGE_GROUPS: PageGroup[] = [
   {
     title: "Where the money goes",
     pages: [
+      { href: "/income", name: "Income", answers: "Where does our income come from, and did pay change?", words: "salary pay raise bonus source refund" },
       { href: "/spending", name: "Spending", answers: "What changed in our spending?", words: "category compare" },
       { href: "/review", name: "Monthly review", answers: "How did last month go?", words: "income expense" },
       { href: "/year", name: "Year in review", answers: "How did the year go, and what is left to settle?", words: "annual summary" },

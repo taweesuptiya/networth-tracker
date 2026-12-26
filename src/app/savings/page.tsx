@@ -67,8 +67,12 @@ export default async function SavingsPage() {
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-4">
+          <Link href="/income" className="underline hover:text-ink">
+            See where our income comes from
+          </Link>
+          {", "}
           <Link href="/household" className="underline hover:text-ink">
-            See who paid into the household, and if it covered the costs
+            who paid into the household
           </Link>{" or "}
           <Link href="/goals" className="underline hover:text-ink">
             plan your goals
