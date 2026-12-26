@@ -1,19 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findMoveOut, linkCardPayments, linkOrCreateMoveIn } from "../src/lib/moves/link.ts";
+import { applyRelease, findMoveOut, linkCardPayments, linkOrCreateMoveIn, planRelease } from "../src/lib/moves/link.ts";
 
 // A tiny in-memory stand-in for the database calls link.ts makes.
 type Row = Record<string, unknown> & { id: string };
-function fakeDb(rows: Row[]) {
+function fakeDb(rows: Row[], other: Record<string, Row[]> = {}, down: string[] = []) {
   let made = 0;
   return {
-    from() {
+    from(table: string) {
+      const source = other[table] ?? rows;
+      let gone = false;
       const tests: ((r: Row) => boolean)[] = [];
       let patch: Record<string, unknown> | null = null;
       let added: Row | null = null;
       const run = () => {
+        if (down.includes(table)) return { data: null, error: { message: "down" } };
         if (added) return { data: added, error: null };
-        const hit = rows.filter((r) => tests.every((t) => t(r)));
+        const hit = source.filter((r) => tests.every((t) => t(r)));
+        if (gone) hit.forEach((r) => source.splice(source.indexOf(r), 1));
         if (patch) hit.forEach((r) => Object.assign(r, patch));
         return { data: hit.map((r) => ({ ...r })), error: null };
       };
@@ -23,6 +27,7 @@ function fakeDb(rows: Row[]) {
         order: () => q,
         limit: () => q,
         single: async () => run(),
+        delete: () => ((gone = true), q),
         update: (p: Record<string, unknown>) => ((patch = p), q),
         insert: (r: Record<string, unknown>) => ((added = { ...r, id: `made-${++made}` }), rows.push(added), q),
         eq: (c: string, v: unknown) => where((r) => r[c] === v),
@@ -66,4 +71,30 @@ test("money sent to another workspace is never taken for a card payment", async 
   const rows = [housing(), card];
   assert.equal(await linkCardPayments(fakeDb(rows), ["home", "card"]), 0);
   assert.equal(rows[0].tx_type, "expense");
+});
+
+const accounts: Row[] = [{ id: "kbank", workspace_id: "personal" }, { id: "joint", workspace_id: "marriage" }];
+const moveIn = (id: string, account_id: string | null): Row => ({ id, workspace_id: "marriage", account_id, tx_type: "transfer_in", linked_tx_id: "home" });
+
+test("the app's own copy goes, a row from the other statement stays for a look", async () => {
+  const rows = [moveIn("copy", "kbank"), moveIn("bare", null), moveIn("real", "joint"), moveIn("lost", "unknown")];
+  const db = fakeDb(rows, { accounts });
+  const plan = await planRelease(db, ["copy", "bare", "real", "lost"]);
+  assert.deepEqual(plan, { remove: ["copy", "bare"], keep: ["real", "lost"] });
+  assert.equal(await applyRelease(db, plan), null);
+  assert.deepEqual(rows.map((r) => [r.id, r.linked_tx_id, r.needs_review]), [["real", null, true], ["lost", null, true]]);
+});
+
+test("rows picked together are left out of the plan", async () => {
+  assert.deepEqual(await planRelease(fakeDb([moveIn("copy", "kbank")], { accounts }), ["copy"], new Set(["copy"])), { remove: [], keep: [] });
+});
+
+test("a failed read never leads to a delete, a second deposit or income", async () => {
+  const rows = [housing(), moveIn("real", "joint")];
+  await assert.rejects(planRelease(fakeDb(rows, { accounts }, ["accounts"]), ["real"]));
+  await assert.rejects(planRelease(fakeDb(rows, { accounts }, ["transactions"]), ["real"]));
+  await assert.rejects(findMoveOut(fakeDb(rows, {}, ["transactions"]), "marriage", { occurred_at: "2026-12-29", amount: 80000 }, ["personal"], new Set()));
+  const src = rows[0] as never as Parameters<typeof linkOrCreateMoveIn>[1];
+  assert.equal(await linkOrCreateMoveIn(fakeDb(rows, {}, ["transactions"]), { ...src }, "marriage"), "failed");
+  assert.equal(rows.length, 2);
 });

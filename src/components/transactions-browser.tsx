@@ -312,7 +312,7 @@ export function TransactionsBrowser({
     startTransition(async () => {
       const res = await bulkUpdateTransactions(Array.from(selected), patch);
       if (res.error) setError(res.error);
-      else {
+      if (!res.error || res.count > 0) {
         setBulkType("");
         setBulkCategory("");
         setSelected(new Set());
@@ -328,7 +328,7 @@ export function TransactionsBrowser({
     startTransition(async () => {
       const res = await deleteTransactions(Array.from(selected));
       if (res.error) setError(res.error);
-      else {
+      if (!res.error || res.count > 0) {
         setSelected(new Set());
         router.refresh();
       }
@@ -336,12 +336,14 @@ export function TransactionsBrowser({
   }
 
   function onRowEdit(id: string, patch: Partial<Tx>) {
+    setError(null);
     startTransition(async () => {
-      await updateTransaction(id, {
+      const res = await updateTransaction(id, {
         tx_type: patch.tx_type,
         category: patch.category,
         account_id: patch.account_id,
       });
+      if (res.error) setError(res.error);
       router.refresh();
     });
   }
@@ -448,8 +450,9 @@ export function TransactionsBrowser({
           )} — applying ${ids.length} suggestions...`
         );
         for (const s of ids) {
-          await updateTransaction(s.id, { category: s.category });
-          applied++;
+          const res = await updateTransaction(s.id, { category: s.category });
+          if (res.error) failed++;
+          else applied++;
         }
       }
       setAutofillProgress(`✓ Done. Applied ${applied}, failed ${failed}. Refreshing...`);
@@ -464,12 +467,18 @@ export function TransactionsBrowser({
   function applyAiSuggestions() {
     const ids = Object.keys(aiResult);
     if (ids.length === 0) return;
+    setError(null);
     startTransition(async () => {
+      const left: typeof aiResult = {};
       // Apply each suggestion (one per id since categories may differ)
       for (const id of ids) {
-        await updateTransaction(id, { category: aiResult[id] });
+        const res = await updateTransaction(id, { category: aiResult[id] });
+        if (res.error) left[id] = aiResult[id];
       }
-      setAiResult({});
+      // Keep the ones that failed, so they can be applied again.
+      setAiResult(left);
+      const missed = Object.keys(left).length;
+      if (missed > 0) setError(`${missed} of ${ids.length} suggestions weren't saved. Try applying them again.`);
       router.refresh();
     });
   }

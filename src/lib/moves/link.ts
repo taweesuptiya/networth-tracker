@@ -31,7 +31,7 @@ export async function linkOrCreateMoveIn(
   src: SourceRow,
   targetWsId: string
 ): Promise<"linked" | "created" | "failed"> {
-  const { data: cands } = await db
+  const { data: cands, error: candsError } = await db
     .from("transactions")
     .select("id, occurred_at, tx_type, linked_tx_id")
     .eq("workspace_id", targetWsId)
@@ -43,6 +43,8 @@ export async function linkOrCreateMoveIn(
     .lte("occurred_at", dayShift(src.occurred_at, MOVE_MATCH_DAYS))
     .order("occurred_at")
     .limit(10);
+  // Not knowing whether the deposit is there is no reason to add a second one.
+  if (candsError) return "failed";
   const day = Date.parse(src.occurred_at.slice(0, 10));
   const best = (cands ?? [])
     .map((c) => ({ c, gap: Math.abs(Date.parse(String(c.occurred_at).slice(0, 10)) - day) }))
@@ -87,7 +89,7 @@ export async function findMoveOut(
   workspaceIds: string[],
   taken: Set<string>
 ): Promise<string | null> {
-  const { data } = await db
+  const { data, error } = await db
     .from("transactions")
     .select("id, occurred_at, workspace_id, target_workspace_id, linked_tx_id")
     .in("workspace_id", workspaceIds)
@@ -99,6 +101,8 @@ export async function findMoveOut(
     .gte("occurred_at", dayShift(credit.occurred_at, -MOVE_MATCH_DAYS))
     .lte("occurred_at", dayShift(credit.occurred_at, MOVE_MATCH_DAYS))
     .limit(10);
+  // Without this, a move between your own workspaces would be saved as income.
+  if (error) throw new Error(`Could not look for the matching transfer: ${error.message}`);
   const day = Date.parse(credit.occurred_at.slice(0, 10));
   const free = (data ?? []).filter((r) => !taken.has(r.id as string) && !r.linked_tx_id);
   const best = free
@@ -165,31 +169,51 @@ export async function linkCardPayments(db: SupabaseClient, insertedIds: string[]
 // account, which belongs to another workspace, or no account) goes with it.
 // A row from the other side's own statement is real money, so it stays:
 // it is unlinked and put on "Needs a look".
-export async function releaseLinked(db: SupabaseClient, linkedIds: string[], keepIds: Set<string> = new Set()) {
-  const ids = linkedIds.filter((id) => id && !keepIds.has(id));
-  if (ids.length === 0) return { deleted: 0, kept: 0 };
-  const { data: rows } = await db
+//
+// planRelease only reads, and throws if it can't: guessing here would delete a
+// real bank row. Call it before changing anything, then act on its answer.
+export type Release = { remove: string[]; keep: string[] };
+
+export async function planRelease(db: SupabaseClient, linkedIds: string[], leaveOut: Set<string> = new Set()): Promise<Release> {
+  const ids = linkedIds.filter((id) => id && !leaveOut.has(id));
+  if (ids.length === 0) return { remove: [], keep: [] };
+  const { data: rows, error } = await db
     .from("transactions")
     .select("id, workspace_id, account_id, tx_type")
     .in("id", ids);
+  if (error) throw new Error(error.message);
   const accIds = Array.from(new Set((rows ?? []).map((r) => r.account_id).filter(Boolean))) as string[];
-  const { data: accs } = accIds.length
+  const { data: accs, error: accError } = accIds.length
     ? await db.from("accounts").select("id, workspace_id").in("id", accIds)
-    : { data: [] as { id: string; workspace_id: string }[] };
+    : { data: [] as { id: string; workspace_id: string }[], error: null };
+  if (accError) throw new Error(accError.message);
   const accWs = new Map((accs ?? []).map((a) => [a.id as string, a.workspace_id as string]));
-  const toDelete: string[] = [];
-  const toKeep: string[] = [];
+  const plan: Release = { remove: [], keep: [] };
   for (const r of rows ?? []) {
-    const ownAccount = r.account_id && accWs.get(r.account_id as string) === r.workspace_id;
-    if (r.tx_type === "transfer_in" && !ownAccount) toDelete.push(r.id as string);
-    else toKeep.push(r.id as string);
+    // An account that can't be found leaves it open whose row this is: keep it.
+    const ws = r.account_id ? accWs.get(r.account_id as string) : null;
+    const appMade = !r.account_id || (ws !== undefined && ws !== r.workspace_id);
+    if (r.tx_type === "transfer_in" && appMade) plan.remove.push(r.id as string);
+    else plan.keep.push(r.id as string);
   }
-  if (toDelete.length) await db.from("transactions").delete().in("id", toDelete);
-  if (toKeep.length) {
-    await db
-      .from("transactions")
-      .update({ linked_tx_id: null, needs_review: true, review_reason: "Its other side was changed or removed" })
-      .in("id", toKeep);
+  return plan;
+}
+
+// Unlinks the rows that stay and puts them on "Needs a look". Returns an error message or null.
+export async function keepReleased(db: SupabaseClient, ids: string[]): Promise<string | null> {
+  if (ids.length === 0) return null;
+  const { error } = await db
+    .from("transactions")
+    .update({ linked_tx_id: null, needs_review: true, review_reason: "Its other side was changed or removed" })
+    .in("id", ids);
+  return error?.message ?? null;
+}
+
+// Carries out a plan. Returns an error message or null.
+export async function applyRelease(db: SupabaseClient, plan: Release): Promise<string | null> {
+  if (plan.remove.length) {
+    const { error } = await db.from("transactions").delete().in("id", plan.remove);
+    if (error) return error.message;
   }
-  return { deleted: toDelete.length, kept: toKeep.length };
+  return keepReleased(db, plan.keep);
 }
