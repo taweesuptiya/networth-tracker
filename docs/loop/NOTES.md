@@ -159,6 +159,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: use `components/page-parts.tsx` for cards and tables instead of copying them.
 - r72-loan-rate: `/payoff` compares a bank's offer with the present loan, PASS. It must still answer when the payment falls short of the interest, because that is when the offer matters most.
 - r73-together: r65, r66, r68, r70 and r72 on the live version.
+- r74-income-todo: the dashboard's to-do list now asks about income that may be a refund, PASS. It is built on r73-together, so it is also the newest combined preview.
 
 ## Backlog
 
