@@ -14,15 +14,22 @@ const shift = (month: string, n: number) => {
 export const startMonth = (today: string) => shift(today.slice(0, 7), 1);
 
 // Salary as it arrives, after tax: the lowest of the last three full months.
-// Null when a month has none.
+// The newest may not be saved yet, so it can be skipped. Null when any other
+// month has none.
 export function takeHomePay(transactions: PayTx[], today: string): number | null {
-  const totals = Array.from({ length: PAY_MONTHS }, (_, i) => {
+  const totals = salaries(transactions, today);
+  const three = totals[0] > 0 ? totals.slice(0, PAY_MONTHS) : totals.slice(1);
+  return three.some((t) => t <= 0) ? null : Math.floor(Math.min(...three));
+}
+
+// Salary in each of the last four full months, newest first.
+function salaries(transactions: PayTx[], today: string): number[] {
+  return Array.from({ length: PAY_MONTHS + 1 }, (_, i) => {
     const month = shift(today.slice(0, 7), -1 - i);
     return transactions
       .filter((t) => t.tx_type === "income" && /^salary$/i.test(t.category?.trim() ?? "") && t.occurred_at.slice(0, 7) === month)
       .reduce((s, t) => s + Number(t.amount), 0);
   });
-  return totals.some((t) => t <= 0) ? null : Math.floor(Math.min(...totals));
 }
 
 // Today's assets in the projection's own groups.

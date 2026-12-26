@@ -39,9 +39,24 @@ function median(list: number[]): number {
   return s.length === 0 ? 0 : s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-// Income that arrived in each of the last full months, at the lowest of them.
-export function regularPay(transactions: FlowTx[], today: string): { category: string; amount: number; day: number }[] {
-  const months = Array.from({ length: PAY_MONTHS }, (_, i) => nextMonth(today.slice(0, 7), -1 - i));
+// Income that arrived three months running, at the lowest of them. Statements
+// can come weeks after payday, so the newest full month may still be missing:
+// `missing` names it. Two missing months means the pay has stopped.
+export type Pay = { category: string; amount: number; day: number; missing: string | null };
+export function regularPay(transactions: FlowTx[], today: string): Pay[] {
+  const newest = nextMonth(today.slice(0, 7), -1);
+  const onTime = payIn(transactions, newest).map((p) => ({ ...p, missing: null }));
+  const late = payIn(transactions, nextMonth(newest, -1))
+    .filter((p) => !transactions.some((t) => isPay(t, p.category) && t.occurred_at.slice(0, 7) === newest))
+    .map((p) => ({ ...p, missing: newest }));
+  return [...onTime, ...late].sort((a, b) => b.amount - a.amount);
+}
+
+const isPay = (t: FlowTx, category: string) => t.tx_type === "income" && t.category?.trim() === category;
+
+// Income in each of the three months up to `last`.
+function payIn(transactions: FlowTx[], last: string): Omit<Pay, "missing">[] {
+  const months = Array.from({ length: PAY_MONTHS }, (_, i) => nextMonth(last, -i));
   const byCategory = new Map<string, { totals: Map<string, number>; last: string; biggest: number }>();
   for (const t of transactions) {
     const category = t.category?.trim();
@@ -58,12 +73,13 @@ export function regularPay(transactions: FlowTx[], today: string): { category: s
   }
   return [...byCategory]
     .filter(([, c]) => c.totals.size === PAY_MONTHS)
-    .map(([category, c]) => ({ category, amount: Math.min(...c.totals.values()), day: Number(c.last.slice(8, 10)) }))
-    .sort((a, b) => b.amount - a.amount);
+    .map(([category, c]) => ({ category, amount: Math.min(...c.totals.values()), day: Number(c.last.slice(8, 10)) }));
 }
 
 // The middle month's spending, after money paid back. Rows with no category
 // may be card bills, and loan payments are listed as bills, so both are out.
+// A newest month with under half the usual is left out: its card statements
+// have most likely not arrived.
 export function usualSpending(transactions: FlowTx[], today: string): number {
   const totals = new Map<string, number>();
   const from = nextMonth(today.slice(0, 7), -SPEND_MONTHS);
@@ -80,6 +96,9 @@ export function usualSpending(transactions: FlowTx[], today: string): number {
           : 0;
     totals.set(month, (totals.get(month) ?? 0) + out);
   }
+  const newest = nextMonth(today.slice(0, 7), -1);
+  const before = [...totals].filter(([month]) => month !== newest).map(([, total]) => total);
+  if (before.length >= PAY_MONTHS && (totals.get(newest) ?? 0) < median(before) / 2) return Math.max(0, median(before));
   return Math.max(0, median([...totals.values()]));
 }
 

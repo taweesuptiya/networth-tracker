@@ -79,7 +79,7 @@ export default async function HouseholdPage({ searchParams }: { searchParams: Pr
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-6 max-w-3xl">
-          Who paid into {active.name} this year, and whether it covered the costs there. Money sent back is taken off,
+          Who paid into {active.name} in {year}, and whether it covered the costs there. Money sent back is taken off,
           and loan payments count in full.{" "}
           <Link href="/savings" className="underline hover:text-ink">
             Back to Savings

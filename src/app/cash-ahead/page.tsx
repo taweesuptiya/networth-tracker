@@ -13,6 +13,7 @@ import {
   monthEnd,
   nextMonth,
   project,
+  regularPay,
   usualSpending,
   type FlowTx,
 } from "@/lib/cash-ahead";
@@ -21,6 +22,8 @@ import { valueInBase, type AssetRow } from "@/lib/money";
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const date = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const monthName = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
 type Cash = AssetRow & { name: string; workspace_id: string; updated_at: string | null };
 
 // Read-only: the form only changes the address.
@@ -75,6 +78,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
     today,
   });
   const events = expectedEvents({ transactions, bills, today, until });
+  const latePay = regularPay(transactions, today).filter((x) => x.missing);
 
   const usual = usualSpending(transactions, today);
   const typed = Number((await searchParams).spend);
@@ -95,6 +99,14 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             See bills due
           </Link>
         </p>
+        {latePay.map((x) => (
+          <p key={x.category} className="card-surface rounded-2xl p-4 mb-6 text-sm">
+            {`${x.category} for ${monthName(x.missing!)} isn't saved yet. If it has arrived, your cash is higher than shown here. `}
+            <Link href="/balances" className="underline">
+              Update your balance
+            </Link>
+          </p>
+        ))}
         {p.belowZero && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
             {`At this pace cash runs out around ${date(p.belowZero)}. Spend less, move money in before then, or check that the balance and pay below are right.`}
@@ -154,7 +166,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             }))}
           />
           <p className="text-xs text-ink-subtle mt-2">
-            {`Pay counts only if it arrived in each of the last ${PAY_MONTHS} full months, at the lowest of the three. Investments you plan to buy aren't in here, so take them off the lowest point yourself.`}
+            {`Pay counts only if it arrived ${PAY_MONTHS} months running, at the lowest of the three. The newest month can be missing, because statements come late. Investments you plan to buy aren't in here, so take them off the lowest point yourself.`}
           </p>
         </section>
       </main>
