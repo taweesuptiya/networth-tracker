@@ -162,6 +162,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r74-income-todo: the dashboard's to-do list now asks about income that may be a refund, PASS. It is built on r73-together, so it is also the newest combined preview.
 - r75-late-two-months: pay, usual spending, cash cover, goals and the restart plan stay right in a new year with two late months, PASS on the second try. The first try judged a month unfinished by its spending and dropped a complete, quiet one; count records instead. Built on r74, so it is the newest combined preview.
 - Lesson: compare every page with the version before under today's clock too. That is what caught the first try.
+- r76-new-year: 2027 tax fund limits (Thai ESG back to 100,000, held 8 years; retirement 500,000), PASS. Sources: Thai SEC, PwC, Kasikorn Asset Management, Bangkok Post, checked 27 Dec 2026. Look for an extension early in 2027. Built on r75, so it is the newest combined preview.
 
 ## Backlog
 
