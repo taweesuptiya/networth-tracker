@@ -137,6 +137,9 @@ export default async function SpendingPage({
           {!active && " Money sent from one workspace to the other is counted once, where it was spent."}{" "}
           <Link href="/trip" className="underline hover:text-ink">
             See what a trip cost
+          </Link>{" "}
+          <Link href="/categories" className="underline hover:text-ink">
+            Tidy your categories
           </Link>
         </p>
         {s.emptyMonths.length > 0 && (
