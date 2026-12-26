@@ -15,6 +15,9 @@ export function RuleIdeasList({ ideas }: { ideas: IdeaRow[] }) {
   const [done, setDone] = useState<{ label: string; ids: string[] }[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const safe = ideas.filter((i) => !i.instead);
+  const against = ideas.filter((i) => i.instead);
+
   const run = (work: () => Promise<string | null>) =>
     startTransition(async () => {
       setError(null);
@@ -48,6 +51,24 @@ export function RuleIdeasList({ ideas }: { ideas: IdeaRow[] }) {
         ]);
       return res.error;
     });
+
+  const list = (rows: IdeaRow[]) => (
+    <ul className="space-y-3">
+      {rows.map((i) => (
+        <li key={i.key} className="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-sm font-medium break-words">{i.pattern}</p>
+            <p className="text-sm mt-1">{i.files}</p>
+            <p className="text-xs text-ink-subtle mt-1">{i.why}</p>
+            {i.instead && <p className="text-xs text-ink-subtle mt-1">{i.instead}</p>}
+          </div>
+          <button className={primary} disabled={pending} onClick={() => add([i])}>
+            Add rule
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div>
@@ -84,26 +105,21 @@ export function RuleIdeasList({ ideas }: { ideas: IdeaRow[] }) {
           Nothing to add. Your rules already cover the names you file the same way each time.
         </p>
       )}
-      {ideas.length > 1 && (
-        <button className={`${plain} mb-3`} disabled={pending} onClick={() => add(ideas)}>
-          Add all {ideas.length} rules
+      {safe.length > 1 && (
+        <button className={`${plain} mb-3`} disabled={pending} onClick={() => add(safe)}>
+          Add all {safe.length} rules
         </button>
       )}
-      <ul className="space-y-3">
-        {ideas.map((i) => (
-          <li key={i.key} className="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1 basis-64">
-              <p className="text-sm font-medium break-words">{i.pattern}</p>
-              <p className="text-sm mt-1">{i.files}</p>
-              <p className="text-xs text-ink-subtle mt-1">{i.why}</p>
-              {i.instead && <p className="text-xs text-ink-subtle mt-1">{i.instead}</p>}
-            </div>
-            <button className={primary} disabled={pending} onClick={() => add([i])}>
-              Add rule
-            </button>
-          </li>
-        ))}
-      </ul>
+      {list(safe)}
+      {against.length > 0 && (
+        <section className="mt-8">
+          <h2 className="display text-xl mb-1">These go against a rule you have</h2>
+          <p className="text-sm text-ink-subtle mb-3">
+            Add one only if the way you filed it is right. If your rule is right, file the saved rows again instead.
+          </p>
+          {list(against)}
+        </section>
+      )}
     </div>
   );
 }
