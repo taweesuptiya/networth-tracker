@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { LoanCharts } from "@/components/loan-charts";
 import {
   debtKind,
+  dueState,
   summarizeDebt,
   type Debt,
   type DebtAsset,
@@ -24,6 +25,14 @@ const date = (iso: string | null) =>
         timeZone: "UTC",
       })
     : "—";
+
+function nextDue(d: Debt, today: string): string {
+  const state = dueState(d, today);
+  if (state === "none") return "—";
+  if (state === "paid") return "Paid";
+  const amount = d.next_due_amount == null ? "" : ` · ${full(Number(d.next_due_amount))}`;
+  return `${date(d.next_due_date)}${amount}${state === "late" ? " · date passed" : ""}`;
+}
 
 export default async function DebtPage({
   searchParams,
@@ -74,6 +83,7 @@ export default async function DebtPage({
     payments: (paymentRes.data ?? []) as DebtPayment[],
     year: new Date().getUTCFullYear(),
   });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const hasHomeLoan = s.loanTotal > 0 || s.loanPayments.length > 0;
 
   return (
@@ -163,9 +173,7 @@ export default async function DebtPage({
                 full(Number(d.balance)),
                 date(d.balance_as_of),
                 d.interest_rate == null ? "—" : `${Number(d.interest_rate).toFixed(2)}%`,
-                d.next_due_date && d.next_due_amount != null
-                  ? `${date(d.next_due_date)} · ${full(Number(d.next_due_amount))}`
-                  : date(d.next_due_date),
+                nextDue(d, today),
               ],
             }))}
           />
