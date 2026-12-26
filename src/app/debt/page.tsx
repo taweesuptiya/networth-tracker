@@ -174,6 +174,9 @@ export default async function DebtPage({
             paid. Later spending counts once the next statement arrives.{" "}
             <Link href="/bills" className="underline hover:text-ink">
               See bills due and mark them paid
+            </Link>{" "}
+            <Link href="/owed" className="underline hover:text-ink">
+              See money lent and borrowed
             </Link>
           </p>
         </section>
