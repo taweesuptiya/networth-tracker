@@ -166,7 +166,10 @@ export default async function BudgetPage({
             rows={s.budgeted.map((r) => ({ key: r.category, cells: cells(r) }))}
           />
           <p className="text-xs text-ink-subtle mt-2">
-            Most over budget first. Below zero in Left means over. Budgets come from Projection.
+            Most over budget first. Below zero in Left means over. Budgets come from Projection.{" "}
+            <Link href={`/budget-plan?ws=${active.id}`} className="underline hover:text-ink">
+              Adjust the months ahead
+            </Link>
           </p>
         </section>
 
