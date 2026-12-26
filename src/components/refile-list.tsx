@@ -5,6 +5,8 @@ import { useState, useTransition } from "react";
 import { refileRows, undoRefile, type Refiling } from "@/app/actions/refile";
 
 type Kind = { tx_type: string; category: string | null };
+// Without a kind, each row keeps the one it has.
+type To = { tx_type?: string; category: string };
 export type RefileItem = {
   key: string;
   title: string;
@@ -13,9 +15,8 @@ export type RefileItem = {
   hint?: string;
   rows: { id: string; was: Kind }[];
   suggest?: boolean; // the first choice is the likely answer
-  choices: { label: string; to: Kind }[];
-  // A free category, saved with this kind.
-  other: { label: string; txType: string };
+  choices: { label: string; to: To }[];
+  other: { label: string; txType?: string }; // any category, typed
 };
 
 const primary = "px-3 py-1.5 rounded-lg text-sm bg-ink text-paper disabled:opacity-50";
@@ -52,10 +53,10 @@ export function RefileList({
         setError("Couldn't save. Check your connection, refresh and try again.");
       }
     });
-  const file = (item: RefileItem, to: Kind) =>
+  const file = (item: RefileItem, to: To) =>
     run(async () => {
-      const res = await refileRows(item.rows.map((r) => ({ ...r, now: to })));
-      if (res.saved.length > 0) setDone((d) => [{ label: `${item.title}, now ${to.category?.trim()}`, rows: res.saved }, ...d]);
+      const res = await refileRows(item.rows.map((r) => ({ ...r, now: { tx_type: to.tx_type ?? r.was.tx_type, category: to.category } })));
+      if (res.saved.length > 0) setDone((d) => [{ label: `${item.title}, now ${to.category.trim()}`, rows: res.saved }, ...d]);
       return res.error;
     });
 
