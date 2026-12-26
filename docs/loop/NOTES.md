@@ -167,6 +167,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: page-level overflow checks miss content cut off by `overflow-hidden`. Check element edges, and look at screenshots.
 - r78-error-page: an error page with Try again, a not-found page, and no more treating a failed read as empty, PASS. Before this, a database outage showed the new-user welcome, its button could add a second pair of workspaces, a failed plan load showed the default plan ready to save, and the nightly job could save a net worth of 0. Tested by failing each of 13 tables in turn across 25 pages. The nightly job's change is tested by type check and reading only. Built on r77, so it is the newest combined preview.
 - Lesson: every `const { data } = await` needs its error read. Statement import and some server actions still ignore theirs; check those next.
+- r79-import-reads: the statement import stops and retries next run when accounts, rules or past imports can't be read, PASS by tests, build and reading. Not run for real: it needs the service key and Gmail. Built on r78, so it is the newest combined preview (r65 to r79).
 
 ## Backlog
 
