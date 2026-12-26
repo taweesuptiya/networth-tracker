@@ -116,6 +116,11 @@ export default async function BillsPage() {
         <h1 className="display text-4xl md:text-5xl leading-[1.05]">Bills due</h1>
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
+        <p className="text-sm mb-4">
+          <Link href="/cash-ahead" className="underline text-ink-subtle hover:text-ink">
+            Will my cash cover these?
+          </Link>
+        </p>
         <p className="text-sm text-ink-subtle mb-6 max-w-3xl">
           Card and loan bills, checked against the payments saved since each balance. Marking a bill paid corrects the
           balance saved here. It doesn&apos;t send any money.{" "}
