@@ -2,10 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/app-shell";
+import { dueState } from "@/lib/debt-due";
 import { LoanCharts } from "@/components/loan-charts";
 import {
   debtKind,
-  dueState,
   summarizeDebt,
   type Debt,
   type DebtAsset,
