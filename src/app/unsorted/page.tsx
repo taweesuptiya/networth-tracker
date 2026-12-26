@@ -115,7 +115,7 @@ export default async function UnsortedPage() {
         <p className="text-sm text-ink-subtle mb-4">
           Transactions with no category that still count in your totals, largest first. Each one says what it probably is
           and what to do. Nothing changes until you press a button, and you can undo it.{" "}
-          <Link href="/review-queue" className="underline hover:text-ink">
+          <Link href="/questions" className="underline hover:text-ink">
             Answer flagged rows one at a time
           </Link>
         </p>
