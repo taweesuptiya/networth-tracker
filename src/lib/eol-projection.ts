@@ -140,3 +140,28 @@ export function calculateEol(config: EolConfig, shareFx = 1): EolCalcRow[] {
 
   return result;
 }
+
+// The age from which returns, after tax, cover living costs every year to the
+// end of the plan. Null when they never do.
+export function freeAge(rows: EolCalcRow[], taxRate: number): number | null {
+  let age: number | null = null;
+  for (const r of rows) {
+    if (r.passiveIncome * (1 - taxRate / 100) < r.annualCoL) age = null;
+    else age ??= r.age;
+  }
+  return age;
+}
+
+// The same plan from next year on, starting with what is owned now. Pay and
+// living costs for each year stay as planned.
+export function startFromToday(config: EolConfig, thisYear: number, worthNow: number): EolConfig {
+  const first = config.rows.findIndex((r) => r.year > thisYear);
+  if (first < 0) return config;
+  return {
+    ...config,
+    startYear: config.rows[first].year,
+    startNW: Math.round(worthNow),
+    defaultMonthlyCoL: Math.round(config.defaultMonthlyCoL * Math.pow(1 + config.colGrowthRate / 100, first)),
+    rows: config.rows.slice(first),
+  };
+}

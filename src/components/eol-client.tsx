@@ -13,6 +13,8 @@ import {
 } from "recharts";
 import {
   calculateEol,
+  freeAge,
+  startFromToday,
   sharePriceFx,
   DEFAULT_EOL_SETTINGS,
   type EolConfig,
@@ -56,17 +58,20 @@ export function EolClient({
   initialConfig,
   currency,
   usdToThb,
+  worthNow,
 }: {
   workspaceId: string;
   initialConfig: EolConfig;
   currency: string;
   usdToThb: number;
+  worthNow: number;
 }) {
   const [settings, setSettings] = useState<EolConfig>({
     ...DEFAULT_EOL_SETTINGS,
     ...initialConfig,
   });
   const [rows, setRows] = useState<EolRowInput[]>(initialConfig.rows);
+  const [before, setBefore] = useState<{ settings: EolConfig; rows: EolRowInput[] } | null>(null);
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -111,7 +116,35 @@ export function EolClient({
 
   const peakNW = Math.max(...calc.map((r) => r.netWorth));
   const finalNW = calc[calc.length - 1]?.netWorth ?? 0;
-  const fireAge = calc.find((r) => r.passivePct >= 100)?.age ?? null;
+  const fireAge = freeAge(calc, settings.defaultTaxRate);
+  const thisYear = new Date().getFullYear();
+  const planned = calc.find((r) => r.year === thisYear)?.netWorth ?? null;
+
+  function onStartFromToday() {
+    const next = startFromToday({ ...settings, rows }, thisYear, worthNow);
+    setBefore({ settings, rows });
+    setSettings(next);
+    setRows(next.rows);
+    setSaved(false);
+  }
+
+  // Undoes it, in the saved plan too when it was saved.
+  function onPutBack() {
+    if (!before) return;
+    const old = before;
+    const wasSaved = saved;
+    const restore = () => {
+      setSettings(old.settings);
+      setRows(old.rows);
+      setBefore(null);
+      setSaved(false);
+    };
+    if (!wasSaved) return restore();
+    startTransition(async () => {
+      const res = await saveEolConfig(workspaceId, { ...old.settings, rows: old.rows });
+      if (!res.error) restore();
+    });
+  }
 
   function updateRow(idx: number, key: keyof EolRowInput, val: string | number | undefined) {
     setRows((prev) => {
@@ -221,13 +254,40 @@ export function EolClient({
 
   return (
     <div className="space-y-6">
+      {before ? (
+        <div className="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="flex-1 basis-64">
+            {saved
+              ? "Saved. The plan now starts from what you own today."
+              : "The plan now starts from what you own today. Press Save below to keep it."}
+          </span>
+          <button
+            onClick={onPutBack}
+            disabled={pending}
+            className="px-3 py-1.5 rounded-lg text-sm border border-zinc-300 dark:border-zinc-700 disabled:opacity-50"
+          >
+            Put the old plan back
+          </button>
+        </div>
+      ) : (
+        planned != null && (
+          <div className="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span className="flex-1 basis-64">
+              {`This plan expects ${fmt(planned)} ${currency} by the end of ${thisYear}. You own ${fmt(worthNow)} ${currency} in this workspace today.`}
+            </span>
+            <button onClick={onStartFromToday} className="px-3 py-1.5 rounded-lg text-sm bg-ink text-paper">
+              Start from today
+            </button>
+          </div>
+        )
+      )}
       {/* KPI row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: "Peak NW", value: fmt(peakNW) + " " + currency },
           { label: "Final NW (age " + settings.endAge + ")", value: fmt(finalNW) + " " + currency },
-          { label: "FIRE age (100% passive)", value: fireAge ? String(fireAge) : "—" },
-          { label: "Years to FIRE", value: fireAge ? String(fireAge - (new Date().getFullYear() - settings.birthYear)) : "—" },
+          { label: "Returns cover costs at age", value: fireAge ? String(fireAge) : "—" },
+          { label: "Years until then", value: fireAge ? String(fireAge - (new Date().getFullYear() - settings.birthYear)) : "—" },
         ].map((k) => (
           <div key={k.label} className="card-surface rounded-2xl p-4">
             <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1">{k.label}</div>
@@ -260,7 +320,7 @@ export function EolClient({
                 x={fireAge + settings.birthYear}
                 stroke="#22c55e"
                 strokeDasharray="4 4"
-                label="FIRE"
+                label="Returns cover costs"
               />
             )}
             <Line type="monotone" dataKey="nw" stroke="#6366f1" strokeWidth={2} dot={false} />
