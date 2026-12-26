@@ -50,6 +50,8 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 42 | loop/r42-todo-more | Loans, balances, rules and cash in What to fix next (includes r41) | PASS | 1 |
 | 43 | loop/r43-dashboard-fit | Dashboard figures stay inside their cards | PASS | 2 |
 | 44 | loop/r44-together | Rounds 26 to 43 combined | PASS | 1 |
+| 45 | loop/r45-budget-reset | Budget ahead against real spending, line by line, with undo | PASS | 3 |
+| 46 | loop/r46-together | Rounds 26 to 45 combined | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -107,8 +109,16 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Undo must restore every column the save touched, dates and review flags included.
 - When a page answers something another page also asks, clear it in both places.
 - Look at pages at 1024px too, not only wide and phone: that is where the dashboard figures spilled out.
+- Averages: leave out a first month whose records begin late, and compare with the usual month too, or a cost that began partway through looks too low.
+- A total must include the rows a list hides.
+- Dropped: a page to tidy categories. Aliases already merge the names; only a few rows are left.
+- Every page passed at 1024px and 375px in round 46. Prove such a check works by breaking a card on purpose first.
+- Never link node_modules into a side checkout. Build the branch in the repo instead.
 
 ## Backlog
+
+- Round 47: restart the projection from today's balances and pay, with a preview and undo.
+
 
 
 - Year in review, only if it adds something the Spending, Savings and Places pages lack.
