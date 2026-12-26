@@ -169,6 +169,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: every `const { data } = await` needs its error read. Statement import and some server actions still ignore theirs; check those next.
 - r79-import-reads: the statement import stops and retries next run when accounts, rules or past imports can't be read, PASS by tests, build and reading. Not run for real: it needs the service key and Gmail. Built on r78, so it is the newest combined preview (r65 to r79).
 - Live 27 Dec 2026: everything up to r79 (`fd5aa1f`), approved by the owner. To go back: `8819998`. New rounds branch from main again.
+- r80-safe-edits (off main): edits and deletes read everything first and stop if they can't, PASS. Before this, a failed account lookup while changing a linked transfer deleted the real bank row on the other side, a failed match lookup added a second deposit, a deleted purchase could keep its units, and single-row edits hid their errors. Tested in the page against the stand-in: refused delete, purchase units taken back, app-made copy removed, real row kept for a look. No sign in the live data that it had happened.
+- Lesson: read, decide, then write. A row whose owner can't be worked out is kept, never deleted.
+- Still to check: ignored read errors in the set-aside, owed, save-goal and accounts actions and in price-refresh; import linking failures are not reported.
 
 ## Backlog
 
