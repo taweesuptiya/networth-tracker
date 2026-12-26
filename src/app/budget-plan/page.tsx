@@ -5,7 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { BudgetPlanList } from "@/components/budget-plan-list";
 import { StatCard, ViewLink } from "@/components/page-parts";
-import { HISTORY_MONTHS, planRows, type PlanMonth } from "@/lib/budget-plan";
+import { HISTORY_MONTHS, fullMonths, planRows, type PlanMonth } from "@/lib/budget-plan";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -71,7 +71,7 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
       .filter((t) => t.category?.trim())
       .map((t) => ({ ...t, category: normalizeCategory(t.category, aliases), principal_amount: null }))
   );
-  const { rows, months } = planRows({ ahead, spent, recorded: transactions.map((t) => t.occurred_at.slice(0, 7)) });
+  const { rows, months } = planRows({ ahead, spent, recorded: fullMonths(transactions.map((t) => t.occurred_at)) });
   const budget = ahead.length > 0 ? Number(ahead[0].expense_budget) : 0;
   const average = rows.reduce((s, r) => s + r.average, 0);
   const span = (list: string[]) => (list.length === 1 ? month(list[0]) : `${month(list[0])} to ${month(list[list.length - 1])}`);
