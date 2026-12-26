@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { withPastYear } from "@/lib/history-rows";
 import { createClient } from "@/lib/supabase/server";
@@ -685,7 +686,7 @@ export default async function Home({
                     </p>
                     <p className="metric text-2xl">{label}</p>
                     <p className="text-xs text-ink-faint mt-0.5 font-mono">
-                      {monthsAway} mo away
+                      {monthsAway > 0 ? `${monthsAway} mo away` : monthsAway === 0 ? "this month" : "planned, not reached"}
                     </p>
                     <div className="h-1 rounded-full bg-paper-darker mt-3 overflow-hidden">
                       <div
@@ -700,6 +701,17 @@ export default async function Home({
                 );
               })}
             </div>
+            {upcomingMilestones.some((m) => m.month < currentMonthKey) && (
+              <p className="text-xs text-ink-subtle mt-3">
+                Your projection has drifted from what you own.{" "}
+                <Link
+                  href={isMarriageConfig(config) ? `/projection?ws=${active.id}` : "/plan-restart"}
+                  className="underline hover:text-ink"
+                >
+                  {isMarriageConfig(config) ? "Update it on Projection" : "Restart it from today"}
+                </Link>
+              </p>
+            )}
           </section>
         )}
 
