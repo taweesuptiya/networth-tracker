@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findSavedTwice, shopKey, type SavedTx } from "../src/lib/saved-twice.ts";
+import { isSameCharge, findSavedTwice, shopKey, type SavedTx } from "../src/lib/saved-twice.ts";
 
 let n = 0;
 const tx = (workspace_id: string, occurred_at: string, amount: number, description = "SHOP ONE", o: Partial<SavedTx> = {}): SavedTx => ({ id: `t${String(++n).padStart(3, "0")}`, workspace_id, occurred_at, amount, description, category: null, linked_tx_id: null, ...o });
@@ -30,4 +30,13 @@ test("shop key keeps Thai letters and ignores case, digits and spacing", () => {
   assert.equal(shopKey("7-Eleven #123"), "eleve");
   assert.equal(shopKey("ร้านกาแฟ 12"), "ร้านก");
   assert.equal(findSavedTwice([]).total, 0);
+});
+
+test("a copy is set aside only when the two rows still look like one purchase", () => {
+  const a = { id: "a", workspace_id: "w1", occurred_at: "2026-03-10", description: "CAFE ONE", amount: 120.5, category: null, linked_tx_id: null };
+  const b = { ...a, id: "b", workspace_id: "w2", occurred_at: "2026-03-12", description: "Cafe One 2" };
+  assert.equal(isSameCharge(a, b), true);
+  for (const change of [{ workspace_id: "w1" }, { amount: 120 }, { occurred_at: "2026-03-14" }, { description: "OTHER" }, { linked_tx_id: "x" }])
+    assert.equal(isSameCharge(a, { ...b, ...change }), false);
+  assert.equal(isSameCharge({ ...a, description: "" }, { ...b, description: "" }), false);
 });

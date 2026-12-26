@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { SavedTwiceFix } from "@/components/saved-twice-fix";
 import { MATCH_WITHIN_DAYS, findSavedTwice, type SavedTx } from "@/lib/saved-twice";
 
 const full = (n: number | null) =>
@@ -16,7 +17,7 @@ const date = (iso: string) =>
 const month = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
-// Read-only: this page never writes. It compares workspaces with each other,
+// Nothing is saved until a button is pressed. It compares workspaces with each other,
 // so there is no single-workspace view.
 export default async function SavedTwicePage() {
   const supabase = await createClient();
@@ -54,7 +55,7 @@ export default async function SavedTwicePage() {
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-4">
-          {`Charges that look like the same purchase saved in two workspaces: the same amount and shop, within ${MATCH_WITHIN_DAYS} days. Each one is counted twice when the workspaces are added together. Nothing is changed here. To fix one, go to Transactions and delete the copy in the wrong workspace.`}
+          {`Charges that look like the same purchase saved in two workspaces: the same amount and shop, within ${MATCH_WITHIN_DAYS} days. Each one is counted twice when the workspaces are added together. Choose which copy to keep: the other is set aside, so it stops counting as spending. Nothing is deleted, and you can undo it.`}
         </p>
 
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
@@ -84,24 +85,20 @@ export default async function SavedTwicePage() {
 
         <section className="mb-6">
           <h2 className="display text-xl mb-3">Charges</h2>
-          <Table
-            head={["Charge", `Amount (${currency})`, "Saved in", "And in", "First category", "Second category"]}
-            numeric={[1]}
-            empty="No charge looks saved twice."
-            rows={s.pairs.map((p) => {
-              const name = p.first.description?.trim() || "No description";
-              return {
-                key: `${p.first.id}-${p.second.id}`,
-                cells: [
-                  name.length > 40 ? `${name.slice(0, 40)}…` : name,
-                  full(p.amount),
-                  side(p.first),
-                  side(p.second),
-                  p.first.category || "—",
-                  p.second.category || "—",
-                ],
-              };
-            })}
+          <SavedTwiceFix
+            currency={currency}
+            pairs={s.pairs.map((p) => ({
+              key: `${p.first.id}-${p.second.id}`,
+              name: p.first.description?.trim() || "No description",
+              amount: full(p.amount),
+              value: p.amount,
+              sides: [p.first, p.second].map((t) => ({
+                id: t.id,
+                workspaceId: t.workspace_id,
+                workspace: nameById.get(t.workspace_id) ?? "—",
+                text: `${date(t.occurred_at)}, ${t.category?.trim() || "no category"}`,
+              })),
+            }))}
           />
         </section>
       </main>
@@ -131,58 +128,6 @@ function StatCard({
         {full(value)} <span className="text-xs text-ink-subtle">{currency}</span>
       </p>
       <p className="text-xs text-ink-subtle mt-3">{sub}</p>
-    </div>
-  );
-}
-
-function Table({
-  head,
-  numeric,
-  rows,
-  empty,
-}: {
-  head: string[];
-  numeric: number[];
-  rows: { key: string; cells: string[] }[];
-  empty: string;
-}) {
-  const align = (i: number) => (numeric.includes(i) ? "text-right" : "text-left");
-  return (
-    <div className="card-surface rounded-2xl overflow-x-auto">
-      <table className="w-full text-sm whitespace-nowrap">
-        <thead>
-          <tr className="border-b text-xs text-ink-subtle">
-            {head.map((h, i) => (
-              <th key={h} className={`px-3 py-3 font-medium ${align(i)}`}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={head.length} className="px-3 py-6 text-ink-subtle">
-                {empty}
-              </td>
-            </tr>
-          )}
-          {rows.map((r) => (
-            <tr key={r.key} className="border-b last:border-b-0">
-              {r.cells.map((c, i) => (
-                <td
-                  key={i}
-                  className={`px-3 py-3 ${align(i)} ${
-                    numeric.includes(i) && c.startsWith("-") ? "text-oxblood-bright" : ""
-                  }`}
-                >
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

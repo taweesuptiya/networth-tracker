@@ -16,6 +16,9 @@ export type SavedTx = {
 // skips weekends.
 export const MATCH_WITHIN_DAYS = 3;
 
+// What a copy is filed under once it no longer counts.
+export const ASIDE_CATEGORY = "Saved twice";
+
 export type SavedTwice = { amount: number; first: SavedTx; second: SavedTx };
 export type SavedTwiceSummary = {
   pairs: SavedTwice[]; // newest first; `first` is the earlier-dated row
@@ -29,6 +32,20 @@ const dayNumber = (iso: string) => Math.floor(Date.parse(`${iso.slice(0, 10)}T00
 // punctuation and cities after it.
 export function shopKey(description: string | null): string {
   return (description ?? "").toLowerCase().replace(/[^\p{L}\p{M}]+/gu, "").slice(0, 5);
+}
+
+// Two rows that can be one purchase saved in two workspaces.
+export function isSameCharge(a: SavedTx, b: SavedTx): boolean {
+  const shop = shopKey(a.description);
+  return (
+    !!shop &&
+    shop === shopKey(b.description) &&
+    a.workspace_id !== b.workspace_id &&
+    !a.linked_tx_id &&
+    !b.linked_tx_id &&
+    Number(a.amount).toFixed(2) === Number(b.amount).toFixed(2) &&
+    Math.abs(dayNumber(a.occurred_at) - dayNumber(b.occurred_at)) <= MATCH_WITHIN_DAYS
+  );
 }
 
 export function findSavedTwice(transactions: SavedTx[]): SavedTwiceSummary {
