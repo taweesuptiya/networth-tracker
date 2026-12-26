@@ -9,13 +9,11 @@ import { listBills, type BillDebt, type BillPayment, type LoanPayment } from "@/
 import {
   PAY_MONTHS,
   SPEND_MONTHS,
+  expectedEvents,
   monthEnd,
   nextMonth,
-  onDay,
   project,
-  regularPay,
   usualSpending,
-  type CashEvent,
   type FlowTx,
 } from "@/lib/cash-ahead";
 import { valueInBase, type AssetRow } from "@/lib/money";
@@ -70,26 +68,13 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
   const savedOn = accounts.map((a) => a.updated_at?.slice(0, 10) ?? "").sort()[0];
   const until = monthEnd(nextMonth(thisMonth));
 
-  const events: CashEvent[] = [];
-  for (const p of regularPay(transactions, today)) {
-    const got = transactions.some(
-      (t) => t.tx_type === "income" && t.category?.trim() === p.category && t.occurred_at.slice(0, 7) === thisMonth && Number(t.amount) >= p.amount * 0.5
-    );
-    for (const month of got ? [nextMonth(thisMonth)] : [thisMonth, nextMonth(thisMonth)])
-      events.push({ date: onDay(month, p.day), label: p.category, amount: p.amount });
-  }
-  const debts = (debtRes.data ?? []) as BillDebt[];
-  for (const b of listBills({ debts, payments: transactions, loanPayments: (paymentRes.data ?? []) as LoanPayment[], today })) {
-    if (b.left >= 1 && b.dueDate <= until) events.push({ date: b.dueDate, label: b.names.join(" and "), amount: -b.left });
-    // A card's next bill isn't known yet, but a loan asks for the same again.
-    if (b.isCard) continue;
-    for (let n = 1; ; n += 1) {
-      const due = onDay(nextMonth(b.dueDate.slice(0, 7), n), Number(b.dueDate.slice(8, 10)));
-      if (due > until) break;
-      if (due > today) events.push({ date: due, label: b.names.join(" and "), amount: -b.due });
-    }
-  }
-  events.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+  const bills = listBills({
+    debts: (debtRes.data ?? []) as BillDebt[],
+    payments: transactions,
+    loanPayments: (paymentRes.data ?? []) as LoanPayment[],
+    today,
+  });
+  const events = expectedEvents({ transactions, bills, today, until });
 
   const usual = usualSpending(transactions, today);
   const typed = Number((await searchParams).spend);

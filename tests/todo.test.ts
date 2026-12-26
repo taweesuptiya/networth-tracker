@@ -9,6 +9,9 @@ const none: Findings = {
   unsorted: { rows: 0, total: 0 },
   statements: { cardMonths: 0, quietMonths: 0 },
   oldValues: [],
+  loans: { payments: 0, total: 0 },
+  rules: 0,
+  cashOut: null,
 };
 const bill = { name: "Card A", days: 3, left: 50, overstated: 0 };
 
@@ -46,4 +49,16 @@ test("wording follows the count", () => {
   const t = buildTodos({ ...none, review: { questions: 1, rows: 1, total: 5 }, oldValues: ["Home", "Car", "Boat", "Gold"] });
   assert.equal(t[0].title, "Answer 1 question");
   assert.equal(t[1].why, "Home, Car and 2 more haven't changed in a while.");
+});
+
+test("a cash shortfall is urgent; loans go by size and rules come last", () => {
+  const t = buildTodos({
+    ...none,
+    twice: { charges: 1, total: 900 },
+    loans: { payments: 1, total: 5000 },
+    rules: 2,
+    cashOut: { date: "3 Jan 2027", short: 10 },
+  });
+  assert.deepEqual(t.map((x) => x.id), ["cash", "loans", "twice", "rules"]);
+  assert.equal(t[1].title, "Say what 1 large payment from someone was");
 });

@@ -5,7 +5,8 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { RuleIdeasList } from "@/components/rule-ideas-list";
 import { findRuleIdeas, type FiledTx } from "@/lib/rule-ideas";
-import { classify, type CategoryAlias, type Rule } from "@/lib/tx-rules";
+import { ruleOutcome } from "@/lib/rule-check";
+import type { CategoryAlias, Rule } from "@/lib/tx-rules";
 import { SORT_TYPES, filingError } from "@/lib/unsorted";
 
 const kind = (t: string) =>
@@ -40,7 +41,6 @@ export default async function RuleIdeasPage() {
   if (workspaces.length === 0) redirect("/");
   const rules = (ruleRes.data ?? []) as Rule[];
   const aliases = (aliasRes.data ?? []) as (CategoryAlias & { workspace_id: string })[];
-  const typeOf = new Map((accountRes.data ?? []).map((a) => [a.id as string, a.type as "savings" | "credit_card" | "cash"]));
 
   const transactions = await fetchAllRows<FiledTx & { account_id: string | null }>((from, to) =>
     supabase
@@ -53,25 +53,11 @@ export default async function RuleIdeasPage() {
       .order("id")
       .range(from, to)
   );
-  const accountOf = new Map(transactions.map((t) => [t.id, t.account_id]));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 
-  // Ask the import code itself what it would do with each payment today.
-  const ideas = findRuleIdeas(transactions, today, (t) => {
-    const type = typeOf.get(accountOf.get(t.id) ?? "");
-    const own = rules
-      .filter((r) => r.workspace_id === t.workspace_id)
-      // With no account on the row, any rule might have applied to it.
-      .map((r) => (type ? r : { ...r, applies_to_account_type: "all" as const }));
-    const [res] = classify(
-      [{ date: t.occurred_at, description: t.description ?? "", amount: Number(t.amount), currency: "", direction: t.direction }],
-      own,
-      type ?? "savings",
-      { aliases: aliases.filter((a) => a.workspace_id === t.workspace_id) }
-    );
-    const rule = own.find((r) => r.id === res.matched_rule_id);
-    return rule ? { tx_type: res.tx_type, category: res.category ?? null, priority: rule.priority } : null;
-  }).filter((i) => !filingError(i.direction, i.txType, i.category));
+  const ideas = findRuleIdeas(transactions, today, ruleOutcome(rules, aliases, accountRes.data ?? [])).filter(
+    (i) => !filingError(i.direction, i.txType, i.category)
+  );
   const nameOf = (id: string) => workspaces.find((w) => w.id === id)?.name ?? "";
 
   return (

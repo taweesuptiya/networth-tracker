@@ -83,6 +83,43 @@ export function usualSpending(transactions: FlowTx[], today: string): number {
   return Math.max(0, median([...totals.values()]));
 }
 
+// Pay and bills up to `until`: pay still to come, what is left of each bill,
+// and the same loan payment again in later months.
+export type FlowBill = { names: string[]; isCard: boolean; due: number; left: number; dueDate: string };
+export function expectedEvents(input: {
+  transactions: FlowTx[];
+  bills: FlowBill[];
+  today: string;
+  until: string;
+}): CashEvent[] {
+  const { transactions, bills, today, until } = input;
+  const thisMonth = today.slice(0, 7);
+  const events: CashEvent[] = [];
+  for (const p of regularPay(transactions, today)) {
+    const got = transactions.some(
+      (t) =>
+        t.tx_type === "income" &&
+        t.category?.trim() === p.category &&
+        t.occurred_at.slice(0, 7) === thisMonth &&
+        Number(t.amount) >= p.amount * 0.5
+    );
+    for (const month of got ? [nextMonth(thisMonth)] : [thisMonth, nextMonth(thisMonth)])
+      events.push({ date: onDay(month, p.day), label: p.category, amount: p.amount });
+  }
+  for (const b of bills) {
+    const label = b.names.join(" and ");
+    if (b.left >= 1 && b.dueDate <= until) events.push({ date: b.dueDate, label, amount: -b.left });
+    // A card's next bill isn't known yet, but a loan asks for the same again.
+    if (b.isCard) continue;
+    for (let n = 1; ; n += 1) {
+      const due = onDay(nextMonth(b.dueDate.slice(0, 7), n), Number(b.dueDate.slice(8, 10)));
+      if (due > until) break;
+      if (due > today) events.push({ date: due, label, amount: -b.due });
+    }
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+}
+
 // The balance at the end of each day. Today keeps the saved balance, and
 // anything already due counts tomorrow.
 export function project(input: {

@@ -3,20 +3,27 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { listBills, type BillDebt, type LoanPayment } from "@/lib/bills";
 import { summarizeCoverage, type CoverageAccount } from "@/lib/coverage";
-import { LIMITS, daysBetween } from "@/lib/health";
+import { toCheck, type HandAsset } from "@/lib/balances";
+import { expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
+import { valueInBase } from "@/lib/money";
+import { maybeLoans } from "@/lib/owed";
+import { parsePerson } from "@/lib/people";
+import { ruleOutcome } from "@/lib/rule-check";
+import { findRuleIdeas, type FiledTx } from "@/lib/rule-ideas";
+import type { CategoryAlias, Rule } from "@/lib/tx-rules";
 import { buildQuestions, type FlaggedTx } from "@/lib/review-queue";
 import { ASIDE_CATEGORY, findSavedTwice, type SavedTx } from "@/lib/saved-twice";
 import { buildTodos, type Todo } from "@/lib/todo";
-import { summarizeUnsorted, type UnsortedTx } from "@/lib/unsorted";
+import { filingError, summarizeUnsorted, type UnsortedTx } from "@/lib/unsorted";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-type Row = FlaggedTx & UnsortedTx & SavedTx & { account_id: string | null };
-type HeldAsset = { name: string; workspace_id: string; price_source: string | null; updated_at: string | null };
+type Row = FlaggedTx & UnsortedTx & SavedTx & FiledTx & { account_id: string | null };
+const bangkok = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(d);
 
 async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
   const supabase = await createClient();
-  const [workspaceRes, accountRes, debtRes, paymentRes, assetRes] = await Promise.all([
-    supabase.from("workspaces").select("id, name, base_currency").order("name"),
+  const [workspaceRes, accountRes, debtRes, paymentRes, assetRes, ruleRes, aliasRes] = await Promise.all([
+    supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
     supabase.from("accounts").select("id, name, type, workspace_id").order("name"),
     supabase
       .from("debts")
@@ -24,30 +31,37 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       .eq("is_active", true)
       .order("name"),
     supabase.from("debt_payments").select("debt_id, paid_on, total_paid").order("paid_on", { ascending: false }).limit(200),
-    supabase.from("assets").select("name, workspace_id, price_source, updated_at").order("name"),
+    supabase
+      .from("assets")
+      .select("id, workspace_id, name, type, price_source, units, price_per_unit, manual_value, currency, updated_at")
+      .order("name"),
+    supabase.from("tx_rules").select("*").eq("enabled", true),
+    supabase.from("category_aliases").select("workspace_id, alias, category"),
   ]);
-  const failed = workspaceRes.error ?? accountRes.error ?? debtRes.error ?? paymentRes.error ?? assetRes.error;
+  const failed = workspaceRes.error ?? accountRes.error ?? debtRes.error ?? paymentRes.error ?? assetRes.error ?? ruleRes.error ?? aliasRes.error;
   if (failed) throw new Error(failed.message);
-  const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string }[];
+  const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string; usd_to_thb: number }[];
   const transactions = await fetchAllRows<Row>((from, to) =>
     supabase
       .from("transactions")
       .select(
-        "id, workspace_id, occurred_at, description, amount, direction, tx_type, category, account_id, needs_review, review_reason, linked_tx_id"
+        "id, workspace_id, occurred_at, description, amount, direction, tx_type, category, account_id, needs_review, review_reason, linked_tx_id, target_workspace_id, principal_amount"
       )
       .in("workspace_id", workspaces.map((w) => w.id))
       .order("occurred_at")
       .order("id")
       .range(from, to)
   );
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const today = bangkok(new Date());
 
   const unsorted = summarizeUnsorted(transactions).rows;
   const advice = new Map(unsorted.map((r) => [r.tx.id, r.advice]));
   // Rows told to wait need a statement first, so they aren't something to answer now.
   const questions = buildQuestions(transactions, (id) => advice.get(id) ?? null).filter((q) => !q.wait);
+  const loans = maybeLoans(transactions, (d) => parsePerson(d) != null);
+  const asked = new Set(loans.map((t) => t.id));
   const flagged = new Set(transactions.filter((t) => t.needs_review).map((t) => t.id));
-  const toSort = unsorted.filter((r) => !flagged.has(r.tx.id) && r.advice?.do !== "wait");
+  const toSort = unsorted.filter((r) => !flagged.has(r.tx.id) && !asked.has(r.tx.id) && r.advice?.do !== "wait");
   const twice = findSavedTwice(
     transactions.filter((t) => t.tx_type === "expense" || (t.tx_type === "transfer" && t.category === ASIDE_CATEGORY))
   );
@@ -64,8 +78,31 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
     today,
   });
   const sum = (list: { amount: number }[]) => list.reduce((s, t) => s + Number(t.amount), 0);
+  const currency = workspaces[0]?.base_currency ?? "";
+  const rate = new Map(workspaces.map((w) => [w.id, Number(w.usd_to_thb ?? 32.33)]));
+  const assets = ((assetRes.data ?? []) as HandAsset[])
+    .filter((a) => rate.has(a.workspace_id))
+    .map((a) => ({ ...a, updated_at: a.updated_at && bangkok(new Date(a.updated_at)) }));
+  // Ones that go against a rule of yours are a choice, not a chore.
+  const rules = findRuleIdeas(
+    transactions,
+    today,
+    ruleOutcome(
+      (ruleRes.data ?? []) as Rule[],
+      (aliasRes.data ?? []) as (CategoryAlias & { workspace_id: string })[],
+      accountRes.data ?? []
+    )
+  ).filter((i) => !i.now && !filingError(i.direction, i.txType, i.category));
+  const until = monthEnd(nextMonth(today.slice(0, 7)));
+  const cashAhead = project({
+    cash: assets.filter((a) => a.type === "Cash").reduce((s, a) => s + valueInBase(a, currency, rate.get(a.workspace_id)!), 0),
+    today,
+    until,
+    events: expectedEvents({ transactions, bills, today, until }),
+    spendPerMonth: Math.round(usualSpending(transactions, today)),
+  });
   return {
-    currency: workspaces[0]?.base_currency ?? "",
+    currency,
     todos: buildTodos({
       bills: bills.map((b) => ({ name: b.names.join(" and "), days: b.days, left: b.left, overstated: b.overstated })),
       review: {
@@ -76,13 +113,17 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       twice: { charges: twice.pairs.length, total: twice.total },
       unsorted: { rows: toSort.length, total: sum(toSort.map((r) => r.tx)) },
       statements: { cardMonths: coverage.billOnly, quietMonths: coverage.empty },
-      oldValues: ((assetRes.data ?? []) as HeldAsset[])
-        .filter(
-          (a) =>
-            (!a.price_source || a.price_source === "manual") &&
-            (!a.updated_at || daysBetween(a.updated_at, today) > LIMITS.manualWarn)
-        )
+      oldValues: toCheck(assets, today)
+        .filter((a) => a.due)
         .map((a) => a.name),
+      loans: { payments: loans.length, total: sum(loans) },
+      rules: rules.length,
+      cashOut: !cashAhead.belowZero
+        ? null
+        : {
+            date: new Date(`${cashAhead.belowZero}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }),
+            short: -cashAhead.lowest.balance,
+          },
     }),
   };
 }

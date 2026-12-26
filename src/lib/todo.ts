@@ -19,6 +19,9 @@ export type Findings = {
   unsorted: { rows: number; total: number }; // ready to sort, not already in the review queue
   statements: { cardMonths: number; quietMonths: number };
   oldValues: string[]; // names of holdings whose value was typed in long ago
+  loans: { payments: number; total: number }; // money in that may be a loan
+  rules: number; // import rules worth adding
+  cashOut: { date: string; short: number } | null; // when cash would run out at the usual pace
 };
 
 export const BILL_SOON_DAYS = 7;
@@ -107,8 +110,38 @@ export function buildTodos(f: Findings): Todo[] {
       why: `${list(f.oldValues)} ${f.oldValues.length === 1 ? "hasn't" : "haven't"} changed in a while.`,
       amount: null,
       urgent: false,
-      href: "/health",
-      action: "See which",
+      href: "/balances",
+      action: "Check them",
+    });
+  if (f.loans.payments > 0)
+    todos.push({
+      id: "loans",
+      title: `Say what ${count(f.loans.payments, "large payment")} from someone ${f.loans.payments === 1 ? "was" : "were"}`,
+      why: "Money you borrowed is a debt, not income. Until you say, your net worth may look too high.",
+      amount: f.loans.total,
+      urgent: false,
+      href: "/owed",
+      action: "Answer",
+    });
+  if (f.rules > 0)
+    todos.push({
+      id: "rules",
+      title: `Add ${count(f.rules, "sorting rule")}`,
+      why: "You always file these names the same way, so the next upload could do it for you.",
+      amount: null,
+      urgent: false,
+      href: "/rule-ideas",
+      action: "See them",
+    });
+  if (f.cashOut)
+    todos.push({
+      id: "cash",
+      title: "Cash may run out",
+      why: `At your usual pace it would run out around ${f.cashOut.date}.`,
+      amount: f.cashOut.short,
+      urgent: true,
+      href: "/cash-ahead",
+      action: "See why",
     });
   // Sort keeps the order above for ties and for fixes with no amount.
   return todos.sort((a, b) => Number(b.urgent) - Number(a.urgent) || (b.amount ?? -1) - (a.amount ?? -1));

@@ -53,12 +53,12 @@ function sharedStart(list: string[]): string {
   return start.trim();
 }
 
-export function findRuleIdeas(
-  transactions: FiledTx[],
+export function findRuleIdeas<T extends FiledTx>(
+  transactions: T[],
   today: string,
-  outcome: (tx: FiledTx) => Outcome
+  outcome: (tx: T) => Outcome
 ): RuleIdea[] {
-  const groups = new Map<string, FiledTx[]>();
+  const groups = new Map<string, T[]>();
   for (const t of transactions) {
     const name = payee(t.description);
     if (letters(name) < MIN_LETTERS) continue;

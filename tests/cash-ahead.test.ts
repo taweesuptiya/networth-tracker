@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
+import { expectedEvents, onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
 
 const today = "2026-12-26";
 const tx = (occurred_at: string, amount: number, o: Partial<FlowTx> = {}): FlowTx => ({
@@ -51,4 +51,24 @@ test("the balance falls by spending and bills, and finds its lowest day", () => 
 test("a day the month doesn't have moves to its last day", () => {
   assert.equal(onDay("2027-02", 30), "2027-02-28");
   assert.equal(onDay("2027-01", 5), "2027-01-05");
+});
+
+test("lists pay still to come, what is left of bills, and the loan again next month", () => {
+  const transactions = [pay("2026-09-29", 100), pay("2026-10-29", 100), pay("2026-11-28", 100)];
+  const bills = [
+    { names: ["Card"], isCard: true, due: 90, left: 10, dueDate: "2026-12-18" },
+    { names: ["Home"], isCard: false, due: 65, left: 65, dueDate: "2027-01-04" },
+    { names: ["Car"], isCard: false, due: 20, left: 0, dueDate: "2026-12-05" },
+  ];
+  const run = (rows: FlowTx[]) =>
+    expectedEvents({ transactions: rows, bills, today, until: "2027-01-31" }).map((e) => `${e.date} ${e.label} ${e.amount}`);
+  assert.deepEqual(run(transactions), [
+    "2026-12-18 Card -10",
+    "2026-12-28 Salary 100",
+    "2027-01-04 Home -65",
+    "2027-01-05 Car -20",
+    "2027-01-28 Salary 100",
+  ]);
+  // Paid already this month: only next month's pay is still to come.
+  assert.equal(run([...transactions, pay("2026-12-25", 100)]).filter((e) => e.includes("Salary")).length, 1);
 });
