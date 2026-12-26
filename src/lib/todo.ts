@@ -60,7 +60,7 @@ export function buildTodos(f: Findings): Todo[] {
       why: `The tracker wasn't sure about ${count(f.review.rows, "row")}.`,
       amount: f.review.total,
       urgent: false,
-      href: "/review-queue",
+      href: "/questions",
       action: "Answer them",
     });
   if (f.twice.charges > 0)
