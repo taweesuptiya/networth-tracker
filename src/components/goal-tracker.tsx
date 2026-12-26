@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createGoal, updateGoal, deleteGoal } from "@/app/actions/goals";
 
@@ -43,6 +44,7 @@ export function GoalTracker({
   currentNetworth,
   baseCurrency,
   avgMonthlySavings = 0,
+  savedFor = {},
 }: {
   workspaceId: string;
   goals: Goal[];
@@ -50,6 +52,8 @@ export function GoalTracker({
   currentNetworth: number;
   baseCurrency: string;
   avgMonthlySavings?: number;
+  /** Each goal's share of its account, when goals share one. */
+  savedFor?: Record<string, number>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -128,6 +132,9 @@ export function GoalTracker({
     <div>
       <div className="flex items-baseline justify-between mb-4">
         <h2 className="display italic text-xl leading-none">Goals</h2>
+        <Link href="/goals" className="text-xs underline text-ink-subtle hover:text-ink ml-auto mr-3">
+          Monthly plan
+        </Link>
         <button
           onClick={openAdd}
           className="text-xs px-3 py-1.5 rounded-lg border border-paper-border hover:bg-paper-darker"
@@ -222,7 +229,7 @@ export function GoalTracker({
           {goals.map((g) => {
             const target = Number(g.target_amount);
             const linkedAsset = assets.find((a) => a.id === g.asset_id);
-            const current = linkedAsset ? linkedAsset.value : currentNetworth;
+            const current = linkedAsset ? (savedFor[g.id] ?? linkedAsset.value) : currentNetworth;
             const pct = Math.min(100, target > 0 ? (current / target) * 100 : 0);
             const remaining = Math.max(0, target - current);
             const mo = g.target_date ? monthsUntil(g.target_date) : null;

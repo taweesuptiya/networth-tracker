@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { StatCard, Table, ViewLink } from "@/components/page-parts";
+import { SaveGoal } from "@/components/save-goal";
 import { BOOKING_DAYS, MAX_DAYS, addDays, parseTrip, suggestTrips, summarizeTrip, type TripTx } from "@/lib/trip";
 
 const PAYMENTS_SHOWN = 30;
@@ -18,7 +19,7 @@ const date = (iso: string, year = true) =>
 const field = "rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm";
 const button = "px-3 py-1.5 rounded-lg text-sm bg-ink text-paper";
 
-// Read-only: the forms here only change the address, never the data.
+// The trip forms only change the address. Nothing is saved unless a plan is made a goal.
 export default async function TripPage({
   searchParams,
 }: {
@@ -30,9 +31,13 @@ export default async function TripPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const workspaceRes = await supabase.from("workspaces").select("id, base_currency").order("name");
-  if (workspaceRes.error) throw new Error(`Could not load trips: ${workspaceRes.error.message}`);
-  const workspaces = (workspaceRes.data ?? []) as { id: string; base_currency: string }[];
+  const [workspaceRes, accountRes] = await Promise.all([
+    supabase.from("workspaces").select("id, name, base_currency").order("name"),
+    supabase.from("assets").select("id, name, workspace_id, type").eq("type", "Cash").order("name"),
+  ]);
+  const failed = workspaceRes.error ?? accountRes.error;
+  if (failed) throw new Error(`Could not load trips: ${failed.message}`);
+  const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string }[];
   if (workspaces.length === 0) redirect("/");
   const currency = workspaces[0].base_currency;
 
@@ -64,6 +69,10 @@ export default async function TripPage({
         chosen,
       })
     : null;
+  const accounts = ((accountRes.data ?? []) as { id: string; name: string; workspace_id: string }[]).flatMap((a) => {
+    const w = workspaces.find((x) => x.id === a.workspace_id);
+    return w ? [{ id: a.id, label: `${a.name} (${w.name})` }] : [];
+  });
   const plan = Math.min(MAX_DAYS, Math.max(0, Math.floor(Number(params.plan) || 0)));
 
   return (
@@ -191,6 +200,25 @@ export default async function TripPage({
                 </p>
               )}
             </form>
+
+            {plan > 0 && (
+              <section className="card-surface rounded-2xl p-5 mb-6">
+                <h2 className="font-medium mb-1">Save for it</h2>
+                <p className="text-xs text-ink-subtle mb-4">
+                  Makes a goal, so you can see what to put away each month. No money moves.
+                </p>
+                <SaveGoal
+                  key={`${trip.from}-${plan}-${s.total}`}
+                  name="Next trip"
+                  amount={(s.spent / s.days) * plan + s.booked}
+                  month={addDays(today, 182).slice(0, 7)}
+                  note={`${plan} ${plan === 1 ? "day" : "days"}, from the trip of ${date(trip.from, false)} to ${date(trip.to)}`}
+                  accounts={accounts}
+                  currency={currency}
+                  goalsHref="/goals"
+                />
+              </section>
+            )}
 
             <section className="mb-6">
               <h2 className="display text-xl mb-3">By category, during the trip</h2>
