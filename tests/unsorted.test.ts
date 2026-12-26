@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarizeUnsorted, type UnsortedTx } from "../src/lib/unsorted.ts";
+import { filingError, summarizeUnsorted, type UnsortedTx } from "../src/lib/unsorted.ts";
 
 let n = 0;
 const tx = (tx_type: string, amount: number, o: Partial<UnsortedTx> = {}): UnsortedTx => ({ id: `t${String(++n).padStart(3, "0")}`, workspace_id: "m", occurred_at: "2026-09-29", description: "Transfer out (X)", amount, tx_type, direction: ["income", "reimbursement", "cc_payment_received"].includes(tx_type) ? "credit" : "debit", category: null, ...o });
@@ -15,7 +15,7 @@ test("lists only rows that count and have no category, largest first", () => {
 test("a bill the card statement shows being paid is confirmed, once", () => {
   const card = tx("cc_payment_received", 194.57, { category: "Credit Card Payment", occurred_at: "2026-10-02" });
   const s = summarizeUnsorted([tx("expense", 194), tx("expense", 194), card]);
-  assert.deepEqual(s.rows.map((r) => r.clue), [{ kind: "card-bill", paidOn: "2026-10-02" }, null]);
+  assert.deepEqual(s.rows.map((r) => r.clue), [{ kind: "card-bill", paidOn: "2026-10-02", accountId: null, saved: 0 }, null]);
   assert.deepEqual(s.cardBills, { count: 1, total: 194 });
   assert.deepEqual(clues([tx("expense", 194), { ...card, occurred_at: "2026-10-05" }]), [null]);
   assert.deepEqual(clues([tx("income", 194), card]), [null]);
@@ -35,4 +35,48 @@ test("the same wording and amount as sorted rows names their category", () => {
   assert.deepEqual(clues([past("From Jane"), past("Other"), open]), [null]);
   assert.deepEqual(clues([past("From Jane", { amount: 90 }), open]), [null]);
   assert.deepEqual(clues([past("From Jane"), { ...open, description: null }]), [null]);
+});
+
+test("a card bill is refiled only once most of its purchases are saved", () => {
+  const card = tx("cc_payment_received", 1000, { category: "Credit Card Payment", account_id: "c1" });
+  const bought = (amount: number, o: Partial<UnsortedTx> = {}) => tx("expense", amount, { category: "Dining", account_id: "c1", occurred_at: "2026-09-01", ...o });
+  const advice = (rows: UnsortedTx[]) => summarizeUnsorted([tx("expense", 1000), card, ...rows]).rows[0].advice;
+  assert.deepEqual(advice([bought(500), bought(300)]), { do: "file", txType: "cc_payment", category: "Credit Card Payment", sure: true });
+  assert.deepEqual(advice([bought(500), bought(299)]), { do: "wait" });
+  // Another card, an older month and a purchase after the bill don't count.
+  assert.deepEqual(advice([bought(900, { account_id: "c2" }), bought(900, { occurred_at: "2026-07-01" }), bought(900, { occurred_at: "2026-09-30" })]), { do: "wait" });
+});
+
+test("money in that matches a purchase days apart is suggested as a payback, once", () => {
+  const hotel = tx("expense", 143.3, { category: "Travel", description: "HOTEL", occurred_at: "2026-09-27" });
+  const s = summarizeUnsorted([hotel, tx("income", 143), tx("income", 143)]);
+  assert.deepEqual(s.rows.map((r) => r.clue?.kind ?? null), ["payback", null]);
+  assert.deepEqual(s.rows[0].advice, { do: "file", txType: "reimbursement", category: "Travel", sure: false });
+  assert.deepEqual(clues([{ ...hotel, occurred_at: "2026-09-25" }, tx("income", 143)]), [null]);
+  assert.deepEqual(clues([{ ...hotel, workspace_id: "other" }, tx("income", 143)]), [null]);
+});
+
+test("the bank's own code points to a category when most rows agree", () => {
+  const past = (category: string, i: number) => tx("expense", 10 + i * 5, { category, description: "Payment (ABCDE) 1" });
+  const open = tx("expense", 500, { description: "Pay for goods (ABCDE)" });
+  assert.deepEqual(clues([past("Bills", 1), past("Bills", 2), past("Bills", 3), past("Bills", 4), past("Food", 5), open]), [{ kind: "same-code", category: "Bills", times: 4, of: 5 }]);
+  assert.deepEqual(clues([past("Bills", 1), past("Bills", 2), past("Bills", 3), past("Food", 4), past("Food", 5), open]), [null]);
+  assert.deepEqual(clues([past("Bills", 1), past("Bills", 2), open]), [null]);
+});
+
+test("a suggestion is sure only after the same row was sorted twice", () => {
+  const past = () => tx("income", 80, { description: "Transfer in 014", category: "From Alex" });
+  const open = tx("income", 80, { description: "Transfer in" });
+  const sure = (rows: UnsortedTx[]) => { const a = summarizeUnsorted(rows).rows[0].advice; return a?.do === "file" && a.sure; };
+  assert.equal(sure([past(), open]), false);
+  assert.equal(sure([past(), past(), open]), true);
+});
+
+test("a filing needs a type that fits the money's direction, and a category", () => {
+  assert.equal(filingError("debit", "expense", "Dining"), null);
+  assert.ok(filingError("debit", "income", "Dining"));
+  assert.ok(filingError("credit", "expense", "Dining"));
+  assert.ok(filingError("debit", "auto", "Dining"));
+  assert.ok(filingError("debit", "expense", "  "));
+  assert.ok(filingError("debit", "expense", "x".repeat(61)));
 });
