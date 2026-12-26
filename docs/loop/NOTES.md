@@ -160,6 +160,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r72-loan-rate: `/payoff` compares a bank's offer with the present loan, PASS. It must still answer when the payment falls short of the interest, because that is when the offer matters most.
 - r73-together: r65, r66, r68, r70 and r72 on the live version.
 - r74-income-todo: the dashboard's to-do list now asks about income that may be a refund, PASS. It is built on r73-together, so it is also the newest combined preview.
+- r75-late-two-months: pay, usual spending, cash cover, goals and the restart plan stay right in a new year with two late months, PASS on the second try. The first try judged a month unfinished by its spending and dropped a complete, quiet one; count records instead. Built on r74, so it is the newest combined preview.
+- Lesson: compare every page with the version before under today's clock too. That is what caught the first try.
 
 ## Backlog
 
