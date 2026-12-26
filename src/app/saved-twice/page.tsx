@@ -39,13 +39,15 @@ export default async function SavedTwicePage() {
       .from("transactions")
       .select("id, workspace_id, occurred_at, description, amount, category, linked_tx_id, tx_type")
       .in("workspace_id", workspaces.map((w) => w.id))
-      .or(`tx_type.eq.expense,and(tx_type.eq.transfer,category.eq."${ASIDE_CATEGORY}")`)
+      .in("tx_type", ["expense", "transfer"])
       .order("occurred_at")
       .order("id")
       .range(from, to)
   );
-  const s = findSavedTwice(transactions);
-  const side = (t: SavedTx) => `${nameById.get(t.workspace_id) ?? "—"} · ${date(t.occurred_at)}`;
+  const s = findSavedTwice(
+    // Transfers only matter here when they are copies already set aside.
+    transactions.filter((t) => t.tx_type === "expense" || t.category === ASIDE_CATEGORY)
+  );
 
   return (
     <AppShell userEmail={user.email ?? null}>
