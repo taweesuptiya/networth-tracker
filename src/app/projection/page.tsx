@@ -79,7 +79,7 @@ export default async function ProjectionPage({
   );
   // Sum of savings-type assets — used as the "current" anchor for actual savings back-propagation
   const actualSavingsBalance = (assetsData ?? [])
-    .filter((a) => (a as { type?: string }).type === "savings")
+    .filter((a) => (a as { type?: string }).type === "Cash")
     .reduce((s, a) => s + valueInBase(a, active.base_currency, usdToThb), 0);
 
   const headerStarting = (
