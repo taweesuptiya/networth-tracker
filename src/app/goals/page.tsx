@@ -132,7 +132,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
 
         {savings.unsortedSpending > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
-            {`${full(savings.unsortedSpending)} ${currency} of this year's spending has no category, so what you keep may be off. `}
+            {`${full(savings.unsortedSpending)} ${currency} of spending in ${reviewYear(today)} has no category, so what you keep may be off. `}
             <Link href="/unsorted" className="underline hover:text-ink">
               Sort it
             </Link>

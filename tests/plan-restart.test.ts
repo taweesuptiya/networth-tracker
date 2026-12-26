@@ -24,6 +24,9 @@ test("take-home pay is the lowest of the last three full months", () => {
   const rows = [pay("2026-09-29", 80), pay("2026-10-29", 85), pay("2026-11-27", 60), pay("2026-11-28", 30), pay("2026-12-25", 1)];
   assert.equal(takeHomePay(rows, "2026-12-26"), 80);
   assert.equal(takeHomePay(rows.slice(1), "2026-12-26"), null);
+  // January, before December's pay is saved: the three months before it count.
+  assert.equal(takeHomePay(rows.slice(0, 4), "2027-01-03"), 80);
+  assert.equal(takeHomePay(rows.slice(0, 4), "2027-02-03"), null);
 });
 
 test("puts today's assets in the plan's groups", () => {
