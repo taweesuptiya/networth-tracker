@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -138,6 +139,11 @@ function CheckCard({ check }: { check: HealthCheck }) {
       <div className="flex items-center gap-3">
         <span className={`h-2.5 w-2.5 rounded-full ${DOT[check.status]}`} aria-hidden="true" />
         <h2 className="font-medium">{check.title}</h2>
+        {check.id === "categories" && check.status !== "ok" && (
+          <Link href="/review-queue" className="ml-auto text-sm underline hover:text-ink">
+            Answer them
+          </Link>
+        )}
         <span className="ml-auto text-xs text-ink-subtle">{LABEL[check.status]}</span>
       </div>
       <p className="text-sm text-ink-subtle mt-2">{check.summary}</p>

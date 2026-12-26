@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -113,7 +114,10 @@ export default async function UnsortedPage() {
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
         <p className="text-sm text-ink-subtle mb-4">
           Transactions with no category that still count in your totals, largest first. Each one says what it probably is
-          and what to do. Nothing changes until you press a button, and you can undo it.
+          and what to do. Nothing changes until you press a button, and you can undo it.{" "}
+          <Link href="/review-queue" className="underline hover:text-ink">
+            Answer flagged rows one at a time
+          </Link>
         </p>
         {s.cardBills.count + s.maybeCardBills.count > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
