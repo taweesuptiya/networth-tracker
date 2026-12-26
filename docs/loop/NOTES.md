@@ -61,6 +61,10 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 53 | loop/r53-together | Rounds 26 to 52 combined | PASS | 1 |
 | 54 | loop/r54-long-plan | Long-term plan says when returns cover costs, and can start from today | PASS | 1 |
 | 55 | loop/r55-together | Rounds 26 to 54 combined | PASS | 1 |
+| 56 | loop/r56-due-dates | Debts page says when a card is paid or its due date has passed | PASS | 2 |
+| 57 | loop/r57-together | Rounds 26 to 56 combined | PASS | 1 |
+| 58 | loop/r58-join-categories | Join categories saved under two names, with undo | PASS | 1 |
+| 59 | loop/r59-together | Rounds 26 to 58 combined | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -131,6 +135,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - The test copy ages. When SQL and the page differ, compare the newest created_at first.
 - Reading the live pages in full found more real faults than new ideas did. Do that sweep first.
 - Don't pair a debt with a person because the amounts match. Check everything else sent to and from them; it may be family.
+- `src/lib/debt.ts` uses the `@/` alias, so tests can't load it. Put new tested logic in its own file.
+- Saved category names (aliases) apply only to uploaded statements. Rows added any other way keep the old name.
+- The people page skips the user by matching the sign-in email, so the test sign-in shows them as a person. Not a fault.
 
 ## Backlog
 
