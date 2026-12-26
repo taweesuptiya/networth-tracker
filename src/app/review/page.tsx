@@ -137,6 +137,10 @@ export default async function ReviewPage({
     else cur.last = v;
   }
 
+  const moves = monthMoves(
+    (snapshotRows ?? []).map((s) => ({ recorded_at: String(s.recorded_at), total_value: Number(s.total_value) }))
+  );
+
   // Per-asset monthly snapshots — sum to get a precise per-month investment total
   const { data: massRows } = await supabase
     .from("monthly_asset_snapshots")
@@ -398,7 +402,8 @@ export default async function ReviewPage({
                 : null;
 
             // Asset balance changes
-            const nwChange = snap ? snap.last - snap.first : null;
+            const move = moves.get(m);
+            const nwChange = move ? move.moved : null;
             const savingChange = actualNet;
             // Prefer precise investment change when available; fall back to derived value
             const otherAssetChange =
@@ -473,6 +478,11 @@ export default async function ReviewPage({
                       {fmt(Math.abs(nwChange))}
                     </p>
                   )}
+                  {move?.steps.map((step) => (
+                    <p key={step.date + step.amount} className="text-xs mt-1 text-ink-subtle">
+                      {`Not counted: ${step.amount >= 0 ? "+" : "−"}${fmt(Math.abs(step.amount))} on ${Number(step.date.slice(8))} ${new Date(`${step.date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}, a jump too big for prices or spending. Likely an asset added, removed or corrected.`}
+                    </p>
+                  ))}
                 </div>
 
                 {/* Cash flow vs budget */}
