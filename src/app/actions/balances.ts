@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { isByHand, withWorth, worth, type HandAsset } from "@/lib/balances";
+
+type Saved = { manual_value: number | null; price_per_unit: number | null; updated_at: string | null };
+export type BalanceChange = { id: string; before: Saved; after: Saved };
+const CHANGED = "This value was changed in the meantime. Refresh the page to see it.";
+
+async function signedIn() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user ? supabase : null;
+}
+
+// Writes only while the asset still holds the values we expect.
+async function swap(
+  supabase: NonNullable<Awaited<ReturnType<typeof signedIn>>>,
+  id: string,
+  from: Saved,
+  to: Saved
+): Promise<string | null> {
+  let q = supabase.from("assets").update(to).eq("id", id);
+  q = from.manual_value == null ? q.is("manual_value", null) : q.eq("manual_value", from.manual_value);
+  q = from.price_per_unit == null ? q.is("price_per_unit", null) : q.eq("price_per_unit", from.price_per_unit);
+  const { data, error } = await q.select("id");
+  if (error || !data?.length) return error?.message ?? CHANGED;
+  ["/balances", "/health", "/debt", "/"].forEach((p) => revalidatePath(p));
+  return null;
+}
+
+// Saves a new value, or the same one again to mark it as checked today.
+export async function saveBalance(
+  id: string,
+  shown: number,
+  value: number
+): Promise<{ change: BalanceChange | null; error: string | null }> {
+  const supabase = await signedIn();
+  if (!supabase) return { change: null, error: "Sign in again to save." };
+  if (!Number.isFinite(value) || value < 0 || value > 1e12) return { change: null, error: "Enter an amount of zero or more." };
+  const { data, error } = await supabase
+    .from("assets")
+    .select("id, workspace_id, name, type, price_source, units, price_per_unit, manual_value, currency, updated_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return { change: null, error: error.message };
+  const asset = data as HandAsset | null;
+  if (!asset || !isByHand(asset) || Math.abs(worth(asset) - shown) > 0.005) return { change: null, error: CHANGED };
+  const before = { manual_value: asset.manual_value, price_per_unit: asset.price_per_unit, updated_at: asset.updated_at };
+  const next = value === shown ? { manual_value: asset.manual_value, price_per_unit: asset.price_per_unit } : withWorth(asset, value);
+  const after = { ...next, updated_at: new Date().toISOString() };
+  const problem = await swap(supabase, id, before, after);
+  return problem ? { change: null, error: problem } : { change: { id, before, after }, error: null };
+}
+
+export async function undoBalance(c: BalanceChange): Promise<{ error: string | null }> {
+  const supabase = await signedIn();
+  if (!supabase) return { error: "Sign in again to save." };
+  return { error: await swap(supabase, c.id, c.after, c.before) };
+}

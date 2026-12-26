@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { movedSince, toCheck, withWorth, worth, type HandAsset } from "../src/lib/balances.ts";
+
+const a = (id: string, o: Partial<HandAsset> = {}): HandAsset => ({
+  id,
+  workspace_id: "p",
+  name: id,
+  type: "Cash",
+  price_source: "manual",
+  units: null,
+  price_per_unit: null,
+  manual_value: 100,
+  currency: "THB",
+  updated_at: "2026-12-20",
+  ...o,
+});
+
+test("lists hand-typed values, the ones due first", () => {
+  const rows = [
+    a("fresh"),
+    a("old", { updated_at: "2026-12-12" }),
+    a("home", { type: "House", updated_at: "2026-03-01" }),
+    a("loan", { type: "Other", units: 1, price_per_unit: 5, manual_value: null, updated_at: "2026-11-15" }),
+    a("auto", { type: "Fund", price_source: "finnomena", manual_value: null }),
+    a("never", { updated_at: null }),
+  ];
+  assert.deepEqual(
+    toCheck(rows, "2026-12-26").map((x) => [x.id, x.due]),
+    [["never", true], ["loan", true], ["old", true], ["home", false], ["fresh", false]]
+  );
+});
+
+test("adds up what moved after the balance was saved", () => {
+  const rows = [
+    { workspace_id: "p", occurred_at: "2026-12-20", amount: 999, direction: "credit" },
+    { workspace_id: "p", occurred_at: "2026-12-21", amount: 50, direction: "credit" },
+    { workspace_id: "p", occurred_at: "2026-12-22", amount: 80, direction: "debit" },
+    { workspace_id: "m", occurred_at: "2026-12-22", amount: 7, direction: "debit" },
+  ];
+  assert.equal(movedSince(a("x"), [a("x")], rows), -30);
+  assert.equal(movedSince(a("x"), [a("x"), a("y")], rows), null);
+  assert.equal(movedSince(a("x"), [a("x")], []), null);
+});
+
+test("keeps a value the way it was entered", () => {
+  const byUnit = { units: 4, price_per_unit: 25, manual_value: null };
+  assert.equal(worth(byUnit), 100);
+  assert.deepEqual(withWorth(byUnit, 60), { manual_value: null, price_per_unit: 15 });
+  assert.deepEqual(withWorth({ units: null, price_per_unit: null, manual_value: 1 }, 60), { manual_value: 60, price_per_unit: null });
+});

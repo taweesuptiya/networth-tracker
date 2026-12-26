@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -106,6 +107,11 @@ export default async function HealthPage() {
         <p className="text-sm text-ink-subtle mt-3">
           {counts.ok} fine, {counts.warn} to look at, {counts.bad} broken. Checked {today}, all
           workspaces.
+        </p>
+        <p className="text-sm mt-2">
+          <Link href="/balances" className="underline text-ink-subtle hover:text-ink">
+            Check the balances you type in by hand
+          </Link>
         </p>
       </header>
 
