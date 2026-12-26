@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { withPastYear } from "@/lib/history-rows";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { setupWorkspaces } from "@/app/actions/workspaces";
@@ -242,7 +243,8 @@ export default async function Home({
   const snapshotForMonth = (m: string) => investmentByMonth.get(m);
 
   // First pass — record snapshot months precisely; use forecast row order for chart x-axis
-  for (const r of rows) {
+  const chartRows = withPastYear(rows, currentMonthKey);
+  for (const r of chartRows) {
     const m = r.month;
     const snap = snapshotForMonth(m);
     const a = actualsByMonth.get(m);
@@ -526,7 +528,7 @@ export default async function Home({
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
           <div className="lg:col-span-2">
             <DashboardCharts
-              rows={rows}
+              rows={chartRows}
               actuals={actuals}
               savedBudgets={savedBudgets}
               actualNetworth={actualNetworth}

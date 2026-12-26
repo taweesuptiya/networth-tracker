@@ -28,7 +28,7 @@ export function NetworthChart({
     const a = actuals?.find((x) => x.month === r.month);
     return {
       month: r.month,
-      Projected: Math.round(r.total_networth),
+      Projected: Number.isFinite(r.total_networth) ? Math.round(r.total_networth) : null,
       Actual: a ? Math.round(a.total) : null,
     };
   });
