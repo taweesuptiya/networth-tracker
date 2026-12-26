@@ -65,6 +65,10 @@ export default async function AccountsPage({
           <Link href="/coverage" className="underline">
             See which months have no statement saved
           </Link>
+          {" Â· "}
+          <Link href="/rule-ideas" className="underline">
+            See rules worth adding
+          </Link>
         </p>
         <AccountsManager workspaceId={active.id} accounts={accounts} />
         <AiInstructionsManager
