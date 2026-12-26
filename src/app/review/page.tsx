@@ -283,6 +283,9 @@ export default async function ReviewPage({
             How the months <span className="italic text-oxblood">moved</span>.
           </h1>
           <div className="flex items-center gap-3 md:pb-1">
+            <Link href={`/year?ws=${active.id}`} className="text-xs underline text-ink-subtle hover:text-ink">
+              The year
+            </Link>
             <Link href="/people" className="text-xs underline text-ink-subtle hover:text-ink">
               By person
             </Link>

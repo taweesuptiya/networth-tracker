@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { summarizeYear, yearToShow, type YearMonth } from "../src/lib/year.ts";
+
+const m = (month: string, spend: Record<string, number>, rest: Partial<YearMonth> = {}): YearMonth => ({
+  month,
+  earned_income: 0,
+  moved_in: 0,
+  moved_out: 0,
+  unsorted_in: 0,
+  debt_principal: 0,
+  invested: 0,
+  expense: Object.values(spend).reduce((a, b) => a + b, 0),
+  expense_by_category: new Map(Object.entries(spend)),
+  ...rest,
+});
+
+test("adds up the year, and everything that came in is accounted for", () => {
+  const s = summarizeYear(
+    [
+      m("2025-12", { Dining: 999 }, { earned_income: 999 }),
+      m("2026-01", { Dining: 30, Travel: 10 }, { earned_income: 100, moved_in: 5 }),
+      m("2026-02", { Dining: 60, Travel: -10 }, { earned_income: 100, invested: 20, debt_principal: 15, moved_out: 5, unsorted_in: 7 }),
+      m("2026-04", { Dining: 20 }),
+    ],
+    2026,
+    "2026-04-10"
+  );
+  assert.deepEqual([s.earned, s.movedIn, s.spent, s.loanPaid, s.movedOut, s.invested, s.left], [200, 5, 110, 15, 5, 20, 55]);
+  assert.deepEqual(s.missing, ["2026-03"]);
+  assert.equal(s.unsortedIn, 7);
+  assert.deepEqual(s.categories.map((c) => [c.category, c.spent, c.topMonth, c.topAmount]), [["Dining", 110, "2026-02", 60]]);
+  assert.deepEqual(s.dearest, { month: "2026-02", spent: 50 });
+  assert.deepEqual(s.cheapest, { month: "2026-01", spent: 40 });
+});
+
+test("an empty year doesn't break", () => {
+  const s = summarizeYear([], 2026, "2026-02-01");
+  assert.deepEqual([s.left, s.dearest, s.categories.length, s.missing.length], [0, null, 0, 2]);
+});
+
+test("January opens on the year just finished", () => {
+  assert.equal(yearToShow(undefined, "2027-01-03"), 2026);
+  assert.equal(yearToShow("2027", "2027-01-03"), 2027);
+  assert.equal(yearToShow("1999", "2026-12-26"), 2026);
+});
