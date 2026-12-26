@@ -101,7 +101,7 @@ export default async function BigCostsPage({ searchParams }: { searchParams: Pro
               .map((a) => ({ id: a.id, label: `${a.name} (${nameById.get(a.workspace_id)})` }))}
             goalName={`Big costs ${nextYear}`}
             goalMonth={`${nextYear}-12`}
-            goalsHref="/"
+            goalsHref="/goals"
           />
         )}
       </main>
