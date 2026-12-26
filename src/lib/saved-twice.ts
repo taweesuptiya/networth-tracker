@@ -10,6 +10,7 @@ export type SavedTx = {
   amount: number;
   category: string | null;
   linked_tx_id: string | null;
+  tx_type?: string;
 };
 
 // One import may use the purchase day and the other the posting day, which
@@ -33,6 +34,8 @@ const dayNumber = (iso: string) => Math.floor(Date.parse(`${iso.slice(0, 10)}T00
 export function shopKey(description: string | null): string {
   return (description ?? "").toLowerCase().replace(/[^\p{L}\p{M}]+/gu, "").slice(0, 5);
 }
+
+const isAside = (t: SavedTx) => t.tx_type === "transfer" && t.category === ASIDE_CATEGORY;
 
 // Two rows that can be one purchase saved in two workspaces.
 export function isSameCharge(a: SavedTx, b: SavedTx): boolean {
@@ -76,6 +79,9 @@ export function findSavedTwice(transactions: SavedTx[]): SavedTwiceSummary {
         );
       if (!b) continue;
       used.add(a.id).add(b.id);
+      // Copies set aside still take their partner, so a later purchase of the
+      // same amount isn't matched to the charge that was kept.
+      if (isAside(a) || isAside(b)) continue;
       pairs.push({ amount: Number(a.amount), first: a, second: b });
     }
   }

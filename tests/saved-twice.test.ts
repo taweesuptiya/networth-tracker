@@ -40,3 +40,13 @@ test("a copy is set aside only when the two rows still look like one purchase", 
     assert.equal(isSameCharge(a, { ...b, ...change }), false);
   assert.equal(isSameCharge({ ...a, description: "" }, { ...b, description: "" }), false);
 });
+
+test("once a copy is set aside, a later purchase of the same amount isn't flagged", () => {
+  const row = (id: string, ws: string, day: string) => ({ id, workspace_id: ws, occurred_at: day, description: "RIDE", amount: 123, category: "Transport", linked_tx_id: null, tx_type: "expense" });
+  const rows = [row("p1", "p", "2026-03-20"), row("m1", "m", "2026-03-23"), row("p2", "p", "2026-03-26")];
+  assert.deepEqual(findSavedTwice(rows).pairs.map((x) => [x.first.id, x.second.id]), [["p1", "m1"]]);
+  for (const id of ["p1", "m1"]) {
+    const after = rows.map((r) => (r.id === id ? { ...r, tx_type: "transfer", category: "Saved twice" } : r));
+    assert.equal(findSavedTwice(after).pairs.length, 0);
+  }
+});

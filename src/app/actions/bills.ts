@@ -64,7 +64,7 @@ export async function markBillPaid(
   if (before.length !== ids.length || before.some((d) => !d.balance_as_of)) return { settled: null, error: CHANGED };
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const changes = settle(before, stillOwed, paidOn, today);
-  if (!changes) return { settled: null, error: "That amount or date doesn't fit this bill." };
+  if (!changes) return { settled: null, error: "That doesn't fit this bill's saved balance, which may have changed. Refresh the page to see it." };
 
   const problem = await swapAll(supabase, before, changes);
   if (problem) return { settled: null, error: problem };
