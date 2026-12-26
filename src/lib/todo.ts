@@ -1,0 +1,115 @@
+// Puts the fixes found across the app in one order: what's urgent first, then
+// what moves the numbers most. Pure functions with no imports, so tests can
+// load this file directly.
+
+export type Todo = {
+  id: string;
+  title: string;
+  why: string;
+  amount: number | null; // money the fix affects, when known
+  urgent: boolean;
+  href: string;
+  action: string;
+};
+
+export type Findings = {
+  bills: { name: string; days: number; left: number; overstated: number }[]; // unpaid, or paid but still counted as debt
+  review: { questions: number; rows: number; total: number };
+  twice: { charges: number; total: number };
+  unsorted: { rows: number; total: number }; // ready to sort, not already in the review queue
+  statements: { cardMonths: number; quietMonths: number };
+  oldValues: string[]; // names of holdings whose value was typed in long ago
+};
+
+export const BILL_SOON_DAYS = 7;
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+const list = (names: string[]) =>
+  names.length <= 3 ? names.join(names.length === 2 ? " and " : ", ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+
+export function buildTodos(f: Findings): Todo[] {
+  const todos: Todo[] = [];
+  const owed = f.bills.filter((b) => b.left >= 1 && b.days <= BILL_SOON_DAYS);
+  const stale = f.bills.filter((b) => b.overstated > 0);
+  if (owed.length > 0) {
+    const late = owed.filter((b) => b.days < 0);
+    todos.push({
+      id: "bills",
+      title: late.length > 0 ? "Check a bill that may be late" : "Pay a bill due soon",
+      why:
+        `${list(owed.map((b) => b.name))}: no full payment is saved yet.` +
+        (stale.length > 0 ? " Some was paid but still counts as debt." : ""),
+      amount: owed.reduce((s, b) => s + b.left, 0),
+      urgent: true,
+      href: "/bills",
+      action: "Check it",
+    });
+  } else if (stale.length > 0)
+    todos.push({
+      id: "bills",
+      title: "Mark a paid bill as paid",
+      why: `${list(stale.map((b) => b.name))}: paid, but still counted as debt, so your net worth looks too low.`,
+      amount: stale.reduce((s, b) => s + b.overstated, 0),
+      urgent: false,
+      href: "/bills",
+      action: "Mark it paid",
+    });
+  if (f.review.rows > 0)
+    todos.push({
+      id: "review",
+      title: `Answer ${count(f.review.questions, "question")}`,
+      why: `The tracker wasn't sure about ${count(f.review.rows, "row")}.`,
+      amount: f.review.total,
+      urgent: false,
+      href: "/review-queue",
+      action: "Answer them",
+    });
+  if (f.twice.charges > 0)
+    todos.push({
+      id: "twice",
+      title: `Fix ${count(f.twice.charges, "charge")} saved twice`,
+      why: "They are in both workspaces, so household spending looks too high.",
+      amount: f.twice.total,
+      urgent: false,
+      href: "/saved-twice",
+      action: "Choose which to keep",
+    });
+  if (f.unsorted.rows > 0)
+    todos.push({
+      id: "unsorted",
+      title: `Sort ${count(f.unsorted.rows, "row")} with no category`,
+      why: "They count in your totals, but not under any kind of spending or income.",
+      amount: f.unsorted.total,
+      urgent: false,
+      href: "/unsorted",
+      action: "Sort them",
+    });
+  const { cardMonths, quietMonths } = f.statements;
+  if (cardMonths + quietMonths > 0)
+    todos.push({
+      id: "statements",
+      title: "Upload missing statements",
+      why: [
+        cardMonths > 0 && `${count(cardMonths, "card month")} with a bill paid but no purchases saved`,
+        quietMonths > 0 && `${count(quietMonths, "month")} with nothing saved for an account`,
+      ]
+        .filter(Boolean)
+        .join(", and ")
+        .concat("."),
+      amount: null,
+      urgent: false,
+      href: "/coverage",
+      action: "See which",
+    });
+  if (f.oldValues.length > 0)
+    todos.push({
+      id: "values",
+      title: "Update values you typed in",
+      why: `${list(f.oldValues)} ${f.oldValues.length === 1 ? "hasn't" : "haven't"} changed in a while.`,
+      amount: null,
+      urgent: false,
+      href: "/health",
+      action: "See which",
+    });
+  // Sort keeps the order above for ties and for fixes with no amount.
+  return todos.sort((a, b) => Number(b.urgent) - Number(a.urgent) || (b.amount ?? -1) - (a.amount ?? -1));
+}
