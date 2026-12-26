@@ -44,6 +44,12 @@ This repo is public. Never write amounts, names or account details here, in comm
 | 36 | loop/r36-rule-ideas | Import rules suggested from how payees are filed, with undo | PASS | 2 |
 | 37 | loop/r37-cash-ahead | Cash day by day to the end of next month, lowest point | PASS | 1 |
 | 38 | loop/r38-together | Rounds 26 to 37 combined | PASS | 1 |
+| 39 | loop/r39-owed | Lent and borrowed: say what large payments were, record repayments | PASS | 3 |
+| 40 | loop/r40-balances | Check hand-typed balances in one place | PASS | 1 |
+| 41 | loop/r41-together | Rounds 26 to 40 combined | PASS | 1 |
+| 42 | loop/r42-todo-more | Loans, balances, rules and cash in What to fix next (includes r41) | PASS | 1 |
+| 43 | loop/r43-dashboard-fit | Dashboard figures stay inside their cards | PASS | 2 |
+| 44 | loop/r44-together | Rounds 26 to 43 combined | PASS | 1 |
 
 After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
@@ -98,10 +104,12 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - The stand-in database must honour every filter a page uses. It ignored "is not null" once and a page failed for no real reason.
 - "Add all" must leave out anything that goes against a choice the owner already made.
 - A suggested rule can't split a loan payment. Leave those rows out.
+- Undo must restore every column the save touched, dates and review flags included.
+- When a page answers something another page also asks, clear it in both places.
+- Look at pages at 1024px too, not only wide and phone: that is where the dashboard figures spilled out.
 
 ## Backlog
 
-- Money in filed as a loan with no matching debt: ask whether it was borrowed or paid back. The dashboard counts it as income.
 
 - Year in review, only if it adds something the Spending, Savings and Places pages lack.
 
