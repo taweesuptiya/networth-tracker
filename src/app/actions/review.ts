@@ -13,7 +13,7 @@ const CHANGED = "This row was changed since the page loaded. Refresh to see it."
 const MAX_AT_ONCE = 100;
 
 function refreshPages() {
-  for (const path of ["/review-queue", "/transactions", "/unsorted", "/household", "/projection", "/health", "/"])
+  for (const path of ["/questions", "/transactions", "/unsorted", "/household", "/projection", "/health", "/"])
     revalidatePath(path);
 }
 
