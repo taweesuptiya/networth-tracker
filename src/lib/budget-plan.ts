@@ -47,7 +47,7 @@ export function planRows(input: {
   ahead: PlanMonth[]; // months still to come
   spent: Spent[];
   recorded: string[]; // full months with records, any order
-}): { rows: PlanRow[]; months: string[] } {
+}): { rows: PlanRow[]; months: string[]; average: number } {
   const months = [...new Set(input.recorded)].sort().slice(-HISTORY_MONTHS);
   const history = new Map<string, { name: string; amounts: number[] }>();
   for (const s of input.spent) {
@@ -109,6 +109,8 @@ export function planRows(input: {
   const worth = (r: PlanRow) => (r.rename ? 1e12 : 0) + (r.off ? 1e9 : 0) + Math.abs(r.average - (r.budget ?? 0));
   return {
     months,
+    // Every category, also those where more was paid back than spent.
+    average: cents(rows.reduce((s, r) => s + r.average, 0)),
     rows: rows
       .filter((r) => r.budget != null || r.varies || r.average > 0)
       .sort((a, b) => worth(b) - worth(a) || a.label.localeCompare(b.label)),
