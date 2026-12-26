@@ -140,6 +140,9 @@ export default async function SpendingPage({
           </Link>{" or "}
           <Link href="/big-costs" className="underline hover:text-ink">
             plan for big costs
+          </Link>{" "}
+          <Link href="/categories" className="underline hover:text-ink">
+            Tidy your categories
           </Link>
         </p>
         {s.emptyMonths.length > 0 && (
