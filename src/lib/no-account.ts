@@ -49,7 +49,7 @@ export function batchRows(transactions: PlacedTx[], accounts: HomeAccount[]): Ba
 
   const guess = (t: PlacedTx): Pick<Batch, "accountId" | "reason"> => {
     const name = payee(t.description);
-    const before = name.length > 4 ? seen.get(`${t.workspace_id}|${name}`) : undefined;
+    const before = name.length >= 4 ? seen.get(`${t.workspace_id}|${name}`) : undefined;
     if (before?.size === 1) return { accountId: [...before][0], reason: "same-name" };
     // "To" and "From" are how banks write moves; a card bill is paid from one too.
     if (/^(to|from) /.test(name) || t.tx_type === "cc_payment") {
