@@ -9,10 +9,18 @@ const m = (month: string, spend: Record<string, number>, rest: Partial<YearMonth
   moved_out: 0,
   unsorted_in: 0,
   debt_principal: 0,
-  invested: 0,
   expense: Object.values(spend).reduce((a, b) => a + b, 0),
   expense_by_category: new Map(Object.entries(spend)),
   ...rest,
+});
+
+const t = (occurred_at: string, amount: number, tx_type: string, direction = "debit", category = "Investment") => ({
+  occurred_at,
+  amount,
+  tx_type,
+  direction,
+  category,
+  target_workspace_id: null,
 });
 
 test("adds up the year, and everything that came in is accounted for", () => {
@@ -20,13 +28,20 @@ test("adds up the year, and everything that came in is accounted for", () => {
     [
       m("2025-12", { Dining: 999 }, { earned_income: 999 }),
       m("2026-01", { Dining: 30, Travel: 10 }, { earned_income: 100, moved_in: 5 }),
-      m("2026-02", { Dining: 60, Travel: -10 }, { earned_income: 100, invested: 20, debt_principal: 15, moved_out: 5, unsorted_in: 7 }),
+      m("2026-02", { Dining: 60, Travel: -10 }, { earned_income: 100, debt_principal: 15, moved_out: 5, unsorted_in: 7 }),
       m("2026-04", { Dining: 20 }),
+    ],
+    [
+      t("2026-02-01", 20, "asset_buy"),
+      t("2026-02-02", 90, "asset_sell", "credit"),
+      t("2026-02-03", 80, "transfer"),
+      t("2026-02-04", 500, "transfer", "debit", "Credit Card Payment"),
+      t("2025-12-31", 700, "asset_buy"),
     ],
     2026,
     "2026-04-10"
   );
-  assert.deepEqual([s.earned, s.movedIn, s.spent, s.loanPaid, s.movedOut, s.invested, s.left], [200, 5, 110, 15, 5, 20, 55]);
+  assert.deepEqual([s.earned, s.movedIn, s.spent, s.loanPaid, s.movedOut, s.bought, s.sold, s.sentToInvest, s.left], [200, 5, 110, 15, 5, 20, 90, 80, 65]);
   assert.deepEqual(s.missing, ["2026-03"]);
   assert.equal(s.unsortedIn, 7);
   assert.deepEqual(s.categories.map((c) => [c.category, c.spent, c.topMonth, c.topAmount]), [["Dining", 110, "2026-02", 60]]);
@@ -35,7 +50,7 @@ test("adds up the year, and everything that came in is accounted for", () => {
 });
 
 test("an empty year doesn't break", () => {
-  const s = summarizeYear([], 2026, "2026-02-01");
+  const s = summarizeYear([], [], 2026, "2026-02-01");
   assert.deepEqual([s.left, s.dearest, s.categories.length, s.missing.length], [0, null, 0, 2]);
 });
 

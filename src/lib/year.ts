@@ -8,7 +8,6 @@ export type YearMonth = {
   moved_out: number;
   unsorted_in: number;
   debt_principal: number;
-  invested: number;
   expense: number;
   expense_by_category: Map<string, number>;
 };
@@ -22,7 +21,9 @@ export type YearSummary = {
   spent: number;
   loanPaid: number;
   movedOut: number;
-  invested: number;
+  bought: number; // funds and shares
+  sold: number;
+  sentToInvest: number; // moved to an account this app doesn't follow, to be invested
   left: number; // what came in less all of the above
   unsortedIn: number; // money in nobody has said the meaning of; in none of the totals
   categories: YearCategory[]; // most spent first
@@ -40,7 +41,16 @@ export function yearToShow(asked: string | undefined, today: string): number {
   return today.slice(5, 7) === "01" ? now - 1 : now;
 }
 
-export function summarizeYear(monthly: YearMonth[], year: number, today: string): YearSummary {
+export type InvestTx = {
+  occurred_at: string;
+  amount: number;
+  direction: string;
+  tx_type: string;
+  category: string | null;
+  target_workspace_id: string | null;
+};
+
+export function summarizeYear(monthly: YearMonth[], transactions: InvestTx[], year: number, today: string): YearSummary {
   const rows = monthly.filter((m) => m.month.startsWith(`${year}-`)).sort((a, b) => a.month.localeCompare(b.month));
   const months = rows.map((r) => r.month);
   const thisMonth = today.slice(0, 7);
@@ -77,7 +87,16 @@ export function summarizeYear(monthly: YearMonth[], year: number, today: string)
   const movedIn = sum((r) => r.moved_in);
   const loanPaid = sum((r) => r.debt_principal);
   const movedOut = sum((r) => r.moved_out);
-  const invested = sum((r) => r.invested);
+  const inYear = transactions.filter((t) => t.occurred_at.startsWith(`${year}-`));
+  const add = (list: InvestTx[], sign: (t: InvestTx) => number = () => 1) =>
+    cents(list.reduce((s, t) => s + sign(t) * Number(t.amount), 0));
+  const bought = add(inYear.filter((t) => t.tx_type === "asset_buy"));
+  const sold = add(inYear.filter((t) => t.tx_type === "asset_sell"));
+  // Other transfers only move money between your own accounts, or pay a card.
+  const sentToInvest = add(
+    inYear.filter((t) => t.tx_type === "transfer" && !t.target_workspace_id && /^investments?$/i.test(t.category?.trim() ?? "")),
+    (t) => (t.direction === "debit" ? 1 : -1)
+  );
   return {
     months,
     missing,
@@ -86,8 +105,10 @@ export function summarizeYear(monthly: YearMonth[], year: number, today: string)
     spent,
     loanPaid,
     movedOut,
-    invested,
-    left: cents(earned + movedIn - spent - loanPaid - movedOut - invested),
+    bought,
+    sold,
+    sentToInvest,
+    left: cents(earned + movedIn + sold - spent - loanPaid - movedOut - bought - sentToInvest),
     unsortedIn: sum((r) => r.unsorted_in),
     categories,
     dearest: whole.length > 1 ? pick(whole[whole.length - 1]) : null,
