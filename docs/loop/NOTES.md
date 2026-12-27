@@ -178,6 +178,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: a preview address label can't pass 63 characters, so `rN-<slug>` must be 14 characters or fewer. r74, r75, r79 and r82-why-changed were too long; r82 is also pushed as `r82-why`.
 - r84-links (on r83, so the newest combined preview, r80 to r84): a transfer whose other side can't be saved is put on "Needs a look", in uploads and in the daily import, PASS by tests, build and reading. Not run against a real import.
 - r85-past (on r84, so the newest combined preview, r80 to r85): Projection says when the plan starts and links to Budget and Monthly review for earlier months, PASS. Before this round, 43 pages were compared with the live version: only the expected text differed.
+- r80 to r85 went live on 27 Dec 2026 with the owner's OK (main 57bb2b6, build success). Previous live commit was fd5aa1f. Later rounds start from main and are previews only.
 
 ## Backlog
 
