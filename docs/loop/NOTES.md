@@ -199,6 +199,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: `net` leaves loan principal out, so it moves worth after debts, not cash. My own r96 check made the same mistake as the code; check from the raw amounts, not from the code's idea of net.
 - r98-plan (on r97, so the newest combined preview): only Personal's plan could be restarted. The Marriage projection now says when its plan is over a tenth away from the records, fills in today's figures as a preview, and saves with Undo. The plan can hold investments and pays the loan down (optional fields in the saved plan, no schema change; older plans work as before). Marriage's dashboard chart and Projection total are after debts, like its plan. Saving, going back and undoing tested on the stand-in, PASS.
 - r99-phone (on r98, so the newest combined preview): on phones the dashboard's charts are folded (`phone-fold.tsx`), each closed row giving its answer; a quarter shorter, desktop unchanged. The note that a plan has drifted now covers Personal too, by the chart, and is no longer repeated under Milestones. PASS.
+- r100-tools (on r99, so the newest combined preview): measured every page at phone width. The four main pages fit in a screen and a half or less. Long lists on Rules to add, Accounts (rules), Work costs, Income and Subscriptions now show their first rows with "Show all". "Add all rules" lists every rule and asks before saving. Still long on a phone: Transactions, Monthly review, Projection, What if. PASS.
 
 ## Backlog
 
