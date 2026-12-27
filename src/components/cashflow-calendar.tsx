@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 export type ProjectedItem = {
   key: string;
   description: string;
@@ -60,12 +62,13 @@ export function CashflowCalendar({
 
   return (
     <div>
-      <div className="flex items-baseline justify-between mb-4">
+      <div className="flex items-baseline justify-between mb-1">
         <h2 className="display italic text-xl leading-none">Cash Flow</h2>
-        <span className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
-          projected recurring
-        </span>
+        <Link href="/cash-ahead" className="text-xs underline text-ink-subtle hover:text-ink">
+          Day by day
+        </Link>
       </div>
+      <p className="text-xs text-ink-subtle mb-4">What usually repeats each month in this workspace.</p>
 
       {/* Summary row */}
       {(thisMonthExpected > 0 || thisMonthIncoming > 0) && (

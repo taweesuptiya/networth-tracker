@@ -16,8 +16,9 @@ export type RecurringTx = {
 // the same bill. A shop visited in two months varies far more.
 const MAX_AMOUNT_RATIO = 1.25;
 
-// Money moved between own accounts isn't income or a bill.
-const SKIP_TYPES = new Set(["transfer", "transfer_in", "cc_payment", "cc_payment_received"]);
+// Money moved between own accounts isn't income or a bill, and money paid back
+// answers a cost already made, so last month's says nothing about the next.
+const SKIP_TYPES = new Set(["reimbursement", "transfer", "transfer_in", "cc_payment", "cc_payment_received"]);
 
 function nextMonthOf(month: string) {
   const [y, m] = month.split("-").map(Number);

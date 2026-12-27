@@ -56,6 +56,13 @@ test("everyday spending, varying amounts and own transfers aren't recurring", ()
   assert.deepEqual(projectRecurring([...rides, ...shop, ...moves, ...blank], "2026-12-19"), []);
 });
 
+test("money paid back isn't expected again, even when two amounts are close", () => {
+  const back = [tx("2026-10-07", "ACME refund", 100), tx("2026-11-05", "ACME refund", 120)];
+  const as = (tx_type: string) => projectRecurring(back.map((t) => ({ ...t, direction: "credit", tx_type })), "2026-12-19").length;
+  assert.equal(as("reimbursement"), 0);
+  assert.equal(as("income"), 2);
+});
+
 test("Thai descriptions are grouped, and day 31 fits shorter months", () => {
   const items = projectRecurring([tx("2026-12-31", "ค่าเช่า 12", 10), tx("2027-01-31", "ค่าเช่า 01", 10)], "2027-02-10");
   assert.deepEqual(items.map((i) => i.likelyDay), [28, 31]);
