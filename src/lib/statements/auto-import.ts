@@ -20,7 +20,7 @@ import {
   type ParsedStatement,
 } from "@/lib/statements/parse";
 import { DEDUPE_WINDOW_DAYS, dayNum, markDuplicates, statementPeriod, type ExistingRow } from "./dedupe";
-import { findMoveOut, linkCardPayments, linkOrCreateMoveIn } from "@/lib/moves/link";
+import { findMoveOut, flagUnlinked, linkCardPayments, linkOrCreateMoveIn } from "@/lib/moves/link";
 import type { CategoryAlias } from "@/lib/tx-rules";
 export { DEDUPE_WINDOW_DAYS };
 
@@ -327,7 +327,7 @@ export async function importStatementText(
       if (r.linked_tx_id) {
         await admin.from("transactions").update({ linked_tx_id: id }).eq("id", r.linked_tx_id);
       } else if (r.target_workspace_id && isMoveOut(r)) {
-        await linkOrCreateMoveIn(
+        const linked = await linkOrCreateMoveIn(
           admin,
           {
             id,
@@ -342,6 +342,7 @@ export async function importStatementText(
           },
           r.target_workspace_id
         );
+        if (linked === "failed") await flagUnlinked(admin, id);
       }
     }
     await linkCardPayments(admin, ids);

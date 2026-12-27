@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { flagDuplicates } from "@/lib/duplicates";
 import { isMoveOut, type TxKind } from "@/lib/tx-rules";
-import { findMoveOut, linkCardPayments, linkOrCreateMoveIn, applyRelease, keepReleased, planRelease, type Release } from "@/lib/moves/link";
+import { findMoveOut, flagUnlinked, linkCardPayments, linkOrCreateMoveIn, applyRelease, keepReleased, planRelease, type Release } from "@/lib/moves/link";
 
 const MOVES = ["transfer", "transfer_in", "cc_payment", "cc_payment_received"];
 const CHECK_FAILED = "Nothing was changed: your records couldn't be checked. Try again.";
@@ -177,7 +177,8 @@ export async function commitTransactions(
         t.target_workspace_id
       );
       if (res === "failed") {
-        errors.push("Pair insert failed");
+        await flagUnlinked(supabase, sourceId);
+        errors.push("Saved, but the other side of a transfer wasn't. It's marked for a look");
         continue;
       }
       paired++;

@@ -79,6 +79,16 @@ export async function linkOrCreateMoveIn(
   return "created";
 }
 
+// A transfer out whose other side couldn't be linked or added: put it on
+// "Needs a look", so the missing deposit doesn't go unnoticed.
+export async function flagUnlinked(db: SupabaseClient, id: string): Promise<void> {
+  await db
+    .from("transactions")
+    .update({ needs_review: true, review_reason: "The other side of this transfer couldn't be saved. Is it in the other workspace?" })
+    .eq("id", id)
+    .is("linked_tx_id", null);
+}
+
 // For money coming into wsId: if one of your workspaces already holds the
 // matching transfer out that points here (and isn't paired yet), this credit
 // is that move. Returns the transfer-out row's id, or null.

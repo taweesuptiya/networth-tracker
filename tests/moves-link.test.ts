@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyRelease, findMoveOut, linkCardPayments, linkOrCreateMoveIn, planRelease } from "../src/lib/moves/link.ts";
+import { applyRelease, findMoveOut, flagUnlinked, linkCardPayments, linkOrCreateMoveIn, planRelease } from "../src/lib/moves/link.ts";
 
 // A tiny in-memory stand-in for the database calls link.ts makes.
 type Row = Record<string, unknown> & { id: string };
@@ -97,4 +97,11 @@ test("a failed read never leads to a delete, a second deposit or income", async 
   const src = rows[0] as never as Parameters<typeof linkOrCreateMoveIn>[1];
   assert.equal(await linkOrCreateMoveIn(fakeDb(rows, {}, ["transactions"]), { ...src }, "marriage"), "failed");
   assert.equal(rows.length, 2);
+});
+
+test("a transfer with no other side is marked for a look, a linked one is left alone", async () => {
+  const rows = [housing(), housing({ id: "done", linked_tx_id: "dep" })];
+  await flagUnlinked(fakeDb(rows), "home");
+  await flagUnlinked(fakeDb(rows), "done");
+  assert.deepEqual(rows.map((r) => !!r.needs_review), [true, false]);
 });
