@@ -216,6 +216,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r109-order (on r108, so the newest combined preview): rows with no account are now a to-do of their own, before uploading statements. A gap counts as possibly saved when that workspace has 10 or more rows with no account that month; the statements to-do leaves those out, and Missing statements lists them apart. The separate summary line on Records is gone, its tool stays, PASS.
 - Lesson: check the order of to-dos too. One done early can make another one harm the records.
 - Idea: a month when an account wasn't used can't be marked so; needs a place to save it (schema).
+- r110-upload (on r109, so the newest combined preview): rows with no account are grouped by upload (same created_at and workspace, 5 rows or more). When 30% of an upload's rows point to an account and 90% of those agree, the rest are suggested there; otherwise the upload stays one group with the account left open. Only strays are still grouped by month, which mixed bank and card rows. Placing and undoing tried on the copy, PASS.
+- Lesson: created_at tells which rows arrived together. Useful wherever a row's origin is unknown.
 
 ## Backlog
 
