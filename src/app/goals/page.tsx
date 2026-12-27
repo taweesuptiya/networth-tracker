@@ -25,15 +25,16 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [workspaceRes, assetRes, goalRes] = await Promise.all([
+  const [workspaceRes, assetRes, goalRes, debtRes] = await Promise.all([
     supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
     supabase
       .from("assets")
       .select("id, name, type, workspace_id, units, price_per_unit, manual_value, currency")
       .order("name"),
     supabase.from("goals").select("id, workspace_id, name, description, target_amount, target_date, asset_id"),
+    supabase.from("debts").select("workspace_id, balance").eq("is_active", true),
   ]);
-  const failed = workspaceRes.error ?? assetRes.error ?? goalRes.error;
+  const failed = workspaceRes.error ?? assetRes.error ?? goalRes.error ?? debtRes.error;
   if (failed) throw new Error(`Could not load goals: ${failed.message}`);
   const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string; usd_to_thb: number }[];
   if (workspaces.length === 0) redirect("/");
@@ -52,6 +53,8 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
     netWorth.set(a.workspace_id, (netWorth.get(a.workspace_id) ?? 0) + value);
     if (a.type === "Cash") cash += value;
   }
+  // Goals measured against net worth count what is owed.
+  for (const d of debtRes.data ?? []) netWorth.set(d.workspace_id, (netWorth.get(d.workspace_id) ?? 0) - Number(d.balance));
   const goals = ((goalRes.data ?? []) as PlanGoal[]).filter((g) => byId.has(g.workspace_id));
   const plan = planGoals({ goals, balances, netWorth, keep, today });
 
@@ -180,7 +183,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
 
         {plan.worth.length > 0 && (
           <section className="mb-6">
-            <h2 className="display text-xl mb-1">Measured against net worth</h2>
+            <h2 className="display text-xl mb-1">Measured against net worth, after debts</h2>
             <p className="text-xs text-ink-subtle mb-3">
               These have no account, so they aren&apos;t in the monthly amount. For something you&apos;ll pay for, choose
               an account on the dashboard.

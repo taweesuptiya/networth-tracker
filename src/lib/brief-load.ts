@@ -196,6 +196,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   const balances = new Map(assets.map((a) => [a.id, inBase(a)]));
   const netWorth = new Map<string, number>();
   for (const a of assets) netWorth.set(a.workspace_id, (netWorth.get(a.workspace_id) ?? 0) + inBase(a));
+  for (const d of debts) if (d.is_active) netWorth.set(d.workspace_id, (netWorth.get(d.workspace_id) ?? 0) - Number(d.balance));
   const goals = (goalRes.data ?? []) as PlanGoal[];
   const goalPlan = planGoals({ goals, balances, netWorth, keep: 0, today });
   const recent = savings.recent.slice(0, RECENT);
@@ -255,7 +256,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     budget: { months: budget.months.length, left: budget.left, over: budget.overCount },
     budgetAhead: { budget: Number(ahead[0]?.expense_budget ?? 0), spent: plan.average, ahead: ahead.length },
     bigCosts: { perMonth: setAside(big.costs, big.months).perMonth, count: big.costs.length },
-    goals: { count: goalPlan.goals.length + goalPlan.worth.length, perMonth: goalPlan.perMonth, spare: kept == null ? null : kept - goalPlan.perMonth },
+    goals: { count: goalPlan.goals.length, byWorth: goalPlan.worth.length, perMonth: goalPlan.perMonth, spare: kept == null ? null : kept - goalPlan.perMonth },
     taxFunds: {
       year: taxYear,
       daysLeft: daysToYearEnd(today),

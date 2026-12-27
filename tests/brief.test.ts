@@ -24,7 +24,7 @@ const calm: Facts = {
   budget: { months: 3, left: 10, over: 0 },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
   bigCosts: { perMonth: 10, count: 2 },
-  goals: { count: 1, perMonth: 10, spare: 5 },
+  goals: { count: 1, byWorth: 0, perMonth: 10, spare: 5 },
   taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Thai ESG", bought: 5, limit: 10 }] },
   categories: { twice: 0 },
   noAccount: { rows: 0 },
@@ -54,7 +54,9 @@ test("a bill counts as something to do only when it is close or late", () => {
 test("rising spending, a short goal and a gap in cash stand out", () => {
   assert.equal(line({ spending: { perMonth: 109, change: 9, months: 3 } }, "/spending").tone, "ok");
   assert.equal(line({ spending: { perMonth: 120, change: 20, months: 3 } }, "/spending").tone, "watch");
-  assert.equal(line({ goals: { count: 1, perMonth: 10, spare: -4 } }, "/goals").say, "Needed a month for 1 goal. You are 4 short.");
+  assert.equal(line({ goals: { count: 1, byWorth: 0, perMonth: 10, spare: -4 } }, "/goals").say, "Needed a month for 1 goal. You are 4 short.");
+  const byWorth = line({ goals: { count: 0, byWorth: 2, perMonth: 0, spare: -4 } }, "/goals");
+  assert.deepEqual([byWorth.say, byWorth.value, byWorth.tone, byWorth.action], ["2 goals measured against net worth, after debts.", null, "ok", undefined]);
   assert.equal(line({ cash: { lowest: -1, on: "5 May", belowZero: true } }, "/cash-ahead").tone, "act");
 });
 

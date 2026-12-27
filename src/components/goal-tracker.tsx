@@ -191,7 +191,7 @@ export function GoalTracker({
                 onChange={(e) => setForm({ ...form, asset_id: e.target.value })}
                 className="border border-paper-border rounded-lg px-3 py-2 text-sm bg-transparent w-full"
               >
-                <option value="">Track against total net worth</option>
+                <option value="">Track against net worth, after debts</option>
                 {assets.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} (current: {fmt(a.value)} {baseCurrency})

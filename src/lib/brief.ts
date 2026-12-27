@@ -34,7 +34,7 @@ export type Facts = {
   budget: { months: number; left: number; over: number };
   budgetAhead: { budget: number; spent: number; ahead: number };
   bigCosts: { perMonth: number; count: number };
-  goals: { count: number; perMonth: number; spare: number | null };
+  goals: { count: number; byWorth: number; perMonth: number; spare: number | null }; // count: saved for in an account
   taxFunds: { year: number; daysLeft: number | null; groups: { name: string; bought: number; limit: number | null }[] };
   categories: { twice: number };
   noAccount: { rows: number };
@@ -82,7 +82,7 @@ export function buildLines(f: Facts): Line[] {
   add({
     href: "/debt",
     say:
-      `You own ${full(f.debt.netWorth)} after debts.` +
+      `${f.debt.total > 0 ? "This is what you owe. " : ""}You own ${full(f.debt.netWorth)} after debts.` +
       (f.debt.homeEquity == null ? "" : ` ${full(f.debt.homeEquity)} of the home is yours.`),
     value: f.debt.total,
     tone: "ok",
@@ -211,11 +211,13 @@ export function buildLines(f: Facts): Line[] {
     href: "/goals",
     say:
       f.goals.count === 0
-        ? "No goals saved yet."
+        ? f.goals.byWorth === 0
+          ? "No goals saved yet."
+          : `${count(f.goals.byWorth, "goal")} measured against net worth, after debts.`
         : `Needed a month for ${count(f.goals.count, "goal")}.${f.goals.spare == null ? "" : f.goals.spare < 0 ? ` You are ${full(-f.goals.spare)} short.` : " You keep enough."}`,
     value: f.goals.count === 0 ? null : f.goals.perMonth,
     tone: f.goals.count > 0 && (f.goals.spare ?? 0) < 0 ? "watch" : "ok",
-    action: f.goals.count === 0 ? "Set a goal" : undefined,
+    action: f.goals.count + f.goals.byWorth === 0 ? "Set a goal" : undefined,
   });
   add({
     href: "/tax-funds",

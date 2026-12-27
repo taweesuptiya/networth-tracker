@@ -66,7 +66,7 @@ export default async function PlanRestartPage({
         </p>
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
           <StatCard
-            label="You own today"
+            label="You own today, before debts"
             value={full(owned)}
             unit={currency}
             sub={was ? `The old plan expected ${full(was.total_networth)} by the end of this month` : "The old plan doesn't cover this month"}

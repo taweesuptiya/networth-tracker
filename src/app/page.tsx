@@ -544,7 +544,7 @@ export default async function Home({
           <div className="lg:col-span-2">
             {planDrifted && (
               <p className="text-sm mb-3">
-                {`Your plan says ${fmt(planNow)} ${baseCurrency}${afterDebts ? " after debts" : ""} by the end of this month, and you own ${fmt(planReal)}. `}
+                {`Your plan says ${fmt(planNow)} ${baseCurrency}${afterDebts ? " after debts" : ""} by the end of this month, and you own ${fmt(planReal)}${afterDebts || owed <= 0 ? "" : " before debts"}. `}
                 <Link href={afterDebts ? `/projection?ws=${active.id}` : "/plan-restart"} className="underline hover:text-ink">
                   {afterDebts ? "Bring it up to date" : "Restart it from today"}
                 </Link>
@@ -607,7 +607,7 @@ export default async function Home({
                 workspaceId={active.id}
                 goals={goals}
                 assets={assetSummaries}
-                currentNetworth={total}
+                currentNetworth={total - owed}
                 baseCurrency={baseCurrency}
                 avgMonthlySavings={avgMonthlySavings}
                 savedFor={savedFor}
@@ -680,7 +680,7 @@ export default async function Home({
                 const monthsAway =
                   (y - Number(todayIso.slice(0, 4))) * 12 +
                   (mo - Number(todayIso.slice(5, 7)));
-                const pct = Math.min(100, (total / amount) * 100);
+                const pct = Math.min(100, Math.max(0, (planReal / amount) * 100));
                 const label = new Date(month + "-01").toLocaleDateString("en-GB", {
                   month: "short",
                   year: "numeric",
