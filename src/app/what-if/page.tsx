@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/app-shell";
 import { StatCard, Table } from "@/components/page-parts";
 import { WhatIfChart, type FuturePoint } from "@/components/what-if-chart";
-import { calculateEol, sharePriceFx, type EolConfig } from "@/lib/eol-projection";
+import { calculateEol, plannedBy, sharePriceFx, type EolConfig } from "@/lib/eol-projection";
 import { outOfDate } from "@/lib/marriage-plan";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { firstPaymentMonth, payoff, paymentFor } from "@/lib/payoff";
@@ -161,7 +161,7 @@ export default async function WhatIfPage({
   const worthNow = assets
     .filter((a) => a.workspace_id === owner.id)
     .reduce((s, a) => s + valueInBase(a, currency, usdToThb), -owed);
-  const planned = base.find((r) => r.year === thisYear)?.netWorth ?? null;
+  const planned = plannedBy(base, plan.startNW, today);
   const home = loan ? assets.find((a) => a.id === loan.secured_asset_id) : undefined;
   const homeValue = home ? valueInBase(home, currency, usdToThb) : 0;
   const drop = Math.min(100, Math.max(0, Number(params.drop) || 0));
@@ -179,7 +179,7 @@ export default async function WhatIfPage({
       </p>
       {planned != null && outOfDate(planned, worthNow) && (
         <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
-          {`Your plan expects ${millions(planned)} ${currency} by the end of ${thisYear}, but ${owner.name} is worth ${millions(worthNow)} today${owed > 0 ? ", after debts" : ""}. Every line below starts from the plan's figure, so compare the lines with each other rather than trusting the totals. `}
+          {`Your plan expects ${millions(planned)} ${currency} by now, but ${owner.name} is worth ${millions(worthNow)} today${owed > 0 ? ", after debts" : ""}. Every line below starts from the plan's figure, so compare the lines with each other rather than trusting the totals. `}
           <Link href={`/eol?ws=${owner.id}`} className="underline hover:text-ink">
             Start the plan from today
           </Link>

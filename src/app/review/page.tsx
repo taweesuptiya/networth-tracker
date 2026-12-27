@@ -4,7 +4,7 @@ import { monthMoves } from "@/lib/tracking-change";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
-import { monthsKept } from "@/lib/month-kept";
+import { keptRate, monthsKept } from "@/lib/month-kept";
 import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 import { FirstRows } from "@/components/first-rows";
 import { PhoneFold } from "@/components/phone-fold";
@@ -245,15 +245,11 @@ export default async function ReviewPage({
   }
 
   // Savings rate summary — last 12 full months with income data
-  const savingsRateByMonth = new Map(monthsKept(monthly, thisMonth).map((k) => [k.month, k.rate]));
-  const last12WithRate = months
-    .filter((m) => savingsRateByMonth.has(m))
-    .slice(0, 12)
-    .map((m) => ({ month: m, rate: savingsRateByMonth.get(m)! }));
-  const avgSavingsRate =
-    last12WithRate.length > 0
-      ? last12WithRate.reduce((s, r) => s + r.rate, 0) / last12WithRate.length
-      : null;
+  const keptMonths = monthsKept(monthly, thisMonth);
+  const savingsRateByMonth = new Map(keptMonths.map((k) => [k.month, k.rate]));
+  const last12 = [...keptMonths].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
+  const avgSavingsRate = keptRate(last12);
+  const last12WithRate = last12.flatMap((k) => (k.rate == null ? [] : [{ month: k.month, rate: k.rate }]));
   const bestEntry = last12WithRate.reduce<{ month: string; rate: number } | null>(
     (best, r) => (best === null || r.rate > best.rate ? r : best),
     null
@@ -319,7 +315,7 @@ export default async function ReviewPage({
           <div className="border border-paper-border rounded-lg p-5 mb-10 grid grid-cols-2 md:grid-cols-4 gap-5">
             <div>
               <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint mb-1">
-                12-mo avg savings rate
+                Savings rate, 12 months
               </p>
               <p
                 className={
@@ -362,10 +358,10 @@ export default async function ReviewPage({
               <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint mb-1">
                 Months tracked
               </p>
-              <p className="metric text-2xl">{last12WithRate.length}</p>
+              <p className="metric text-2xl">{last12.length}</p>
             </div>
             <p className="col-span-full text-xs text-ink-subtle">
-              Full months only. Where pay is the main income, money moved in (loans included) doesn&apos;t count as saved.
+              Full months only: everything kept, out of everything earned. A month with little pay saved has no rate of its own. Where pay is the main income, money moved in (loans included) doesn&apos;t count as saved.
             </p>
           </div>
         )}

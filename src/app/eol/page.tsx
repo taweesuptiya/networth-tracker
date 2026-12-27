@@ -69,6 +69,7 @@ export default async function EolPage({
           usdToThb={usdToThb}
           worthNow={worthNow}
           owed={owedNow(debtRes.data ?? [])}
+          today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date())}
         />
       </main>
     </AppShell>

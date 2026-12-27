@@ -14,7 +14,9 @@ import {
 import {
   calculateEol,
   freeAge,
+  plannedBy,
   startFromToday,
+  yearToLeave,
   sharePriceFx,
   DEFAULT_EOL_SETTINGS,
   type EolConfig,
@@ -61,6 +63,7 @@ export function EolClient({
   usdToThb,
   worthNow,
   owed,
+  today,
 }: {
   workspaceId: string;
   initialConfig: EolConfig;
@@ -68,6 +71,7 @@ export function EolClient({
   usdToThb: number;
   worthNow: number;
   owed: OwedNow;
+  today: string;
 }) {
   const [settings, setSettings] = useState<EolConfig>({
     ...DEFAULT_EOL_SETTINGS,
@@ -122,11 +126,10 @@ export function EolClient({
   const peakNW = Math.max(...calc.map((r) => r.netWorth));
   const finalNW = calc[calc.length - 1]?.netWorth ?? 0;
   const fireAge = freeAge(calc, settings.defaultTaxRate);
-  const thisYear = new Date().getFullYear();
-  const planned = calc.find((r) => r.year === thisYear)?.netWorth ?? null;
+  const planned = plannedBy(calc, settings.startNW, today);
 
   function onStartFromToday() {
-    const next = startFromToday({ ...settings, rows }, thisYear, worthNow, owed);
+    const next = startFromToday({ ...settings, rows }, yearToLeave(today), worthNow, owed);
     setBefore({ settings, rows });
     setKept(false);
     setSettings(next);
@@ -302,7 +305,7 @@ export function EolClient({
         planned != null && (
           <div className="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
             <span className="flex-1 basis-64">
-              {`This plan expects ${fmt(planned)} ${currency} by the end of ${thisYear}. You own ${fmt(worthNow - owed.total)} ${currency} in this workspace today${owed.total > 0 ? ", after debts" : ""}.`}
+              {`This plan expects ${fmt(planned)} ${currency} by now. You own ${fmt(worthNow - owed.total)} ${currency} in this workspace today${owed.total > 0 ? ", after debts" : ""}.`}
             </span>
             <button onClick={onStartFromToday} className="px-3 py-1.5 rounded-lg text-sm bg-ink text-paper">
               Start from today

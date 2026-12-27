@@ -152,6 +152,21 @@ export function freeAge(rows: EolCalcRow[], taxRate: number): number | null {
   return age;
 }
 
+// What the plan expects by today: part-way between its figures for the end of
+// last year and the end of this one. Null when the plan doesn't cover this year.
+export function plannedBy(rows: EolCalcRow[], startNW: number, today: string): number | null {
+  const year = Number(today.slice(0, 4));
+  const i = rows.findIndex((r) => r.year === year);
+  if (i < 0) return null;
+  const from = i > 0 ? rows[i - 1].netWorth : startNW;
+  const day = (Date.parse(`${today}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86_400_000;
+  const days = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000;
+  return from + (rows[i].netWorth - from) * (day / days);
+}
+
+// The last year a restarted plan leaves behind: whichever year end is nearer.
+export const yearToLeave = (today: string) => Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) <= 6 ? 1 : 0);
+
 export type OwedNow = {
   total: number; // every debt
   loan: number; // debts paid off over years, so not cards
@@ -173,11 +188,11 @@ export function owedNow(
   };
 }
 
-// The same plan from next year on, starting with what is owned now after debts.
+// The same plan from the year after lastYear, starting with what is owned now after debts.
 // Loans come from the debts on record; with none there, the plan keeps its own.
 // Pay and living costs for each year stay as planned.
-export function startFromToday(config: EolConfig, thisYear: number, worth: number, owed: OwedNow): EolConfig {
-  const first = config.rows.findIndex((r) => r.year > thisYear);
+export function startFromToday(config: EolConfig, lastYear: number, worth: number, owed: OwedNow): EolConfig {
+  const first = config.rows.findIndex((r) => r.year > lastYear);
   if (first < 0) return config;
   return {
     ...config,

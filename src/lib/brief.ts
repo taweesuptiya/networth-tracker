@@ -31,7 +31,7 @@ export type Facts = {
   people: { paid: number; received: number; year: number };
   savings: { year: string; kept: number; rate: number | null };
   cash: { lowest: number; on: string; belowZero: boolean };
-  budget: { months: number; left: number; over: number };
+  budget: { months: number; year: string; left: number; over: number };
   budgetAhead: { budget: number; spent: number; ahead: number };
   bigCosts: { perMonth: number; count: number };
   goals: { count: number; byWorth: number; perMonth: number; spare: number | null }; // count: saved for in an account
@@ -188,7 +188,7 @@ export function buildLines(f: Facts): Line[] {
     say:
       f.budget.months === 0
         ? "No full month with a budget yet."
-        : `${f.personal} is ${f.budget.left < 0 ? "over" : "under"} budget this year. ${count(f.budget.over, "category", "categories")} over.`,
+        : `${f.personal} is ${f.budget.left < 0 ? "over" : "under"} budget for ${f.budget.year}. ${count(f.budget.over, "category", "categories")} over.`,
     value: f.budget.months === 0 ? null : f.budget.left,
     tone: f.budget.months > 0 && f.budget.left < 0 ? "watch" : "ok",
   });

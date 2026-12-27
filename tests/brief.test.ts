@@ -21,7 +21,7 @@ const calm: Facts = {
   people: { paid: 10, received: 5, year: 2026 },
   savings: { year: "2026", kept: 10, rate: 12.4 },
   cash: { lowest: 10, on: "5 May", belowZero: false },
-  budget: { months: 3, left: 10, over: 0 },
+  budget: { months: 3, year: "2026", left: 10, over: 0 },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
   bigCosts: { perMonth: 10, count: 2 },
   goals: { count: 1, byWorth: 0, perMonth: 10, spare: 5 },

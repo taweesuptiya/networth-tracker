@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateEol, DEFAULT_EOL_SETTINGS, freeAge, owedNow, startFromToday, type EolConfig } from "../src/lib/eol-projection.ts";
+import { calculateEol, DEFAULT_EOL_SETTINGS, freeAge, owedNow, plannedBy, startFromToday, yearToLeave, type EolConfig } from "../src/lib/eol-projection.ts";
 
 const plan: EolConfig = {
   ...DEFAULT_EOL_SETTINGS,
@@ -52,4 +52,19 @@ test("a card alone lowers the start and leaves the plan's own loan", () => {
   const owed = owedNow([{ debt_type: "credit_card", balance: 500, interest_rate: null, monthly_payment: null }]);
   const next = startFromToday(own, 2026, 2000, owed);
   assert.deepEqual([next.startNW, next.startLiabilities, next.annualLiabPayment, next.liabRate], [1500, 700, 70, 4]);
+});
+
+test("the plan is compared part-way through the year, not with its year end", () => {
+  const rows = calculateEol(plan);
+  assert.equal(plannedBy(rows, plan.startNW, "2025-01-01"), 1000);
+  assert.equal(plannedBy(rows, plan.startNW, "2026-01-01"), rows[0].netWorth);
+  const july = plannedBy(rows, plan.startNW, "2026-07-02")!;
+  assert.ok(Math.abs(july - (rows[0].netWorth + rows[1].netWorth) / 2) < rows[1].netWorth * 0.01);
+  assert.equal(plannedBy(rows, plan.startNW, "2024-06-01"), null);
+});
+
+test("a restart begins at the nearer new year", () => {
+  assert.equal(yearToLeave("2026-12-27"), 2026);
+  assert.equal(yearToLeave("2027-01-02"), 2026);
+  assert.equal(yearToLeave("2027-07-01"), 2027);
 });

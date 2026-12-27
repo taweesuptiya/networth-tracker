@@ -460,7 +460,12 @@ export default async function Home({
                   {totalCost > 0 ? fmt(totalCost) : "—"}
                 </p>
               </div>
-              {nwChangePct != null ? (
+              {nwChangeAmt != null && nwChangePct != null && Math.round(nwChangeAmt) === 0 ? (
+                <div className="text-right">
+                  <p className="text-[10px] uppercase tracking-wider text-ink-faint">vs last month</p>
+                  <p className="font-mono text-base mt-0.5">No change</p>
+                </div>
+              ) : nwChangePct != null ? (
                 <div className="text-right">
                   <p className="text-[10px] uppercase tracking-wider text-ink-faint">
                     vs last month
