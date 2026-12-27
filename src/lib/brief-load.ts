@@ -21,7 +21,7 @@ import { batchRows } from "@/lib/no-account";
 import { isOwedToYou, maybeLoans } from "@/lib/owed";
 import { parsePerson, summarizePeople } from "@/lib/people";
 import { summarizePlaces } from "@/lib/places";
-import { groupBySpeed } from "@/lib/reach";
+import { groupBySpeed, guessedLine } from "@/lib/reach";
 import { savingsFrom, summarizeSavings } from "@/lib/savings";
 import { findSavedTwice } from "@/lib/saved-twice";
 import { summarizeSpending } from "@/lib/spending";
@@ -151,12 +151,13 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
 
   // Ahead
   const until = monthEnd(nextMonth(month));
+  const usual = Math.round(usualSpending(transactions, today));
   const flow = project({
     cash,
     today,
     until,
     events: expectedEvents({ transactions, bills, today, until }),
-    spendPerMonth: Math.round(usualSpending(transactions, today)),
+    spendPerMonth: usual,
   });
   type BudgetRow = PlanMonth & { workspace_id: string };
   const budgets = ((budgetRes.data ?? []) as BudgetRow[]).filter((b) => b.workspace_id === personal.id);
@@ -242,7 +243,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
       owedToYou: assets.filter((a) => isOwedToYou(a)).reduce((s, a) => s + inBase(a), 0),
       ask: maybeLoans(transactions, (x) => parsePerson(x) != null).length,
     },
-    reach: { quick: tier("now") + tier("days"), cash: tier("now"), months: savings.outgoPerMonth > 0 ? Math.max(0, tier("now")) / savings.outgoPerMonth : null },
+    reach: { quick: tier("now") + tier("days"), cash: tier("now"), months: savings.outgoPerMonth > 0 ? Math.max(0, tier("now")) / savings.outgoPerMonth : null, assumed: guessedLine(tiers)?.value ?? 0 },
     balances: { due: typed.filter((a) => a.due).length, of: typed.length },
     income: { pay: income.change?.now ?? null, before: income.change?.before ?? null, doubts: income.doubts.length },
     spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD },
@@ -252,7 +253,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     places: top ? { name: top.name, total: top.total } : null,
     people: { paid: people.paid, received: people.received, year: taxYear },
     savings: { year, kept: savings.kept, rate: savings.rate },
-    cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null },
+    cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual },
     budget: { months: budget.months.length, year: budget.months[0]?.slice(0, 4) ?? "", left: budget.left, over: budget.overCount },
     budgetAhead: { budget: Number(ahead[0]?.expense_budget ?? 0), spent: plan.average, ahead: ahead.length },
     bigCosts: { perMonth: setAside(big.costs, big.months).perMonth, count: big.costs.length },
@@ -260,7 +261,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     taxFunds: {
       year: taxYear,
       daysLeft: daysToYearEnd(today),
-      groups: tax.groups.map((g) => ({ name: g.group === "esg" ? "Thai ESG" : "RMF", bought: g.named + g.maybe, limit: g.limit })),
+      groups: tax.groups.map((g) => ({ name: g.group === "esg" ? "Thai ESG" : "RMF", bought: g.named + g.maybe, guessed: g.maybe, limit: g.limit })),
     },
     categories: { twice: names.filter((r) => r.into).length },
     noAccount: { rows: batchRows(transactions, accounts).reduce((s, b) => s + b.rows.length, 0) },

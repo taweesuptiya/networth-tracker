@@ -10,7 +10,7 @@ const calm: Facts = {
   debt: { total: 500, netWorth: 2000, homeEquity: null },
   bills: { left: 0, next: null, late: 0, overstated: 0 },
   owed: { youOwe: 0, owedToYou: 0, ask: 0 },
-  reach: { quick: 900, cash: 600, months: 6 },
+  reach: { quick: 900, cash: 600, months: 6, assumed: 0 },
   balances: { due: 0, of: 3 },
   income: { pay: 100, before: null, doubts: 0 },
   spending: { perMonth: 100, change: 0, months: 3 },
@@ -20,12 +20,12 @@ const calm: Facts = {
   places: { name: "A Shop", total: 10 },
   people: { paid: 10, received: 5, year: 2026 },
   savings: { year: "2026", kept: 10, rate: 12.4 },
-  cash: { lowest: 10, on: "5 May", belowZero: false },
+  cash: { lowest: 100, on: "5 May", belowZero: false, perMonth: 300 },
   budget: { months: 3, year: "2026", left: 10, over: 0 },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
   bigCosts: { perMonth: 10, count: 2 },
   goals: { count: 1, byWorth: 0, perMonth: 10, spare: 5 },
-  taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Thai ESG", bought: 5, limit: 10 }] },
+  taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Thai ESG", bought: 5, guessed: 0, limit: 10 }] },
   categories: { twice: 0 },
   noAccount: { rows: 0 },
   health: { bad: 0, warn: 0 },
@@ -57,7 +57,7 @@ test("rising spending, a short goal and a gap in cash stand out", () => {
   assert.equal(line({ goals: { count: 1, byWorth: 0, perMonth: 10, spare: -4 } }, "/goals").say, "Needed a month for 1 goal. You are 4 short.");
   const byWorth = line({ goals: { count: 0, byWorth: 2, perMonth: 0, spare: -4 } }, "/goals");
   assert.deepEqual([byWorth.say, byWorth.value, byWorth.tone, byWorth.action], ["2 goals measured against net worth, after debts.", null, "ok", undefined]);
-  assert.equal(line({ cash: { lowest: -1, on: "5 May", belowZero: true } }, "/cash-ahead").tone, "act");
+  assert.equal(line({ cash: { lowest: -1, on: "5 May", belowZero: true, perMonth: 300 } }, "/cash-ahead").tone, "act");
 });
 
 test("names the biggest part of a month's change, whichever way it went", () => {
@@ -77,9 +77,25 @@ test("tax funds say when the year is about to close, in December only", () => {
   assert.equal(daysToYearEnd("2026-12-31"), 0);
   assert.equal(daysToYearEnd("2027-01-01"), null);
   const say = (daysLeft: number | null) =>
-    line({ taxFunds: { year: 2026, daysLeft, groups: [{ name: "Thai ESG", bought: 5, limit: 10 }] } }, "/tax-funds").say;
+    line({ taxFunds: { year: 2026, daysLeft, groups: [{ name: "Thai ESG", bought: 5, guessed: 0, limit: 10 }] } }, "/tax-funds").say;
   assert.equal(say(null), "2026: Thai ESG 5 of 10.");
   assert.match(say(4), /ends in 4 days,/);
   assert.match(say(1), /ends tomorrow,/);
   assert.match(say(0), /ends today,/);
+});
+
+test("cash that gets down to a few days of spending is flagged", () => {
+  const cash = (lowest: number) => line({ cash: { lowest, on: "5 May", belowZero: false, perMonth: 300 } }, "/cash-ahead");
+  assert.deepEqual([cash(70).tone, cash(70).say], ["ok", "Lowest point, on 5 May."]);
+  assert.deepEqual([cash(45).tone, cash(45).say], ["watch", "Lowest point, on 5 May. That is about 4 days of usual spending."]);
+  assert.match(cash(3).say, /less than a day of usual spending/);
+});
+
+test("lines about one workspace name it, and a guess is called one", () => {
+  for (const href of ["/budget-plan", "/categories", "/budget"]) assert.match(line({}, href).say, /Personal/);
+  assert.match(line({ categories: { twice: 2 } }, "/categories").say, /^2 categories in Personal/);
+  assert.match(line({ budgetAhead: { budget: 0, spent: 0, ahead: 0 } }, "/budget-plan").say, /for Personal/);
+  assert.match(line({ reach: { quick: 900, cash: 600, months: 6, assumed: 250 } }, "/reach").say, /loan payments\. 250 is one typed value, assumed to sell in days\.$/);
+  const tax = line({ taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Fund", bought: 5, guessed: 2, limit: 10 }] } }, "/tax-funds");
+  assert.equal(tax.say, "2026: Fund 5 of 10 (2 of it a guess).");
 });

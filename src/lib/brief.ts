@@ -20,7 +20,7 @@ export type Facts = {
   debt: { total: number; netWorth: number; homeEquity: number | null };
   bills: { left: number; next: { days: number; amount: number } | null; late: number; overstated: number };
   owed: { youOwe: number; owedToYou: number; ask: number };
-  reach: { quick: number; cash: number; months: number | null };
+  reach: { quick: number; cash: number; months: number | null; assumed: number }; // assumed: one typed line taken to sell in days
   balances: { due: number; of: number };
   income: { pay: number | null; before: number | null; doubts: number };
   spending: { perMonth: number; change: number; months: number };
@@ -30,12 +30,12 @@ export type Facts = {
   places: { name: string; total: number } | null;
   people: { paid: number; received: number; year: number };
   savings: { year: string; kept: number; rate: number | null };
-  cash: { lowest: number; on: string; belowZero: boolean };
+  cash: { lowest: number; on: string; belowZero: boolean; perMonth: number }; // perMonth: usual spending
   budget: { months: number; year: string; left: number; over: number };
   budgetAhead: { budget: number; spent: number; ahead: number };
   bigCosts: { perMonth: number; count: number };
   goals: { count: number; byWorth: number; perMonth: number; spare: number | null }; // count: saved for in an account
-  taxFunds: { year: number; daysLeft: number | null; groups: { name: string; bought: number; limit: number | null }[] };
+  taxFunds: { year: number; daysLeft: number | null; groups: { name: string; bought: number; guessed: number; limit: number | null }[] };
   categories: { twice: number };
   noAccount: { rows: number };
   health: { bad: number; warn: number } | null; // null: not asked for
@@ -47,6 +47,7 @@ const full = (n: number) => {
 };
 const count = (n: number, one: string, many = `${one}s`) => `${full(n)} ${n === 1 ? one : many}`;
 const BILL_SOON = 7;
+const THIN_DAYS = 7; // a lowest point under a week of usual spending is worth a look
 export const RISE = 0.1; // spending up by a tenth is worth a look
 
 // Days until 31 December, in December only: that is when tax fund orders for
@@ -110,7 +111,7 @@ export function buildLines(f: Facts): Line[] {
   });
   add({
     href: "/reach",
-    say: `Cash plus what sells in days. Cash alone is ${full(f.reach.cash)}${f.reach.months == null ? "" : `, about ${f.reach.months.toFixed(1)} months of spending`}.`,
+    say: `Cash plus what sells in days. Cash alone is ${full(f.reach.cash)}${f.reach.months == null ? "" : `, about ${f.reach.months.toFixed(1)} months of spending and loan payments`}.${f.reach.assumed > 0 ? ` ${full(f.reach.assumed)} is one typed value, assumed to sell in days.` : ""}`,
     value: f.reach.quick,
     tone: f.reach.months != null && f.reach.months < 3 ? "watch" : "ok",
   });
@@ -170,11 +171,15 @@ export function buildLines(f: Facts): Line[] {
     tone: "ok",
   });
 
+  const cover = !f.cash.belowZero && f.cash.perMonth > 0 ? Math.floor(f.cash.lowest / (f.cash.perMonth / 30)) : null;
+  const thin = cover != null && cover < THIN_DAYS;
   add({
     href: "/cash-ahead",
-    say: f.cash.belowZero ? `Cash could run out. Lowest on ${f.cash.on}.` : `Lowest point, on ${f.cash.on}.`,
+    say: f.cash.belowZero
+      ? `Cash could run out. Lowest on ${f.cash.on}.`
+      : `Lowest point, on ${f.cash.on}.${thin ? ` That is ${cover < 1 ? "less than a day" : `about ${count(cover, "day")}`} of usual spending.` : ""}`,
     value: f.cash.lowest,
-    tone: f.cash.belowZero ? "act" : "ok",
+    tone: f.cash.belowZero ? "act" : thin ? "watch" : "ok",
     action: f.cash.belowZero ? "See when" : undefined,
   });
   add({
@@ -196,7 +201,7 @@ export function buildLines(f: Facts): Line[] {
   const low = p.ahead > 0 && p.spent > p.budget;
   add({
     href: "/budget-plan",
-    say: p.ahead === 0 ? "No budget is saved for the months ahead." : `Budget a month ahead. You really spend ${full(p.spent)}.`,
+    say: p.ahead === 0 ? `No budget is saved for ${f.personal} for the months ahead.` : `${f.personal}'s budget a month from here. It really spends ${full(p.spent)}.`,
     value: p.ahead === 0 ? null : p.budget,
     tone: low ? "watch" : "ok",
     action: low ? "Fix the budget" : undefined,
@@ -221,14 +226,14 @@ export function buildLines(f: Facts): Line[] {
   });
   add({
     href: "/tax-funds",
-    say: `${f.taxFunds.year}: ${f.taxFunds.groups.map((g) => `${g.name} ${full(g.bought)}${g.limit == null ? "" : ` of ${full(g.limit)}`}`).join(", ")}.${f.taxFunds.daysLeft == null ? "" : ` ${yearEndText(f.taxFunds.daysLeft)}`}`,
+    say: `${f.taxFunds.year}: ${f.taxFunds.groups.map((g) => `${g.name} ${full(g.bought)}${g.limit == null ? "" : ` of ${full(g.limit)}`}${g.guessed >= 1 ? ` (${full(g.guessed)} of it a guess)` : ""}`).join(", ")}.${f.taxFunds.daysLeft == null ? "" : ` ${yearEndText(f.taxFunds.daysLeft)}`}`,
     value: null,
     tone: "ok",
   });
 
   add({
     href: "/categories",
-    say: f.categories.twice > 0 ? `${count(f.categories.twice, "category", "categories")} may be saved under two names.` : "No category is saved twice.",
+    say: f.categories.twice > 0 ? `${count(f.categories.twice, "category", "categories")} in ${f.personal} may be saved under two names.` : `No category in ${f.personal} is saved twice.`,
     value: null,
     tone: f.categories.twice > 0 ? "act" : "ok",
     action: f.categories.twice > 0 ? "Join them" : undefined,
