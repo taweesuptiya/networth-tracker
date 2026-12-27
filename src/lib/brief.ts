@@ -24,7 +24,7 @@ export type Facts = {
   balances: { due: number; of: number };
   income: { pay: number | null; before: number | null; doubts: number };
   spending: { perMonth: number; change: number; months: number };
-  household: { name: string; year: string; left: number; recorded: number };
+  household: { name: string; year: string; left: number; recorded: number; unsorted: number }; // unsorted: costs with no category
   subscriptions: { perMonth: number; repeating: number; repeats: number };
   work: { open: number };
   places: { name: string; total: number } | null;
@@ -46,6 +46,7 @@ const full = (n: number) => {
 };
 const count = (n: number, one: string, many = `${one}s`) => `${full(n)} ${n === 1 ? one : many}`;
 const BILL_SOON = 7;
+const UNSURE = 0.25; // unsorted costs of at least this share of a shortfall could change it
 const THIN_DAYS = 7; // a lowest point under a week of usual spending is worth a look
 export const RISE = 0.1; // spending up by a tenth is worth a look
 
@@ -142,11 +143,14 @@ export function buildLines(f: Facts): Line[] {
     action: f.income.doubts > 0 ? "Check them" : undefined,
   });
   const h = f.household;
+  // Costs with no category can be card bills, which would count their purchases twice.
+  const unsure = h.left < 0 && h.unsorted >= -h.left * UNSURE;
   add({
     href: "/household",
-    say: h.recorded === 0 ? `Nothing recorded in ${h.name} for ${h.year}.` : `${h.name} is ${h.left < 0 ? "short" : "ahead"} for ${h.year}, over ${count(h.recorded, "month")}.`,
+    say: h.recorded === 0 ? `Nothing recorded in ${h.name} for ${h.year}.` : `${h.name} is ${h.left < 0 ? "short" : "ahead"} for ${h.year}, over ${count(h.recorded, "month")}.${unsure ? ` ${full(h.unsorted)} of its costs have no category, so it may be less.` : ""}`,
     value: h.recorded === 0 ? null : h.left,
     tone: h.left < 0 ? "watch" : "ok",
+    action: h.left < 0 ? "See what to do" : undefined,
   });
   add({
     href: "/subscriptions",

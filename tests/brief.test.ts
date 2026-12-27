@@ -14,7 +14,7 @@ const calm: Facts = {
   balances: { due: 0, of: 3 },
   income: { pay: 100, before: null, doubts: 0 },
   spending: { perMonth: 100, change: 0, months: 3 },
-  household: { name: "Shared", year: "2026", left: 5, recorded: 4 },
+  household: { name: "Shared", year: "2026", left: 5, recorded: 4, unsorted: 0 },
   subscriptions: { perMonth: 10, repeating: 1, repeats: 0 },
   work: { open: 0 },
   places: { name: "A Shop", total: 10 },
@@ -97,4 +97,12 @@ test("lines about one workspace name it, and a guess is called one", () => {
   assert.match(line({ reach: { quick: 900, cash: 600, months: 6, assumed: 250 } }, "/reach").say, /loan payments\. 250 is one typed value, assumed to sell in days\.$/);
   const tax = line({ taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Fund", bought: 5, guessed: 2, limit: 10 }] } }, "/tax-funds");
   assert.equal(tax.say, "2026: Fund 5 of 10 (2 of it a guess).");
+});
+
+test("a shortfall says when unsorted costs could shrink it", () => {
+  const home = (left: number, unsorted: number) => line({ household: { name: "Shared", year: "2026", left, recorded: 4, unsorted } }, "/household");
+  assert.equal(home(-100, 40).say, "Shared is short for 2026, over 4 months. 40 of its costs have no category, so it may be less.");
+  assert.equal(home(-100, 40).action, "See what to do");
+  assert.equal(home(-100, 10).say, "Shared is short for 2026, over 4 months.");
+  assert.deepEqual([home(5, 40).say, home(5, 40).action], ["Shared is ahead for 2026, over 4 months.", undefined]);
 });

@@ -246,7 +246,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     balances: { due: typed.filter((a) => a.due).length, of: typed.length },
     income: { pay: income.change?.now ?? null, before: income.change?.before ?? null, doubts: income.doubts.length },
     spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD },
-    household: { name: shared.name, year, left: household.left, recorded: household.months.filter((x) => !x.empty).length },
+    household: { name: shared.name, year, left: household.left, recorded: household.months.filter((x) => !x.empty).length, unsorted: household.noCategoryCosts },
     subscriptions: { perMonth: subscriptions.perMonth, repeating: subscriptions.repeating, repeats: subscriptions.repeats.length },
     work: { open: work.openCostTotal },
     places: top ? { name: top.name, total: top.total } : null,
