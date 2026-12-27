@@ -220,6 +220,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: created_at tells which rows arrived together. Useful wherever a row's origin is unknown.
 - r111-paid (on r110, so the newest combined preview): the dashboard says under the headline when part of the debt looks paid, with a link to Bills due. The to-do for that bill leads with the paid amount when it is larger than what is left, and still mentions the rest. Settling the bill on the copy cleared both, PASS.
 - Lesson: a to-do's amount should be what fixing it changes, not the smallest part of it.
+- r112-short (on r111, so the newest combined preview): the Household line says when costs with no category are at least a quarter of the shortfall, since some can be card bills, and its button leads to the steps on that page. The sum was checked from the rows, PASS.
 
 ## Backlog
 
