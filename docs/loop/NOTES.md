@@ -239,6 +239,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Idea: match an upload together with rows already on a card to that card's bill, and show how far apart they are.
 - r119-units (on r118, so the newest combined preview): Check your balances takes a fund's units, fetches its price and lets it update by itself, with Undo. Units more than 20% away from the saved value are refused. Tried on the copy with wrong and right units, PASS.
 - Lesson: a value typed in by hand should offer the way to stop typing it.
+- r120-when (on r119, so the newest combined preview): urgent items in What to fix next go by the days left, not the amount, and show the time left in place of "first". Only the dashboard and Records changed, PASS.
+- Lesson: size decides what matters, but a date that can't be moved decides what comes first.
 
 ## Backlog
 
