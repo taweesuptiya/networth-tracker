@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/phone-fold";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -192,7 +193,8 @@ export default async function WhatIfPage({
       </nav>
       <form key={JSON.stringify(params)} action="/what-if#results" className="mb-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-3">
-          {(["a", "b"] as const).map((k) => (
+          {(["a", "b"] as const).map((k) => {
+            const box = (
             <fieldset key={k} className="card-surface rounded-2xl p-5">
               <legend className="sr-only">{k === "a" ? "First change" : "Second change"}</legend>
               <h2 className="font-medium mb-3">{k === "a" ? "First change" : "Second change"}</h2>
@@ -214,7 +216,20 @@ export default async function WhatIfPage({
                 ))}
               </div>
             </fieldset>
-          ))}
+            );
+            return k === "a" ? (
+              box
+            ) : (
+              <PhoneFold
+                key={k}
+                title="Second change"
+                answer={isChanged(changes.b) ? describe(changes.b, currency, thisYear + 1) : "Add one to compare two at once."}
+                startOpen={isChanged(changes.b)}
+              >
+                {box}
+              </PhoneFold>
+            );
+          })}
         </div>
         {drop > 0 && <input type="hidden" name="drop" value={drop} />}
         <div className="flex flex-wrap gap-2">

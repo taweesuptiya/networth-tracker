@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { PhoneFold } from "@/components/phone-fold";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -758,8 +759,10 @@ export function MarriageProjectionClient({
       </div>
 
       {/* Settings panel */}
-      <details className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 mb-6" open>
-        <summary className="cursor-pointer text-sm font-medium text-zinc-500">
+      <div className="mb-6">
+      <PhoneFold title="Marriage projection settings" answer={`From ${cfg.start_month}, ${cfg.months} months ahead. Open to change the plan.`}>
+      <details className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4" open>
+        <summary className="hidden md:list-item cursor-pointer text-sm font-medium text-zinc-500">
           ⚙️ Marriage projection settings
         </summary>
 
@@ -958,6 +961,8 @@ export function MarriageProjectionClient({
           </div>
         </div>
       </details>
+      </PhoneFold>
+      </div>
 
       {/* Forecast / Budget / Actual table */}
       <MarriageProjectionTable

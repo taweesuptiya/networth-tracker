@@ -7,6 +7,7 @@ import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
 import { monthsKept } from "@/lib/month-kept";
 import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 import { FirstRows } from "@/components/first-rows";
+import { PhoneFold } from "@/components/phone-fold";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { BackfillButton } from "@/components/backfill-button";
@@ -495,6 +496,10 @@ export default async function ReviewPage({
                   ))}
                 </div>
 
+                <MonthDetail
+                  folded={m !== months[0]}
+                  answer={`${fmt(earnedIncome)} earned, ${fmt(actualExpense)} spent${movedIn ? `, ${fmt(movedIn)} moved in` : ""}${movedOut ? `, ${fmt(movedOut)} moved out` : ""}`}
+                >
                 {/* Cash flow vs budget */}
                 <div className="md:col-span-4 border-l pl-8">
                   <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint mb-3">
@@ -730,6 +735,7 @@ export default async function ReviewPage({
                     })()}
                   </div>
                 </div>
+                </MonthDetail>
               </article>
             );
           })}
@@ -737,5 +743,15 @@ export default async function ReviewPage({
         )}
       </main>
     </AppShell>
+  );
+}
+
+// The newest month is open. On a phone, earlier ones show their headline first.
+function MonthDetail({ folded, answer, children }: { folded: boolean; answer: string; children: React.ReactNode }) {
+  if (!folded) return children;
+  return (
+    <PhoneFold title="Cash flow, spending and worth" answer={answer} inGrid>
+      {children}
+    </PhoneFold>
   );
 }

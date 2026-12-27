@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { PhoneFold } from "@/components/phone-fold";
 import { saveProjectionConfig } from "@/app/actions/projection";
 import type { ProjectionConfig, ScheduleEntry, ExpenseLine } from "@/lib/projection";
 
@@ -131,8 +132,10 @@ export function ProjectionSettings({
   }
 
   return (
-    <details className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 mb-6" open>
-      <summary className="cursor-pointer text-sm font-medium text-zinc-500">⚙️ Projection settings</summary>
+    <div className="mb-6">
+    <PhoneFold title="Projection settings" answer={`From ${cfg.start_month}, ${cfg.months} months ahead. Open to change the plan.`}>
+    <details className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4" open>
+      <summary className="hidden md:list-item cursor-pointer text-sm font-medium text-zinc-500">⚙️ Projection settings</summary>
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
         {/* Horizon */}
         <div className="space-y-2">
@@ -337,5 +340,7 @@ export function ProjectionSettings({
         </div>
       </div>
     </details>
+    </PhoneFold>
+    </div>
   );
 }
