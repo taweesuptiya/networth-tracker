@@ -93,3 +93,19 @@ export function summarizeWorkCosts(transactions: WorkTx[]): WorkSummary {
     otherPaybackTotal: total(otherPaybacks.map((p) => p.payback)),
   };
 }
+
+// Money back named bonus or salary, split by what the records say. `claims` match a
+// work cost, whole or by their satang, so the name alone shouldn't move them to pay.
+export function splitPay<T extends WorkTx & { category: string | null }>(transactions: T[], from: string) {
+  const s = summarizeWorkCosts(
+    transactions.filter((t) => t.category === WORK_CATEGORY && (t.tx_type === "expense" || t.tx_type === "reimbursement"))
+  );
+  const matched = new Set([
+    ...s.matched.map((m) => m.payback.id),
+    ...s.otherPaybacks.filter((p) => p.mayInclude.length > 0).map((p) => p.payback.id),
+  ]);
+  const named = transactions.filter(
+    (t) => t.tx_type === "reimbursement" && t.occurred_at.slice(0, 7) >= from && looksLikePay(t.description)
+  );
+  return { pay: named.filter((t) => !matched.has(t.id)), claims: named.filter((t) => matched.has(t.id)) };
+}

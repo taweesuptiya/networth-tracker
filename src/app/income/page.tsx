@@ -5,7 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { RefileList, type RefileItem } from "@/components/refile-list";
 import { ASK_FROM, NO_CATEGORY, summarizeIncome, type Doubt, type IncomeTx } from "@/lib/income";
-import { looksLikePay } from "@/lib/work-costs";
+import { splitPay } from "@/lib/work-costs";
 
 const full = (n: number | null) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -45,7 +45,17 @@ function ask({ tx, why }: Doubt): Pick<RefileItem, "hint" | "suggest" | "choices
       choices: [{ label: "Paid back to me", to: { tx_type: "reimbursement", category: tx.category?.trim() ?? "" } }],
       other,
     };
-  return { hint: "Its category doesn't say where the money came from.", choices: [], other };
+  return {
+    hint: "Its category doesn't say where the money came from. Type the source if it's income, or what it was for if someone paid you back.",
+    choices: [{ label: "My own money, moved", to: { tx_type: "transfer_in", category: "Transfer" } }],
+    other: {
+      label: "Source, or what it was for",
+      answers: [
+        { label: "It's income", txType: "income" },
+        { label: "Paid back to me", txType: "reimbursement" },
+      ],
+    },
+  };
 }
 
 // Rows change only when a button is pressed.
@@ -76,11 +86,19 @@ export default async function IncomePage() {
   );
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const s = summarizeIncome(transactions, today);
-  const maybePay = transactions.filter(
-    (t) => t.tx_type === "reimbursement" && t.occurred_at.slice(0, 7) >= s.first && looksLikePay(t.description)
-  );
-  const maybePayTotal = maybePay.reduce((sum, t) => sum + Number(t.amount), 0);
-  const categories = s.sources.map((x) => x.name).filter((c) => c !== NO_CATEGORY);
+  const { pay, claims } = splitPay(transactions, s.first);
+  const total = (list: IncomeTx[]) => full(list.reduce((sum, t) => sum + Number(t.amount), 0));
+  const spentOn = new Map<string, number>();
+  for (const t of transactions) {
+    const category = t.category?.trim();
+    if (t.tx_type === "expense" && category) spentOn.set(category, (spentOn.get(category) ?? 0) + 1);
+  }
+  const categories = [
+    ...new Set([
+      ...s.sources.map((x) => x.name).filter((c) => c !== NO_CATEGORY),
+      ...[...spentOn].sort((a, b) => b[1] - a[1]).map(([category]) => category),
+    ]),
+  ];
   const top = s.sources[0];
   const c = s.change;
 
@@ -126,7 +144,7 @@ export default async function IncomePage() {
           />
         </section>
 
-        {(c || s.unsorted || maybePay.length > 0) && (
+        {(c || s.unsorted || pay.length + claims.length > 0) && (
           <ul className="card-surface rounded-2xl p-4 mb-6 text-sm space-y-2">
             {c && (
               <li>
@@ -144,11 +162,14 @@ export default async function IncomePage() {
                 </Link>
               </li>
             )}
-            {maybePay.length > 0 && (
+            {pay.length + claims.length > 0 && (
               <li>
-                {`${full(maybePayTotal)} ${currency} is named bonus or salary but counts as money paid back, so it's missing here. `}
+                {pay.length > 0 &&
+                  `${total(pay)} ${currency} is named bonus or salary but counts as money paid back, so it's missing here. `}
+                {claims.length > 0 &&
+                  `${pay.length > 0 ? "Another " : ""}${total(claims)} ${currency} ${pay.length > 0 ? "has the same kind of name" : "is named bonus or salary"} but matches a work cost, so it may be a claim paid back. `}
                 <Link href="/work-costs" className="underline">
-                  Check those {maybePay.length === 1 ? "payment" : "payments"}
+                  Check {pay.length + claims.length === 1 ? "that" : "those"} {pay.length + claims.length === 1 ? "payment" : "payments"}
                 </Link>
               </li>
             )}

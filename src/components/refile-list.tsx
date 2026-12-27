@@ -17,7 +17,8 @@ export type RefileItem = {
   rows: { id: string; was: Kind }[];
   suggest?: boolean; // the first choice is the likely answer
   choices: { label: string; to: To }[];
-  other: { label: string; txType?: string }; // any category, typed
+  // Any category, typed. With `answers`, the typed name can be filed as more than one kind.
+  other: { label: string; txType?: string; answers?: { label: string; txType: string }[] };
 };
 
 const primary = "px-3 py-1.5 rounded-lg text-sm bg-ink text-paper disabled:opacity-50";
@@ -116,6 +117,7 @@ export function RefileList({
               className="flex flex-wrap items-center gap-2 mt-3"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (item.other.answers) return; // Enter can't choose between the answers
                 file(item, { tx_type: item.other.txType, category: typed[item.key] ?? "" });
               }}
             >
@@ -139,11 +141,24 @@ export function RefileList({
                 onChange={(e) => setTyped((t) => ({ ...t, [item.key]: e.target.value }))}
                 className={`${field} w-full sm:w-56`}
               />
-              {typed[item.key]?.trim() && (
-                <button className={plain} disabled={pending}>
-                  Save
-                </button>
-              )}
+              {typed[item.key]?.trim() &&
+                (item.other.answers ? (
+                  item.other.answers.map((a) => (
+                    <button
+                      key={a.label}
+                      type="button"
+                      className={plain}
+                      disabled={pending}
+                      onClick={() => file(item, { tx_type: a.txType, category: typed[item.key] ?? "" })}
+                    >
+                      {a.label}
+                    </button>
+                  ))
+                ) : (
+                  <button className={plain} disabled={pending}>
+                    Save
+                  </button>
+                ))}
             </form>
           </li>
         ))}

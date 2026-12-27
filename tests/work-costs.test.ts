@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarizeWorkCosts, type WorkTx , looksLikePay, toClaim } from "../src/lib/work-costs.ts";
+import { summarizeWorkCosts, type WorkTx , looksLikePay, splitPay, toClaim } from "../src/lib/work-costs.ts";
 
 let n = 0;
 const tx = (tx_type: string, occurred_at: string, amount: number): WorkTx => ({ id: `t${String(++n).padStart(3, "0")}`, workspace_id: "p", occurred_at, amount, tx_type, description: null });
@@ -45,4 +45,17 @@ test("costs to claim are the recent ones, oldest first", () => {
   const cost = (id: string, occurred_at: string) => ({ id, workspace_id: "w", occurred_at, description: id, amount: 1, tx_type: "expense" });
   const list = toClaim([cost("new", "2026-12-20"), cost("edge", "2026-09-27"), cost("old", "2026-09-26")], "2026-12-26");
   assert.deepEqual(list.map((t) => t.id), ["edge", "new"]);
+});
+
+test("money named bonus is pay unless it matches a work cost", () => {
+  const work = (t: WorkTx, description: string | null = null) => ({ ...t, description, category: "Business Spending" });
+  const plain = work(back("2026-08-06", 731.81), "ACME bonus");
+  const partOf = work(back("2026-10-07", 961.46), "ACME bonus");
+  const whole = work(back("2026-10-20", 50.25), "ACME bonus");
+  const old = work(back("2025-01-01", 10), "ACME bonus");
+  const other = work(back("2026-08-07", 40), "Friend");
+  const rows = [work(cost("2026-09-15", 277.46)), work(cost("2026-10-19", 50.25)), plain, partOf, whole, old, other];
+  const s = splitPay(rows, "2026-01");
+  assert.deepEqual(s.pay.map((t) => t.id), [plain.id]);
+  assert.deepEqual(s.claims.map((t) => t.id), [partOf.id, whole.id]);
 });
