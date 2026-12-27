@@ -218,6 +218,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Idea: a month when an account wasn't used can't be marked so; needs a place to save it (schema).
 - r110-upload (on r109, so the newest combined preview): rows with no account are grouped by upload (same created_at and workspace, 5 rows or more). When 30% of an upload's rows point to an account and 90% of those agree, the rest are suggested there; otherwise the upload stays one group with the account left open. Only strays are still grouped by month, which mixed bank and card rows. Placing and undoing tried on the copy, PASS.
 - Lesson: created_at tells which rows arrived together. Useful wherever a row's origin is unknown.
+- r111-paid (on r110, so the newest combined preview): the dashboard says under the headline when part of the debt looks paid, with a link to Bills due. The to-do for that bill leads with the paid amount when it is larger than what is left, and still mentions the rest. Settling the bill on the copy cleared both, PASS.
+- Lesson: a to-do's amount should be what fixing it changes, not the smallest part of it.
 
 ## Backlog
 
