@@ -185,6 +185,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: the test copy is from 26 Dec, so a difference from live SQL can be a newer record. Look before blaming the code.
 - Run heavy steps one at a time at low priority; the owner may be using the computer.
 - r87-repeats (on r86, so the newest combined preview): the dashboard no longer asks for the same fix twice, tools have one way back, and the allocation chart shows its shares in the legend, PASS. Every page compared with r86: only those changes.
+- r88-guide (on r87, so the newest combined preview): the help guide has one step per menu item with a link to it, Upload and Transactions lead Records, old page numbers and names are gone, PASS.
 
 ## Backlog
 
