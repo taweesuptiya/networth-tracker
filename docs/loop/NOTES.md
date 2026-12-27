@@ -198,6 +198,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r97-past (on r96, so the newest combined preview): Monthly review had its own rule for past net worth and disagreed with the dashboard; it now uses `actual-worth.ts`. Estimates start from the nearest known month and count loan principal as cash gone, which corrects r96's Marriage savings. Marriage's review compares its target with worth after debts. A loss in the end-of-life plan no longer earns a tax refund. PASS.
 - Lesson: `net` leaves loan principal out, so it moves worth after debts, not cash. My own r96 check made the same mistake as the code; check from the raw amounts, not from the code's idea of net.
 - r98-plan (on r97, so the newest combined preview): only Personal's plan could be restarted. The Marriage projection now says when its plan is over a tenth away from the records, fills in today's figures as a preview, and saves with Undo. The plan can hold investments and pays the loan down (optional fields in the saved plan, no schema change; older plans work as before). Marriage's dashboard chart and Projection total are after debts, like its plan. Saving, going back and undoing tested on the stand-in, PASS.
+- r99-phone (on r98, so the newest combined preview): on phones the dashboard's charts are folded (`phone-fold.tsx`), each closed row giving its answer; a quarter shorter, desktop unchanged. The note that a plan has drifted now covers Personal too, by the chart, and is no longer repeated under Milestones. PASS.
 
 ## Backlog
 
