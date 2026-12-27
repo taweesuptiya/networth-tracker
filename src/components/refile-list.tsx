@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { FirstRows } from "@/components/first-rows";
 import { refileRows, undoRefile, type Refiling } from "@/app/actions/refile";
 
 type Kind = { tx_type: string; category: string | null };
@@ -97,6 +98,7 @@ export function RefileList({
         </ul>
       )}
       {items.length === 0 && <p className="card-surface rounded-2xl p-5 text-sm text-ink-subtle">{empty}</p>}
+      <FirstRows kind="cards" total={items.length}>
       <ul className="space-y-3">
         {items.map((item) => (
           <li key={item.key} className="card-surface rounded-2xl p-4">
@@ -146,6 +148,7 @@ export function RefileList({
           </li>
         ))}
       </ul>
+      </FirstRows>
     </div>
   );
 }

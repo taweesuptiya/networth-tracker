@@ -16,6 +16,8 @@ export function RuleIdeasList({ ideas }: { ideas: IdeaRow[] }) {
   const [done, setDone] = useState<{ label: string; ids: string[] }[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const [sure, setSure] = useState(false); // the whole list shows before all of it is added
+
   const safe = ideas.filter((i) => !i.instead);
   const against = ideas.filter((i) => i.instead);
 
@@ -107,11 +109,25 @@ export function RuleIdeasList({ ideas }: { ideas: IdeaRow[] }) {
         </p>
       )}
       {safe.length > 1 && (
-        <button className={`${plain} mb-3`} disabled={pending} onClick={() => add(safe)}>
-          Add all {safe.length} rules
-        </button>
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <button
+            className={plain}
+            disabled={pending}
+            onClick={() => {
+              if (sure) add(safe);
+              setSure(!sure);
+            }}
+          >
+            {sure ? `Yes, add all ${safe.length} rules below` : `Add all ${safe.length} rules`}
+          </button>
+          {sure && (
+            <button className="text-sm underline text-ink-subtle hover:text-ink" onClick={() => setSure(false)}>
+              Cancel
+            </button>
+          )}
+        </div>
       )}
-      {list(safe)}
+      <FirstRows kind="list" total={safe.length} openAll={sure}>{list(safe)}</FirstRows>
       {against.length > 0 && (
         <section className="mt-8">
           <h2 className="display text-xl mb-1">These go against a rule you have</h2>

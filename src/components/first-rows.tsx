@@ -2,10 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 
-// Whole class names, so Tailwind finds them. `list` wraps a <ul>, `table` a
-// table and `items` the items themselves.
+// Whole class names, so Tailwind finds them. `list` wraps a <ul>, `cards` a <ul>
+// of tall rows, `table` a table and `items` the items themselves.
 const KINDS = {
   list: { shown: 5, hide: "[&>ul>li:nth-child(n+6)]:hidden" },
+  cards: { shown: 3, hide: "[&>ul>li:nth-child(n+4)]:hidden" },
   table: { shown: 10, hide: "[&_tbody>tr:nth-child(n+11)]:hidden" },
   items: { shown: 3, hide: "[&>*:nth-child(n+4)]:hidden" },
 };

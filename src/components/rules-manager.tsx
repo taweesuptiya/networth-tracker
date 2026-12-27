@@ -10,6 +10,7 @@ import {
   seedDefaultRules,
 } from "@/app/actions/accounts";
 import type { Rule } from "@/lib/tx-rules";
+import { FirstRows } from "@/components/first-rows";
 
 const TX_TYPES: Rule["set_tx_type"][] = [
   "income",
@@ -172,7 +173,9 @@ export function RulesManager({
       </div>
 
       {rules.length > 0 && (
-        <div className="overflow-x-auto mb-3">
+        <div className="mb-3">
+        <FirstRows kind="table" total={rules.length}>
+        <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-left text-zinc-500">
               <tr>
@@ -220,6 +223,8 @@ export function RulesManager({
               ))}
             </tbody>
           </table>
+        </div>
+        </FirstRows>
         </div>
       )}
 
