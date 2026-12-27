@@ -179,6 +179,11 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r84-links (on r83, so the newest combined preview, r80 to r84): a transfer whose other side can't be saved is put on "Needs a look", in uploads and in the daily import, PASS by tests, build and reading. Not run against a real import.
 - r85-past (on r84, so the newest combined preview, r80 to r85): Projection says when the plan starts and links to Budget and Monthly review for earlier months, PASS. Before this round, 43 pages were compared with the live version: only the expected text differed.
 - r80 to r85 went live on 27 Dec 2026 with the owner's OK (main 57bb2b6, build success). Previous live commit was fd5aa1f. Later rounds start from main and are previews only.
+- r86-simple (on the live version): menu cut to the dashboard, four main pages (/own, /money, /ahead, /records) and a search. Each main page gives one answer per tool with what to do; the dashboard shows the key ones. PASS: every figure matches its full tool, 42 of 43 pages unchanged apart from the new way back, failed reads never show a figure, phone width fine.
+- Direction from the owner, 27 Dec 2026: simplify, no new pages, cut nothing. Fold new work into the dashboard and the four main pages.
+- Lesson: a cancelled failure test leaves its FAIL switch on. Remove it before looking at pages.
+- Lesson: the test copy is from 26 Dec, so a difference from live SQL can be a newer record. Look before blaming the code.
+- Run heavy steps one at a time at low priority; the owner may be using the computer.
 
 ## Backlog
 
