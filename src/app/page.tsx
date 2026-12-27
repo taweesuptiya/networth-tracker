@@ -13,6 +13,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { AtAGlance } from "@/components/at-a-glance";
+import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import type { SavedBudget } from "@/components/projection-table";
@@ -397,6 +398,9 @@ export default async function Home({
     year: "numeric",
   });
 
+  const yearEnd = daysToYearEnd(todayIso);
+  const hasAside = !!taxFunds || upcomingMilestones.length > 0;
+
   return (
     <AppShell userEmail={user.email ?? null}>
       <header className="px-4 pt-6 pb-4 md:px-10 md:pt-10 md:pb-6 border-b">
@@ -524,7 +528,7 @@ export default async function Home({
           <AtAGlance />
         </Suspense>
 
-        {/* MIDDLE ROW: Charts (2/3) + Allocation (1/3) */}
+        {/* MIDDLE ROW: Charts (2/3) + Allocation and cash flow (1/3) */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
           <div className="lg:col-span-2">
             <DashboardCharts
@@ -534,46 +538,61 @@ export default async function Home({
               actualNetworth={actualNetworth}
             />
           </div>
-          <div className="card-surface rounded-2xl p-5">
-            <div className="flex items-baseline justify-between mb-2">
-              <h2 className="display italic text-lg leading-none">Allocation</h2>
-              <span className="text-[10px] uppercase tracking-wider text-ink-faint">
-                by type
-              </span>
+          <div className="space-y-5">
+            <div className="card-surface rounded-2xl p-5">
+              <div className="flex items-baseline justify-between mb-2">
+                <h2 className="display italic text-lg leading-none">Allocation</h2>
+                <span className="text-[10px] uppercase tracking-wider text-ink-faint">
+                  by type
+                </span>
+              </div>
+              <AllocationChart data={allocation} baseCurrency={baseCurrency} />
             </div>
-            <AllocationChart data={allocation} baseCurrency={baseCurrency} />
+            <div className="card-surface rounded-2xl p-5">
+              <CashflowCalendar
+                items={projectedItems}
+                baseCurrency={baseCurrency}
+                currentMonth={todayIso.slice(0, 7)}
+              />
+            </div>
           </div>
         </section>
 
-        {/* PORTFOLIO HISTORY + CASH FLOW CALENDAR */}
+        {/* PORTFOLIO HISTORY AND GOALS + TAX FUNDS AND MILESTONES */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
-          <div className="lg:col-span-2 card-surface rounded-2xl p-5">
-            <div className="flex items-baseline justify-between mb-4">
-              <h2 className="display italic text-xl leading-none">Portfolio History</h2>
-              <span className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
-                by asset type · {baseCurrency}
-              </span>
+          <div className={(hasAside ? "lg:col-span-2" : "lg:col-span-3") + " space-y-5"}>
+            <div className="card-surface rounded-2xl p-5">
+              <div className="flex items-baseline justify-between mb-4">
+                <h2 className="display italic text-xl leading-none">Portfolio History</h2>
+                <span className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+                  by asset type · {baseCurrency}
+                </span>
+              </div>
+              <PortfolioHistoryChart
+                snapshots={monthlySnaps}
+                filledMonths={filledMonths}
+                assets={assets.map((a) => ({ id: a.id, name: a.name, type: a.type }))}
+                baseCurrency={baseCurrency}
+                usdToThb={usdToThb}
+              />
             </div>
-            <PortfolioHistoryChart
-              snapshots={monthlySnaps}
-              filledMonths={filledMonths}
-              assets={assets.map((a) => ({ id: a.id, name: a.name, type: a.type }))}
-              baseCurrency={baseCurrency}
-              usdToThb={usdToThb}
-            />
+            <div className="card-surface rounded-2xl p-5">
+              <GoalTracker
+                workspaceId={active.id}
+                goals={goals}
+                assets={assetSummaries}
+                currentNetworth={total}
+                baseCurrency={baseCurrency}
+                avgMonthlySavings={avgMonthlySavings}
+                savedFor={savedFor}
+              />
+            </div>
           </div>
-          <div className="card-surface rounded-2xl p-5">
-            <CashflowCalendar
-              items={projectedItems}
-              baseCurrency={baseCurrency}
-              currentMonth={todayIso.slice(0, 7)}
-            />
-          </div>
-        </section>
-
+          {hasAside && (
+          <div className="space-y-5">
         {/* TAX DEDUCTION TRACKER */}
         {taxFunds && (
-          <section className="mb-6">
+          <section>
             <div className="flex items-baseline justify-between mb-3">
               <h2 className="display italic text-xl leading-none">Tax funds {taxYear}</h2>
               <Link href="/tax-funds" className="text-xs underline text-ink-subtle hover:text-ink">
@@ -581,7 +600,7 @@ export default async function Home({
               </Link>
             </div>
             <div className="card-surface rounded-2xl p-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-5">
                 {taxFunds.groups.map((g) => {
                   const bought = g.named + g.maybe;
                   return (
@@ -612,6 +631,7 @@ export default async function Home({
                 })}
               </div>
               <p className="text-xs text-ink-subtle border-t border-paper-border pt-3 mt-5">
+                {yearEnd != null && `${yearEndText(yearEnd)} `}
                 Orders saved this year against the yearly limits. Each limit is also held to 30% of taxable
                 income, and the RMF one is shared with your provident fund, so the real room can be smaller.
               </p>
@@ -621,14 +641,14 @@ export default async function Home({
 
         {/* NET WORTH MILESTONES */}
         {upcomingMilestones.length > 0 && (
-          <section className="mb-6">
+          <section>
             <div className="flex items-baseline justify-between mb-3">
               <h2 className="display italic text-xl leading-none">Milestones</h2>
               <span className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
                 based on projection
               </span>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 gap-4">
               {upcomingMilestones.map(({ amount, month }) => {
                 const [y, mo] = month.split("-").map(Number);
                 const monthsAway =
@@ -680,20 +700,8 @@ export default async function Home({
             )}
           </section>
         )}
-
-        {/* GOALS */}
-        <section className="mb-6">
-          <div className="card-surface rounded-2xl p-5">
-            <GoalTracker
-              workspaceId={active.id}
-              goals={goals}
-              assets={assetSummaries}
-              currentNetworth={total}
-              baseCurrency={baseCurrency}
-              avgMonthlySavings={avgMonthlySavings}
-              savedFor={savedFor}
-            />
           </div>
+          )}
         </section>
 
         {/* HOLDINGS */}

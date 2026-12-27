@@ -35,7 +35,7 @@ export type Facts = {
   budgetAhead: { budget: number; spent: number; ahead: number };
   bigCosts: { perMonth: number; count: number };
   goals: { count: number; perMonth: number; spare: number | null };
-  taxFunds: { year: number; groups: { name: string; bought: number; limit: number | null }[] };
+  taxFunds: { year: number; daysLeft: number | null; groups: { name: string; bought: number; limit: number | null }[] };
   categories: { twice: number };
   noAccount: { rows: number };
   health: { bad: number; warn: number } | null; // null: not asked for
@@ -48,6 +48,13 @@ const full = (n: number) => {
 const count = (n: number, one: string, many = `${one}s`) => `${full(n)} ${n === 1 ? one : many}`;
 const BILL_SOON = 7;
 export const RISE = 0.1; // spending up by a tenth is worth a look
+
+// Days until 31 December, in December only: that is when tax fund orders for
+// the year stop counting.
+export const daysToYearEnd = (today: string): number | null =>
+  today.slice(5, 7) === "12" ? 31 - Number(today.slice(8, 10)) : null;
+export const yearEndText = (days: number) =>
+  `The tax year ends ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}, and funds may stop taking orders before then.`;
 
 export function buildLines(f: Facts): Line[] {
   const lines: Line[] = [];
@@ -212,7 +219,7 @@ export function buildLines(f: Facts): Line[] {
   });
   add({
     href: "/tax-funds",
-    say: `${f.taxFunds.year}: ${f.taxFunds.groups.map((g) => `${g.name} ${full(g.bought)}${g.limit == null ? "" : ` of ${full(g.limit)}`}`).join(", ")}.`,
+    say: `${f.taxFunds.year}: ${f.taxFunds.groups.map((g) => `${g.name} ${full(g.bought)}${g.limit == null ? "" : ` of ${full(g.limit)}`}`).join(", ")}.${f.taxFunds.daysLeft == null ? "" : ` ${yearEndText(f.taxFunds.daysLeft)}`}`,
     value: null,
     tone: "ok",
   });

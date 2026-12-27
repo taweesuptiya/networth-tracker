@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { loadRecords } from "@/lib/records-load";
 import { loadTaxFunds } from "@/lib/tax-funds-load";
-import { buildLines, type Line } from "@/lib/brief";
+import { daysToYearEnd, buildLines, type Line } from "@/lib/brief";
 import { toCheck } from "@/lib/balances";
 import { DEFAULT_SIZE, findBigCosts, setAside, yearBefore } from "@/lib/big-costs";
 import { summarizeBudget } from "@/lib/budget";
@@ -258,6 +258,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     goals: { count: goalPlan.goals.length + goalPlan.worth.length, perMonth: goalPlan.perMonth, spare: kept == null ? null : kept - goalPlan.perMonth },
     taxFunds: {
       year: taxYear,
+      daysLeft: daysToYearEnd(today),
       groups: tax.groups.map((g) => ({ name: g.group === "esg" ? "Thai ESG" : "RMF", bought: g.named + g.maybe, limit: g.limit })),
     },
     categories: { twice: names.filter((r) => r.into).length },

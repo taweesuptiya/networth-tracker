@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLines, byNeed, type Facts } from "../src/lib/brief.ts";
+import { buildLines, byNeed, type Facts, daysToYearEnd } from "../src/lib/brief.ts";
 import { PAGE_GROUPS } from "../src/lib/pages.ts";
 
 const calm: Facts = {
@@ -25,7 +25,7 @@ const calm: Facts = {
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
   bigCosts: { perMonth: 10, count: 2 },
   goals: { count: 1, perMonth: 10, spare: 5 },
-  taxFunds: { year: 2026, groups: [{ name: "Thai ESG", bought: 5, limit: 10 }] },
+  taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Thai ESG", bought: 5, limit: 10 }] },
   categories: { twice: 0 },
   noAccount: { rows: 0 },
   health: { bad: 0, warn: 0 },
@@ -67,4 +67,17 @@ test("names the biggest part of a month's change, whichever way it went", () => 
 test("what needs doing comes first, and equal lines keep their order", () => {
   const l = [{ id: 1, tone: "ok" }, { id: 2, tone: "act" }, { id: 3, tone: "watch" }, { id: 4, tone: "act" }] as const;
   assert.deepEqual(byNeed([...l]).map((x) => x.id), [2, 4, 3, 1]);
+});
+
+test("tax funds say when the year is about to close, in December only", () => {
+  assert.equal(daysToYearEnd("2026-11-30"), null);
+  assert.equal(daysToYearEnd("2026-12-01"), 30);
+  assert.equal(daysToYearEnd("2026-12-31"), 0);
+  assert.equal(daysToYearEnd("2027-01-01"), null);
+  const say = (daysLeft: number | null) =>
+    line({ taxFunds: { year: 2026, daysLeft, groups: [{ name: "Thai ESG", bought: 5, limit: 10 }] } }, "/tax-funds").say;
+  assert.equal(say(null), "2026: Thai ESG 5 of 10.");
+  assert.match(say(4), /ends in 4 days,/);
+  assert.match(say(1), /ends tomorrow,/);
+  assert.match(say(0), /ends today,/);
 });

@@ -4,7 +4,8 @@ import { loadLines } from "@/lib/brief-load";
 import { PAGE_GROUPS } from "@/lib/pages";
 
 // Always on the dashboard. Anything else shows up here once it needs doing,
-// unless "What to fix next", just above, already asks for it.
+// unless "What to fix next", just above, already asks for it. With no goals
+// saved, the Goals card further down says so.
 const KEY = [
   "/why-changed", "/debt", "/reach", "/bills",
   "/income", "/spending", "/household", "/subscriptions",
@@ -42,7 +43,7 @@ export async function AtAGlance() {
         const rows = byNeed(
           g.pages.flatMap((p) => {
             const l = byHref.get(p.href);
-            return l && (KEY.includes(p.href) || asks(l)) ? [{ ...l, name: p.name }] : [];
+            return l && !(l.href === "/goals" && l.value == null) && (KEY.includes(p.href) || asks(l)) ? [{ ...l, name: p.name }] : [];
           })
         );
         return (
