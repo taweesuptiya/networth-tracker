@@ -14,6 +14,7 @@ const none: Findings = {
   income: { payments: 0, total: 0 },
   rules: 0,
   cashOut: null,
+  taxFunds: null,
 };
 const bill = { name: "Card A", days: 3, left: 50, overstated: 0 };
 
@@ -73,4 +74,20 @@ test("a cash shortfall is urgent; loans go by size and rules come last", () => {
 test("income that may be a refund is on the list with its total", () => {
   const todo = buildTodos({ ...none, income: { payments: 1, total: 900 } });
   assert.deepEqual(todo.map((t) => [t.id, t.title, t.amount, t.href]), [["income", "Check 1 payment counted as income", 900, "/income"]]);
+});
+
+test("tax funds are listed near the deadline, only with room left and something bought", () => {
+  const tax = (daysLeft: number, bought: number, limit = 1000, guessed = 0, unnamed = 0) => ({
+    ...none,
+    taxFunds: { year: 2030, daysLeft, deadline: "Soon.", groups: [{ name: "Fund A", bought, guessed, limit }], unnamed },
+  });
+  const [t] = buildTodos(tax(4, 400));
+  assert.deepEqual([t.id, t.urgent, t.amount], ["tax-funds", true, null]);
+  assert.match(t.why, /^Soon\. Bought so far: Fund A 400 of 1,000\./);
+  const [unsure] = buildTodos(tax(4, 400, 1000, 50, 70));
+  assert.match(unsure.why, /400 of 1,000 \(50 of it a guess\)\. Another 70 of orders names no fund\./);
+  assert.deepEqual(buildTodos(tax(20, 400)), []);
+  assert.deepEqual(buildTodos(tax(4, 0)), []);
+  assert.deepEqual(buildTodos(tax(4, 1000)), []);
+  assert.deepEqual(buildTodos({ ...tax(4, 400), bills: [bill] }).map((x) => x.id), ["bills", "tax-funds"]);
 });

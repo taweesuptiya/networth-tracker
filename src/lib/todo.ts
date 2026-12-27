@@ -24,9 +24,20 @@ export type Findings = {
   income: { payments: number; total: number }; // counted as income, but may be a refund or payback
   rules: number; // import rules worth adding
   cashOut: { date: string; short: number } | null; // when cash would run out at the usual pace
+  // December only. `deadline` is the sentence that says how long is left.
+  // `guessed` is the part of `bought` whose order didn't name the fund; `unnamed` could be any fund and isn't in `bought`.
+  taxFunds: {
+    year: number;
+    daysLeft: number;
+    deadline: string;
+    groups: { name: string; bought: number; guessed: number; limit: number | null }[];
+    unnamed: number;
+  } | null;
 };
 
 export const BILL_SOON_DAYS = 7;
+export const TAX_SOON_DAYS = 14; // funds can stop taking orders before the year ends
+const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const list = (names: string[]) =>
   names.length <= 3 ? names.join(names.length === 2 ? " and " : ", ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
@@ -165,6 +176,23 @@ export function buildTodos(f: Findings): Todo[] {
       href: "/cash-ahead",
       action: "See why",
     });
+  // Only for someone who buys these funds and has room left. It states the room and leaves the choice open.
+  const tax = f.taxFunds;
+  if (tax && tax.daysLeft <= TAX_SOON_DAYS && tax.groups.some((g) => g.bought > 0)) {
+    const room = tax.groups.filter((g) => g.limit != null && g.limit - g.bought >= 1);
+    if (room.length > 0)
+      todos.push({
+        id: "tax-funds",
+        title: `Decide on ${tax.year} tax funds`,
+        why: `${tax.deadline} Bought so far: ${room
+          .map((g) => `${g.name} ${full(g.bought)} of ${full(g.limit!)}${g.guessed >= 1 ? ` (${full(g.guessed)} of it a guess)` : ""}`)
+          .join(", ")}.${tax.unnamed >= 1 ? ` Another ${full(tax.unnamed)} of orders names no fund.` : ""} Your own limit may be lower.`,
+        amount: null,
+        urgent: true,
+        href: "/tax-funds",
+        action: "See the limits",
+      });
+  }
   // Sort keeps the order above for ties and for fixes with no amount.
   return todos.sort((a, b) => Number(b.urgent) - Number(a.urgent) || (b.amount ?? -1) - (a.amount ?? -1));
 }

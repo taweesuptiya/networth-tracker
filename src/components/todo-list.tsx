@@ -15,6 +15,8 @@ import type { CategoryAlias, Rule } from "@/lib/tx-rules";
 import { buildQuestions } from "@/lib/review-queue";
 import { ASIDE_CATEGORY, findSavedTwice } from "@/lib/saved-twice";
 import { buildTodos, type Todo } from "@/lib/todo";
+import { daysToYearEnd, yearEndText } from "@/lib/brief";
+import { loadTaxFunds } from "@/lib/tax-funds-load";
 import { filingError, summarizeUnsorted } from "@/lib/unsorted";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -22,10 +24,13 @@ const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0
 async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
   const { today, workspaces, accounts, assets, transactions, bills } = await loadRecords();
   const supabase = await createClient();
-  const [ruleRes, aliasRes, fileRes] = await Promise.all([
+  const taxDays = daysToYearEnd(today); // December only
+  const taxYear = Number(today.slice(0, 4));
+  const [ruleRes, aliasRes, fileRes, tax] = await Promise.all([
     supabase.from("tx_rules").select("*").eq("enabled", true),
     supabase.from("category_aliases").select("workspace_id, alias, category"),
     supabase.from("statement_imports").select("status, detail, received_at").eq("status", "saved").limit(1000),
+    taxDays == null ? null : loadTaxFunds(supabase, taxYear),
   ]);
   const failed = ruleRes.error ?? aliasRes.error ?? fileRes.error;
   if (failed) throw new Error(failed.message);
@@ -89,6 +94,16 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       loans: { payments: loans.length, total: sum(loans) },
       income: { payments: doubts.length, total: sum(doubts.map((d) => d.tx)) },
       rules: rules.length,
+      taxFunds:
+        taxDays == null || !tax
+          ? null
+          : {
+              year: taxYear,
+              daysLeft: taxDays,
+              deadline: yearEndText(taxDays),
+              groups: tax.groups.map((g) => ({ name: g.group === "esg" ? "Thai ESG" : "RMF", bought: g.named + g.maybe, guessed: g.maybe, limit: g.limit })),
+              unnamed: tax.unexplained,
+            },
       cashOut: !cashAhead.belowZero
         ? null
         : {
