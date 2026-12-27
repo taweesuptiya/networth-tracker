@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { StatCard, Table } from "@/components/page-parts";
 import { WhatIfChart, type FuturePoint } from "@/components/what-if-chart";
 import { calculateEol, sharePriceFx, type EolConfig } from "@/lib/eol-projection";
+import { outOfDate } from "@/lib/marriage-plan";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { firstPaymentMonth, payoff, paymentFor } from "@/lib/payoff";
 import { KEYS, applyChange, isChanged, outcome, parseChange, runPlan, type Change } from "@/lib/what-if";
@@ -69,7 +70,7 @@ export default async function WhatIfPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [workspaceRes, planRes, loanRes, assetRes] = await Promise.all([
+  const [workspaceRes, planRes, loanRes, assetRes, owedRes] = await Promise.all([
     supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
     supabase.from("eol_projections").select("workspace_id, config"),
     supabase
@@ -79,8 +80,9 @@ export default async function WhatIfPage({
       .eq("is_active", true)
       .order("balance", { ascending: false }),
     supabase.from("assets").select("id, name, workspace_id, units, price_per_unit, manual_value, currency"),
+    supabase.from("debts").select("workspace_id, balance").eq("is_active", true),
   ]);
-  const failed = workspaceRes.error ?? planRes.error ?? loanRes.error ?? assetRes.error;
+  const failed = workspaceRes.error ?? planRes.error ?? loanRes.error ?? assetRes.error ?? owedRes.error;
   if (failed) throw new Error(`Could not load your plan: ${failed.message}`);
   const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string; usd_to_thb: number }[];
   if (workspaces.length === 0) redirect("/");
@@ -155,9 +157,10 @@ export default async function WhatIfPage({
     .map((r) => ({ year: r.year, age: r.age, plan: r.netWorth, a: at("a", r.year), b: at("b", r.year) }));
 
   const assets = (assetRes.data ?? []) as Asset[];
+  const owed = (owedRes.data ?? []).filter((d) => d.workspace_id === owner.id).reduce((s, d) => s + Number(d.balance), 0);
   const worthNow = assets
     .filter((a) => a.workspace_id === owner.id)
-    .reduce((s, a) => s + valueInBase(a, currency, usdToThb), 0);
+    .reduce((s, a) => s + valueInBase(a, currency, usdToThb), -owed);
   const planned = base.find((r) => r.year === thisYear)?.netWorth ?? null;
   const home = loan ? assets.find((a) => a.id === loan.secured_asset_id) : undefined;
   const homeValue = home ? valueInBase(home, currency, usdToThb) : 0;
@@ -174,9 +177,12 @@ export default async function WhatIfPage({
           Edit the plan
         </Link>
       </p>
-      {planned != null && worthNow > 0 && Math.abs(planned - worthNow) > worthNow * 0.1 && (
+      {planned != null && outOfDate(planned, worthNow) && (
         <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
-          {`Your plan expects ${millions(planned)} ${currency} by the end of ${thisYear}, but ${owner.name} is worth ${millions(worthNow)} today. Every line below starts from the plan's figure, so compare the lines with each other rather than trusting the totals. To fix it, update the starting net worth and start year in the plan.`}
+          {`Your plan expects ${millions(planned)} ${currency} by the end of ${thisYear}, but ${owner.name} is worth ${millions(worthNow)} today${owed > 0 ? ", after debts" : ""}. Every line below starts from the plan's figure, so compare the lines with each other rather than trusting the totals. `}
+          <Link href={`/eol?ws=${owner.id}`} className="underline hover:text-ink">
+            Start the plan from today
+          </Link>
         </p>
       )}
 

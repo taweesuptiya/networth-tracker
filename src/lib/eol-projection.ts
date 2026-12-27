@@ -152,15 +152,42 @@ export function freeAge(rows: EolCalcRow[], taxRate: number): number | null {
   return age;
 }
 
-// The same plan from next year on, starting with what is owned now. Pay and
-// living costs for each year stay as planned.
-export function startFromToday(config: EolConfig, thisYear: number, worthNow: number): EolConfig {
+export type OwedNow = {
+  total: number; // every debt
+  loan: number; // debts paid off over years, so not cards
+  yearlyPayment: number;
+  rate: number | null; // percent a year; null when a loan has no rate saved
+};
+
+export function owedNow(
+  debts: { debt_type: string; balance: number; interest_rate: number | null; monthly_payment: number | null }[]
+): OwedNow {
+  const loans = debts.filter((d) => d.debt_type !== "credit_card" && Number(d.balance) > 0);
+  const loan = loans.reduce((s, d) => s + Number(d.balance), 0);
+  const rated = loan > 0 && loans.every((d) => d.interest_rate != null);
+  return {
+    total: debts.reduce((s, d) => s + Number(d.balance), 0),
+    loan,
+    yearlyPayment: loans.reduce((s, d) => s + Number(d.monthly_payment ?? 0) * 12, 0),
+    rate: rated ? loans.reduce((s, d) => s + Number(d.balance) * Number(d.interest_rate), 0) / loan : null,
+  };
+}
+
+// The same plan from next year on, starting with what is owned now after debts.
+// Loans come from the debts on record; with none there, the plan keeps its own.
+// Pay and living costs for each year stay as planned.
+export function startFromToday(config: EolConfig, thisYear: number, worth: number, owed: OwedNow): EolConfig {
   const first = config.rows.findIndex((r) => r.year > thisYear);
   if (first < 0) return config;
   return {
     ...config,
     startYear: config.rows[first].year,
-    startNW: Math.round(worthNow),
+    startNW: Math.round(worth - owed.total),
+    ...(owed.loan > 0 && {
+      startLiabilities: Math.round(owed.loan),
+      annualLiabPayment: Math.round(owed.yearlyPayment),
+      liabRate: owed.rate == null ? config.liabRate : Math.round(owed.rate * 100) / 100,
+    }),
     defaultMonthlyCoL: Math.round(config.defaultMonthlyCoL * Math.pow(1 + config.colGrowthRate / 100, first)),
     rows: config.rows.slice(first),
   };

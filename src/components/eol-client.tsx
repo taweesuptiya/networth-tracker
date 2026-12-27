@@ -20,6 +20,7 @@ import {
   type EolConfig,
   type EolRowInput,
   type EolCalcRow,
+  type OwedNow,
 } from "@/lib/eol-projection";
 import { saveEolConfig } from "@/app/actions/eol";
 
@@ -59,12 +60,14 @@ export function EolClient({
   currency,
   usdToThb,
   worthNow,
+  owed,
 }: {
   workspaceId: string;
   initialConfig: EolConfig;
   currency: string;
   usdToThb: number;
   worthNow: number;
+  owed: OwedNow;
 }) {
   const [settings, setSettings] = useState<EolConfig>({
     ...DEFAULT_EOL_SETTINGS,
@@ -74,6 +77,8 @@ export function EolClient({
   const [before, setBefore] = useState<{ settings: EolConfig; rows: EolRowInput[] } | null>(null);
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
+  const [kept, setKept] = useState(false); // the plan from today reached the database
+  const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedCell, setSelectedCell] = useState<{ rowIdx: number; colKey: keyof EolRowInput } | null>(null);
   const [dragSource, setDragSource] = useState<{ rowIdx: number; colKey: keyof EolRowInput } | null>(null);
@@ -121,29 +126,40 @@ export function EolClient({
   const planned = calc.find((r) => r.year === thisYear)?.netWorth ?? null;
 
   function onStartFromToday() {
-    const next = startFromToday({ ...settings, rows }, thisYear, worthNow);
+    const next = startFromToday({ ...settings, rows }, thisYear, worthNow, owed);
     setBefore({ settings, rows });
+    setKept(false);
     setSettings(next);
     setRows(next.rows);
     setSaved(false);
+  }
+
+  function save(config: EolConfig, done: () => void) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await saveEolConfig(workspaceId, config);
+        if (res.error) setError(`Couldn't save the plan: ${res.error}`);
+        else done();
+      } catch {
+        setError("Couldn't save the plan. Check your connection and try again.");
+      }
+    });
   }
 
   // Undoes it, in the saved plan too when it was saved.
   function onPutBack() {
     if (!before) return;
     const old = before;
-    const wasSaved = saved;
     const restore = () => {
       setSettings(old.settings);
       setRows(old.rows);
       setBefore(null);
+      setKept(false);
       setSaved(false);
     };
-    if (!wasSaved) return restore();
-    startTransition(async () => {
-      const res = await saveEolConfig(workspaceId, { ...old.settings, rows: old.rows });
-      if (!res.error) restore();
-    });
+    if (!kept) return restore();
+    save({ ...old.settings, rows: old.rows }, restore);
   }
 
   function updateRow(idx: number, key: keyof EolRowInput, val: string | number | undefined) {
@@ -238,10 +254,9 @@ export function EolClient({
   }
 
   function onSave() {
-    setSaved(false);
-    startTransition(async () => {
-      const res = await saveEolConfig(workspaceId, { ...settings, rows });
-      if (!res.error) setSaved(true);
+    save({ ...settings, rows }, () => {
+      setSaved(true);
+      setKept(true);
     });
   }
 
@@ -254,13 +269,27 @@ export function EolClient({
 
   return (
     <div className="space-y-6">
+      {error && (
+        <p role="alert" className="card-surface rounded-2xl p-4 text-sm text-oxblood-bright">
+          {error}
+        </p>
+      )}
       {before ? (
         <div className="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="flex-1 basis-64">
             {saved
-              ? "Saved. The plan now starts from what you own today."
-              : "The plan now starts from what you own today. Press Save below to keep it."}
+              ? "Saved. The plan now starts from what you own today, after debts."
+              : `The plan now starts from what you own today, after debts.${owed.loan > 0 ? " It charges loan interest on top of living costs, so leave that interest out of your monthly costs." : ""} ${kept ? "Your latest changes aren't saved yet." : "Nothing is saved yet."}`}
           </span>
+          {!saved && (
+            <button
+              onClick={onSave}
+              disabled={pending}
+              className="px-3 py-1.5 rounded-lg text-sm bg-ink text-paper disabled:opacity-50"
+            >
+              {pending ? "Saving…" : "Save this plan"}
+            </button>
+          )}
           <button
             onClick={onPutBack}
             disabled={pending}
@@ -273,7 +302,7 @@ export function EolClient({
         planned != null && (
           <div className="card-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
             <span className="flex-1 basis-64">
-              {`This plan expects ${fmt(planned)} ${currency} by the end of ${thisYear}. You own ${fmt(worthNow)} ${currency} in this workspace today.`}
+              {`This plan expects ${fmt(planned)} ${currency} by the end of ${thisYear}. You own ${fmt(worthNow - owed.total)} ${currency} in this workspace today${owed.total > 0 ? ", after debts" : ""}.`}
             </span>
             <button onClick={onStartFromToday} className="px-3 py-1.5 rounded-lg text-sm bg-ink text-paper">
               Start from today

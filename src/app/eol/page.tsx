@@ -5,6 +5,7 @@ import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { AppShell } from "@/components/app-shell";
 import { loadEolConfig } from "@/app/actions/eol";
 import { EolClient } from "@/components/eol-client";
+import { owedNow } from "@/lib/eol-projection";
 import { valueInBase, type AssetRow } from "@/lib/money";
 
 export default async function EolPage({
@@ -31,11 +32,17 @@ export default async function EolPage({
   const activeId = params.ws ?? defaultId;
   const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
 
-  const [config, assetRes] = await Promise.all([
+  const [config, assetRes, debtRes] = await Promise.all([
     loadEolConfig(active.id),
     supabase.from("assets").select("units, price_per_unit, manual_value, currency").eq("workspace_id", active.id),
+    supabase
+      .from("debts")
+      .select("debt_type, balance, interest_rate, monthly_payment")
+      .eq("workspace_id", active.id)
+      .eq("is_active", true),
   ]);
   if (assetRes.error) throw new Error(`Could not load what you own: ${assetRes.error.message}`);
+  if (debtRes.error) throw new Error(`Could not load what you owe: ${debtRes.error.message}`);
   const usdToThb = Number(active.usd_to_thb ?? 32.33);
   const worthNow = ((assetRes.data ?? []) as AssetRow[]).reduce(
     (s, a) => s + valueInBase(a, active.base_currency, usdToThb),
@@ -61,6 +68,7 @@ export default async function EolPage({
           currency={active.base_currency}
           usdToThb={usdToThb}
           worthNow={worthNow}
+          owed={owedNow(debtRes.data ?? [])}
         />
       </main>
     </AppShell>
