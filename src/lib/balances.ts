@@ -49,6 +49,29 @@ export function movedSince(asset: HandAsset, assets: HandAsset[], savings: MoveT
   return rows.length === 0 ? null : rows.reduce((s, t) => s + (t.direction === "credit" ? 1 : -1) * Number(t.amount), 0);
 }
 
+// A saved plan that pays into a provident fund, while no such fund is among the
+// workspace's assets: it is either missing from net worth or not real.
+export const PENSION_NAME = "Provident fund";
+const isPension = (a: { type: string; name: string }) => a.type === "Fund" && /\bpvd\b|provident/i.test(a.name);
+type PlanConfig = {
+  kind?: string;
+  income?: { salary_monthly?: number };
+  deductions?: { provident_pct?: number; employer_match_pct?: number };
+};
+export function missingPension(
+  plans: { workspace_id: string; config: unknown }[],
+  assets: { workspace_id: string; type: string; name: string }[]
+): { workspaceId: string; monthly: number } | null {
+  for (const p of plans) {
+    const c = p.config as PlanConfig | null;
+    const share = Number(c?.deductions?.provident_pct ?? 0) + Number(c?.deductions?.employer_match_pct ?? 0);
+    const monthly = Math.round(Number(c?.income?.salary_monthly ?? 0) * share);
+    if (c?.kind === "marriage" || !(monthly > 0)) continue;
+    if (!assets.some((a) => a.workspace_id === p.workspace_id && isPension(a))) return { workspaceId: p.workspace_id, monthly };
+  }
+  return null;
+}
+
 // A fund with a code but no units: once the units are known, its price can
 // update by itself.
 export const needsUnits = (a: HandAsset) =>

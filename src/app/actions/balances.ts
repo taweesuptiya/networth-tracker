@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { fetchThaiFundNav } from "@/lib/prices";
-import { isByHand, needsUnits, unitsProblem, withWorth, worth, type HandAsset } from "@/lib/balances";
+import { PENSION_NAME, isByHand, missingPension, needsUnits, unitsProblem, withWorth, worth, type HandAsset } from "@/lib/balances";
 
 type Saved = {
   manual_value: number | null;
@@ -13,6 +13,7 @@ type Saved = {
   price_source?: string;
 };
 export type BalanceChange = { id: string; before: Saved; after: Saved };
+const PAGES = ["/balances", "/health", "/debt", "/"];
 const CHANGED = "This value was changed in the meantime. Refresh the page to see it.";
 
 async function signedIn() {
@@ -35,7 +36,7 @@ async function swap(
   q = from.price_per_unit == null ? q.is("price_per_unit", null) : q.eq("price_per_unit", from.price_per_unit);
   const { data, error } = await q.select("id");
   if (error || !data?.length) return error?.message ?? CHANGED;
-  ["/balances", "/health", "/debt", "/"].forEach((p) => revalidatePath(p));
+  PAGES.forEach((p) => revalidatePath(p));
   return null;
 }
 
@@ -88,6 +89,44 @@ export async function followPrice(
   const after = { manual_value: null, price_per_unit: nav.price, updated_at: new Date().toISOString(), units, price_source: "finnomena" };
   const failed = await swap(supabase, id, before, after);
   return failed ? { change: null, error: failed } : { change: { id, before, after }, value: units * nav.price, price: nav.price, error: null };
+}
+
+// Adds the provident fund the plan expects, only while none is saved.
+export async function addPension(workspaceId: string, value: number): Promise<{ id: string | null; error: string | null }> {
+  const supabase = await signedIn();
+  if (!supabase) return { id: null, error: "Sign in again to save." };
+  if (!Number.isFinite(value) || value <= 0 || value > 1e12) return { id: null, error: "Enter its balance, more than zero." };
+  const [plans, assets] = await Promise.all([
+    supabase.from("projections").select("workspace_id, config").eq("workspace_id", workspaceId),
+    supabase.from("assets").select("workspace_id, type, name").eq("workspace_id", workspaceId),
+  ]);
+  const failed = plans.error ?? assets.error;
+  if (failed) return { id: null, error: failed.message };
+  if (!missingPension(plans.data ?? [], assets.data ?? [])) return { id: null, error: CHANGED };
+  const { data, error } = await supabase
+    .from("assets")
+    .insert({ workspace_id: workspaceId, name: PENSION_NAME, type: "Fund", price_source: "manual", manual_value: value, currency: "THB" })
+    .select("id")
+    .single();
+  if (error) return { id: null, error: error.message };
+  PAGES.forEach((p) => revalidatePath(p));
+  return { id: data.id as string, error: null };
+}
+
+// Removes the fund just added, only while it still has the value typed then.
+export async function undoPension(id: string, value: number): Promise<{ error: string | null }> {
+  const supabase = await signedIn();
+  if (!supabase) return { error: "Sign in again to save." };
+  const { data, error } = await supabase
+    .from("assets")
+    .delete()
+    .eq("id", id)
+    .eq("name", PENSION_NAME)
+    .eq("manual_value", value)
+    .select("id");
+  if (error || !data?.length) return { error: error?.message ?? CHANGED };
+  PAGES.forEach((p) => revalidatePath(p));
+  return { error: null };
 }
 
 export async function undoBalance(c: BalanceChange): Promise<{ error: string | null }> {

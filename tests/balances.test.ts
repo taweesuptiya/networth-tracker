@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { movedSince, needsUnits, toCheck, unitsProblem, withWorth, worth, type HandAsset } from "../src/lib/balances.ts";
+import { missingPension, movedSince, needsUnits, toCheck, unitsProblem, withWorth, worth, type HandAsset } from "../src/lib/balances.ts";
 
 const a = (id: string, o: Partial<HandAsset> = {}): HandAsset => ({
   id,
@@ -62,4 +62,14 @@ test("units far from the saved value are refused", () => {
   assert.match(unitsProblem(1000, 980, 10.5)!, /10,290, but 1,000 is saved/);
   assert.match(unitsProblem(1000, 0, 10.5)!, /more than zero/);
   assert.equal(unitsProblem(0, 5, 10), null);
+});
+
+test("a plan that pays into a provident fund asks for it until one is saved", () => {
+  const config = { income: { salary_monthly: 1000 }, deductions: { provident_pct: 0.1, employer_match_pct: 0.05 } };
+  const plan = (o: object = {}) => [{ workspace_id: "p", config: { ...config, ...o } }];
+  assert.deepEqual(missingPension(plan(), [a("Cash")]), { workspaceId: "p", monthly: 150 });
+  for (const name of ["Provident fund", "Work PVD"]) assert.equal(missingPension(plan(), [a(name, { type: "Fund" })]), null);
+  assert.equal(missingPension(plan({ kind: "marriage" }), []), null);
+  assert.equal(missingPension(plan({ deductions: { provident_pct: 0 } }), []), null);
+  assert.equal(missingPension([{ workspace_id: "p", config: null }], []), null);
 });

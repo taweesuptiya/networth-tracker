@@ -10,6 +10,7 @@ const none: Findings = {
   noAccount: { rows: 0, months: 0 },
   statements: { cardMonths: 0, quietMonths: 0 },
   leftOver: 0,
+  pension: null,
   oldValues: [],
   loans: { payments: 0, total: 0 },
   income: { payments: 0, total: 0 },

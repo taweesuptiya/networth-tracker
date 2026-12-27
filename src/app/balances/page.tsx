@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { AddPension } from "@/components/add-pension";
 import { BalanceList } from "@/components/balance-list";
 import { StatCard } from "@/components/page-parts";
-import { movedSince, needsUnits, toCheck, worth, type HandAsset, type MoveTx } from "@/lib/balances";
+import { missingPension, movedSince, needsUnits, toCheck, worth, type HandAsset, type MoveTx } from "@/lib/balances";
 import { valueInBase } from "@/lib/money";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -20,15 +21,16 @@ export default async function BalancesPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [workspaceRes, assetRes, accountRes] = await Promise.all([
+  const [workspaceRes, assetRes, accountRes, planRes] = await Promise.all([
     supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
     supabase
       .from("assets")
       .select("id, workspace_id, name, type, symbol, price_source, units, price_per_unit, manual_value, currency, updated_at")
       .order("name"),
     supabase.from("accounts").select("id").eq("type", "savings"),
+    supabase.from("projections").select("workspace_id, config"),
   ]);
-  const failed = workspaceRes.error ?? assetRes.error ?? accountRes.error;
+  const failed = workspaceRes.error ?? assetRes.error ?? accountRes.error ?? planRes.error;
   if (failed) throw new Error(`Could not load balances: ${failed.message}`);
   const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string; usd_to_thb: number }[];
   if (workspaces.length === 0) redirect("/");
@@ -61,6 +63,7 @@ export default async function BalancesPage() {
             .range(from, to)
         );
 
+  const pension = missingPension(planRes.data ?? [], assets);
   const rows = toCheck(assets, today);
   const inBase = (a: HandAsset) => valueInBase(a, currency, Number(byId.get(a.workspace_id)!.usd_to_thb ?? 32.33));
   const byHand = rows.reduce((s, a) => s + inBase(a), 0);
@@ -89,6 +92,9 @@ export default async function BalancesPage() {
             sub={all > 0 ? `${Math.round((byHand / all) * 100)}% of everything you own` : "No assets saved yet"}
           />
         </section>
+        <AddPension
+          ask={pension && byId.has(pension.workspaceId) ? { ...pension, owner: byId.get(pension.workspaceId)!.name } : null}
+        />
         <BalanceList
           rows={rows.map((a) => {
             const value = worth(a);

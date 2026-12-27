@@ -21,6 +21,7 @@ export type Findings = {
   noAccount: { rows: number; months: number }; // months: gaps these rows may fill
   statements: { cardMonths: number; quietMonths: number }; // without the gaps those rows may fill
   leftOver: number; // statements unlocked from Gmail but never checked against the records
+  pension: number | null; // a month, paid into a provident fund by the plan but missing from the assets
   oldValues: string[]; // names of holdings whose value was typed in long ago
   loans: { payments: number; total: number }; // money in that may be a loan
   income: { payments: number; total: number }; // counted as income, but may be a refund or payback
@@ -152,6 +153,16 @@ export function buildTodos(f: Findings): Todo[] {
       urgent: false,
       href: "/statements",
       action: "Check them",
+    });
+  if (f.pension != null)
+    todos.push({
+      id: "pension",
+      title: "Add your provident fund",
+      why: `Your plan pays ${full(f.pension)} a month into one, but none is saved in your assets. If you have one, your net worth is too low by its whole balance.`,
+      amount: null,
+      urgent: false,
+      href: "/balances",
+      action: "Add it",
     });
   if (f.oldValues.length > 0)
     todos.push({

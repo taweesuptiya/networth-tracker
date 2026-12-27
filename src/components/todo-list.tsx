@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { loadRecords } from "@/lib/records-load";
 import { summarizeCoverage, type CoverageAccount } from "@/lib/coverage";
-import { toCheck } from "@/lib/balances";
+import { missingPension, toCheck } from "@/lib/balances";
 import { cashDate, expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
 import { summarizeIncome } from "@/lib/income";
 import { valueInBase } from "@/lib/money";
@@ -26,13 +26,14 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
   const supabase = await createClient();
   const taxDays = daysToYearEnd(today); // December only
   const taxYear = Number(today.slice(0, 4));
-  const [ruleRes, aliasRes, fileRes, tax] = await Promise.all([
+  const [ruleRes, aliasRes, fileRes, planRes, tax] = await Promise.all([
     supabase.from("tx_rules").select("*").eq("enabled", true),
     supabase.from("category_aliases").select("workspace_id, alias, category"),
     supabase.from("statement_imports").select("status, detail, received_at").eq("status", "saved").limit(1000),
+    supabase.from("projections").select("workspace_id, config"),
     taxDays == null ? null : loadTaxFunds(supabase, taxYear),
   ]);
-  const failed = ruleRes.error ?? aliasRes.error ?? fileRes.error;
+  const failed = ruleRes.error ?? aliasRes.error ?? fileRes.error ?? planRes.error;
   if (failed) throw new Error(failed.message);
   const files = leftOver((fileRes.data ?? []) as ImportFile[], new Date());
 
@@ -100,6 +101,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
         quietMonths: coverage.empty - coverage.maybeSaved.empty,
       },
       leftOver: files ? files.waiting + files.refused : 0,
+      pension: missingPension(planRes.data ?? [], assets)?.monthly ?? null,
       oldValues: toCheck(assets, today)
         .filter((a) => a.due)
         .map((a) => a.name),
