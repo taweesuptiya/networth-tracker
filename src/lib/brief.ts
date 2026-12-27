@@ -1,0 +1,250 @@
+// One line per feature for the four main pages and the dashboard: the answer,
+// how it stands, and what to do. Wording only; the figures come from the same
+// calculations the full tools use (see brief-load.ts). Pure, no imports, so
+// tests can load this file directly.
+
+export type Tone = "act" | "watch" | "ok";
+export type Line = {
+  href: string;
+  say: string;
+  value: number | null;
+  signed?: boolean; // show a plus on a rise
+  tone: Tone;
+  action?: string; // the button's words when there is something to do
+};
+
+export type Facts = {
+  personal: string; // the workspace the one-workspace pages open on
+  worth: { month: string; change: number; prices: number; bought: number; cash: number } | null;
+  investments: { now: number; prices: number; since: string | null; gain: number | null };
+  debt: { total: number; netWorth: number; homeEquity: number | null };
+  bills: { left: number; next: { days: number; amount: number } | null; late: number; overstated: number };
+  owed: { youOwe: number; owedToYou: number; ask: number };
+  reach: { quick: number; cash: number; months: number | null };
+  balances: { due: number; of: number };
+  income: { pay: number | null; before: number | null; doubts: number };
+  spending: { perMonth: number; change: number; months: number };
+  household: { name: string; year: string; left: number; recorded: number };
+  subscriptions: { perMonth: number; repeating: number; repeats: number };
+  work: { open: number };
+  places: { name: string; total: number } | null;
+  people: { paid: number; received: number; year: number };
+  savings: { year: string; kept: number; rate: number | null };
+  cash: { lowest: number; on: string; belowZero: boolean };
+  budget: { months: number; left: number; over: number };
+  budgetAhead: { budget: number; spent: number; ahead: number };
+  bigCosts: { perMonth: number; count: number };
+  goals: { count: number; perMonth: number; spare: number | null };
+  taxFunds: { year: number; groups: { name: string; bought: number; limit: number | null }[] };
+  categories: { twice: number };
+  noAccount: { rows: number };
+  health: { bad: number; warn: number } | null; // null: not asked for
+};
+
+const full = (n: number) => {
+  const text = Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return n < 0 && text !== "0" ? `-${text}` : text;
+};
+const count = (n: number, one: string, many = `${one}s`) => `${full(n)} ${n === 1 ? one : many}`;
+const BILL_SOON = 7;
+export const RISE = 0.1; // spending up by a tenth is worth a look
+
+export function buildLines(f: Facts): Line[] {
+  const lines: Line[] = [];
+  const add = (l: Line) => lines.push(l);
+
+  if (f.worth) {
+    const parts: [string, number][] = [["things you bought", f.worth.bought], ["cash", f.worth.cash], ["prices", f.worth.prices]];
+    const main = parts.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+    add({
+      href: "/why-changed",
+      say: `${f.personal} in ${f.worth.month}. The biggest part was ${main[0]}, ${main[1] > 0 ? "+" : ""}${full(main[1])}.`,
+      value: f.worth.change,
+      signed: true,
+      tone: f.worth.change < 0 ? "watch" : "ok",
+    });
+  }
+  add({
+    href: "/investments",
+    say:
+      `Prices moved it ${f.investments.prices > 0 ? "+" : ""}${full(f.investments.prices)}${f.investments.since ? ` since ${f.investments.since}` : ""}.` +
+      (f.investments.gain == null ? "" : ` ${full(Math.abs(f.investments.gain))} ${f.investments.gain < 0 ? "below" : "above"} what you paid.`),
+    value: f.investments.now,
+    tone: f.investments.prices < 0 ? "watch" : "ok",
+  });
+  add({
+    href: "/debt",
+    say:
+      `You own ${full(f.debt.netWorth)} after debts.` +
+      (f.debt.homeEquity == null ? "" : ` ${full(f.debt.homeEquity)} of the home is yours.`),
+    value: f.debt.total,
+    tone: "ok",
+  });
+  const b = f.bills;
+  add({
+    href: "/bills",
+    say:
+      [
+        b.late > 0 && `${count(b.late, "bill")} may be late.`,
+        b.next && `Next: ${full(b.next.amount)} ${b.next.days === 0 ? "today" : `in ${count(b.next.days, "day")}`}.`,
+      ]
+        .filter(Boolean)
+        .join(" ") || (b.overstated > 0 ? `${full(b.overstated)} was paid but still counts as debt.` : "Nothing is due."),
+    value: b.left,
+    tone: b.late > 0 || (b.next && b.next.days <= BILL_SOON) ? "act" : b.overstated > 0 ? "watch" : "ok",
+    action: b.late > 0 || b.next || b.overstated > 0 ? "Check the bill" : undefined,
+  });
+  add({
+    href: "/owed",
+    say: `${f.owed.youOwe > 0 ? "You owe people this much" : "You owe people nothing"}. They owe you ${full(f.owed.owedToYou)}.${f.owed.ask > 0 ? ` ${count(f.owed.ask, "large payment")} may be a loan.` : ""}`,
+    value: f.owed.youOwe > 0 ? f.owed.youOwe : null,
+    tone: f.owed.ask > 0 ? "act" : "ok",
+    action: f.owed.ask > 0 ? "Say what it was" : undefined,
+  });
+  add({
+    href: "/reach",
+    say: `Cash plus what sells in days. Cash alone is ${full(f.reach.cash)}${f.reach.months == null ? "" : `, about ${f.reach.months.toFixed(1)} months of spending`}.`,
+    value: f.reach.quick,
+    tone: f.reach.months != null && f.reach.months < 3 ? "watch" : "ok",
+  });
+  add({
+    href: "/balances",
+    say: f.balances.due > 0 ? `${full(f.balances.due)} of ${count(f.balances.of, "typed value")} ${f.balances.due === 1 ? "needs" : "need"} a check.` : "Typed values are up to date.",
+    value: null,
+    tone: f.balances.due > 0 ? "act" : "ok",
+    action: f.balances.due > 0 ? "Update them" : undefined,
+  });
+
+  const { perMonth, change } = f.spending;
+  const before = perMonth - change;
+  add({
+    href: "/spending",
+    say: `A month, over the last ${full(f.spending.months)}. ${Math.abs(change) < 1 ? "No change." : `${full(Math.abs(change))} ${change > 0 ? "more" : "less"} than before.`}`,
+    value: perMonth,
+    tone: before > 0 && change / before > RISE ? "watch" : "ok",
+  });
+  add({
+    href: "/income",
+    say:
+      (f.income.pay == null
+        ? "Not enough months of pay to compare yet."
+        : `Usual monthly pay now${f.income.before == null ? "" : `, ${full(f.income.before)} before`}.`) +
+      (f.income.doubts > 0 ? ` ${count(f.income.doubts, "payment")} may not be income.` : ""),
+    value: f.income.pay,
+    tone: f.income.doubts > 0 ? "act" : f.income.pay != null && f.income.before != null && f.income.pay < f.income.before ? "watch" : "ok",
+    action: f.income.doubts > 0 ? "Check them" : undefined,
+  });
+  const h = f.household;
+  add({
+    href: "/household",
+    say: h.recorded === 0 ? `Nothing recorded in ${h.name} for ${h.year}.` : `${h.name} is ${h.left < 0 ? "short" : "ahead"} for ${h.year}, over ${count(h.recorded, "month")}.`,
+    value: h.recorded === 0 ? null : h.left,
+    tone: h.left < 0 ? "watch" : "ok",
+  });
+  add({
+    href: "/subscriptions",
+    say: `A month, for ${count(f.subscriptions.repeating, "service")}.${f.subscriptions.repeats > 0 ? ` ${count(f.subscriptions.repeats, "charge")} may be a repeat.` : ""}`,
+    value: f.subscriptions.perMonth,
+    tone: f.subscriptions.repeats > 0 ? "act" : "ok",
+    action: f.subscriptions.repeats > 0 ? "Check charges" : undefined,
+  });
+  add({
+    href: "/work-costs",
+    say: f.work.open > 0 ? "Work costs with no matching payback." : "Every work cost has a payback.",
+    value: f.work.open,
+    tone: f.work.open > 0 ? "act" : "ok",
+    action: f.work.open > 0 ? "Claim or sort" : undefined,
+  });
+  if (f.places) add({ href: "/places", say: `${f.places.name} took the most in 12 months.`, value: f.places.total, tone: "ok" });
+  add({
+    href: "/people",
+    say: `Sent to people in ${f.people.year}. ${full(f.people.received)} came back.`,
+    value: f.people.paid,
+    tone: "ok",
+  });
+
+  add({
+    href: "/cash-ahead",
+    say: f.cash.belowZero ? `Cash could run out. Lowest on ${f.cash.on}.` : `Lowest point, on ${f.cash.on}.`,
+    value: f.cash.lowest,
+    tone: f.cash.belowZero ? "act" : "ok",
+    action: f.cash.belowZero ? "See when" : undefined,
+  });
+  add({
+    href: "/savings",
+    say: `Kept in ${f.savings.year}${f.savings.rate == null ? "" : `, ${Math.round(f.savings.rate)}% of what you earned`}.`,
+    value: f.savings.kept,
+    tone: f.savings.kept < 0 ? "watch" : "ok",
+  });
+  add({
+    href: "/budget",
+    say:
+      f.budget.months === 0
+        ? "No full month with a budget yet."
+        : `${f.personal} is ${f.budget.left < 0 ? "over" : "under"} budget this year. ${count(f.budget.over, "category", "categories")} over.`,
+    value: f.budget.months === 0 ? null : f.budget.left,
+    tone: f.budget.months > 0 && f.budget.left < 0 ? "watch" : "ok",
+  });
+  const p = f.budgetAhead;
+  const low = p.ahead > 0 && p.spent > p.budget;
+  add({
+    href: "/budget-plan",
+    say: p.ahead === 0 ? "No budget is saved for the months ahead." : `Budget a month ahead. You really spend ${full(p.spent)}.`,
+    value: p.ahead === 0 ? null : p.budget,
+    tone: low ? "watch" : "ok",
+    action: low ? "Fix the budget" : undefined,
+  });
+  add({
+    href: "/big-costs",
+    say: `Set aside a month to cover ${count(f.bigCosts.count, "large cost")} like last year's.`,
+    value: f.bigCosts.perMonth,
+    tone: "ok",
+  });
+  add({
+    href: "/goals",
+    say:
+      f.goals.count === 0
+        ? "No goals saved yet."
+        : `Needed a month for ${count(f.goals.count, "goal")}.${f.goals.spare == null ? "" : f.goals.spare < 0 ? ` You are ${full(-f.goals.spare)} short.` : " You keep enough."}`,
+    value: f.goals.count === 0 ? null : f.goals.perMonth,
+    tone: f.goals.count > 0 && (f.goals.spare ?? 0) < 0 ? "watch" : "ok",
+    action: f.goals.count === 0 ? "Set a goal" : undefined,
+  });
+  add({
+    href: "/tax-funds",
+    say: `${f.taxFunds.year}: ${f.taxFunds.groups.map((g) => `${g.name} ${full(g.bought)}${g.limit == null ? "" : ` of ${full(g.limit)}`}`).join(", ")}.`,
+    value: null,
+    tone: "ok",
+  });
+
+  add({
+    href: "/categories",
+    say: f.categories.twice > 0 ? `${count(f.categories.twice, "category", "categories")} may be saved under two names.` : "No category is saved twice.",
+    value: null,
+    tone: f.categories.twice > 0 ? "act" : "ok",
+    action: f.categories.twice > 0 ? "Join them" : undefined,
+  });
+  add({
+    href: "/no-account",
+    say: f.noAccount.rows > 0 ? `${count(f.noAccount.rows, "row")} with no account.` : "Every row has an account.",
+    value: null,
+    tone: f.noAccount.rows > 0 ? "act" : "ok",
+    action: f.noAccount.rows > 0 ? "Place them" : undefined,
+  });
+  if (f.health)
+    add({
+      href: "/health",
+      say:
+        f.health.bad + f.health.warn === 0
+          ? "Every check passes."
+          : [f.health.bad > 0 && `${count(f.health.bad, "check")} failing`, f.health.warn > 0 && `${full(f.health.warn)} to look at`].filter(Boolean).join(", ") + ".",
+      value: null,
+      tone: f.health.bad > 0 ? "act" : f.health.warn > 0 ? "watch" : "ok",
+      action: f.health.bad > 0 ? "See which" : undefined,
+    });
+  return lines;
+}
+
+const ORDER: Record<Tone, number> = { act: 0, watch: 1, ok: 2 };
+// What needs doing first; otherwise the order given.
+export const byNeed = <T extends { tone: Tone }>(lines: T[]): T[] => [...lines].sort((a, b) => ORDER[a.tone] - ORDER[b.tone]);

@@ -1,11 +1,14 @@
 // Every page in the app, by the question it answers. No imports, so tests can
 // load this file and check that no page is missing from it.
 export type PageEntry = { href: string; name: string; answers: string; words?: string };
-export type PageGroup = { title: string; pages: PageEntry[] };
+// Each group is one main page, at `href`; its pages open from there.
+export type PageGroup = { title: string; href: string; name: string; pages: PageEntry[] };
 
 export const PAGE_GROUPS: PageGroup[] = [
   {
     title: "What you have and owe",
+    href: "/own",
+    name: "Own & owe",
     pages: [
       { href: "/", name: "Dashboard", answers: "What are we worth today, and what should I fix next?", words: "net worth assets home" },
       { href: "/why-changed", name: "Why it changed", answers: "Did prices, purchases or cash change what we own this month?", words: "net worth up down month explain" },
@@ -20,6 +23,8 @@ export const PAGE_GROUPS: PageGroup[] = [
   },
   {
     title: "Where the money goes",
+    href: "/money",
+    name: "Money in & out",
     pages: [
       { href: "/income", name: "Income", answers: "Where does our income come from, and did pay change?", words: "salary pay raise bonus source refund" },
       { href: "/spending", name: "Spending", answers: "What changed in our spending?", words: "category compare" },
@@ -35,6 +40,8 @@ export const PAGE_GROUPS: PageGroup[] = [
   },
   {
     title: "What comes next",
+    href: "/ahead",
+    name: "Plan ahead",
     pages: [
       { href: "/savings", name: "Savings", answers: "How much do we keep, and how long would cash last?", words: "rate emergency" },
       { href: "/cash-ahead", name: "Cash ahead", answers: "Will my cash cover the next few weeks?", words: "forecast salary" },
@@ -51,6 +58,8 @@ export const PAGE_GROUPS: PageGroup[] = [
   },
   {
     title: "Keep the records right",
+    href: "/records",
+    name: "Records",
     pages: [
       { href: "/questions", name: "Review queue", answers: "Which records need a quick answer from me?", words: "check questions" },
       { href: "/unsorted", name: "Unsorted", answers: "Which payments have no category?", words: "uncategorized sort" },
@@ -67,6 +76,12 @@ export const PAGE_GROUPS: PageGroup[] = [
     ],
   },
 ];
+
+// The main page a tool opens from, or null for the dashboard and the main pages.
+export function mainPageOf(path: string): PageGroup | null {
+  if (path === "/") return null;
+  return PAGE_GROUPS.find((g) => g.pages.some((p) => p.href === path)) ?? null;
+}
 
 // Pages that mention every word typed, in any order.
 export function findPages(groups: PageGroup[], query: string): PageGroup[] {

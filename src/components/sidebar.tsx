@@ -2,27 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { mainPageOf, PAGE_GROUPS } from "@/lib/pages";
 
+// The dashboard and four main pages. Every other tool opens from one of these.
 const items = [
   { href: "/", label: "Dashboard" },
-  { href: "/pages", label: "All pages" },
-  { href: "/investments", label: "Investments" },
-  { href: "/debt", label: "Debt & Equity" },
-  { href: "/savings", label: "Savings" },
-  { href: "/review", label: "Monthly review" },
-  { href: "/spending", label: "Spending" },
-  { href: "/projection", label: "Projection" },
-  { href: "/budget", label: "Budget" },
-  { href: "/eol", label: "EOL Projection" },
-  { href: "/unsorted", label: "Unsorted" },
-  { href: "/transactions", label: "Transactions" },
-  { href: "/subscriptions", label: "Subscriptions" },
-  { href: "/statements", label: "Upload" },
-  { href: "/work-costs", label: "Work costs" },
-  { href: "/accounts", label: "Accounts & rules" },
-  { href: "/saved-twice", label: "Saved twice" },
-  { href: "/health", label: "Data health" },
-  { href: "/export", label: "Export" },
+  ...PAGE_GROUPS.map((g) => ({ href: g.href, label: g.name })),
+  { href: "/pages", label: "Find a tool" },
 ];
 
 export function Sidebar({
@@ -79,9 +65,7 @@ export function Sidebar({
         {/* Only the links scroll, so Sign out stays in reach on short screens. */}
         <div className="flex-1 min-h-0 overflow-y-auto">
           {items.map((item, idx) => {
-            const active =
-              pathname === item.href ||
-              (item.href !== "/" && pathname.startsWith(item.href));
+            const active = (mainPageOf(pathname)?.href ?? pathname) === item.href;
             return (
               <Link
                 key={item.href}

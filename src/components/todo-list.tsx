@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { fetchAllRows } from "@/lib/supabase/fetch-all";
-import { listBills, type BillDebt, type LoanPayment } from "@/lib/bills";
+import { loadRecords } from "@/lib/records-load";
 import { summarizeCoverage, type CoverageAccount } from "@/lib/coverage";
-import { toCheck, type HandAsset } from "@/lib/balances";
+import { toCheck } from "@/lib/balances";
 import { expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
 import { summarizeIncome } from "@/lib/income";
 import { valueInBase } from "@/lib/money";
@@ -11,51 +10,25 @@ import { leftOver, type ImportFile } from "@/lib/left-over";
 import { maybeLoans } from "@/lib/owed";
 import { parsePerson } from "@/lib/people";
 import { ruleOutcome } from "@/lib/rule-check";
-import { findRuleIdeas, type FiledTx } from "@/lib/rule-ideas";
+import { findRuleIdeas } from "@/lib/rule-ideas";
 import type { CategoryAlias, Rule } from "@/lib/tx-rules";
-import { buildQuestions, type FlaggedTx } from "@/lib/review-queue";
-import { ASIDE_CATEGORY, findSavedTwice, type SavedTx } from "@/lib/saved-twice";
+import { buildQuestions } from "@/lib/review-queue";
+import { ASIDE_CATEGORY, findSavedTwice } from "@/lib/saved-twice";
 import { buildTodos, type Todo } from "@/lib/todo";
-import { filingError, summarizeUnsorted, type UnsortedTx } from "@/lib/unsorted";
+import { filingError, summarizeUnsorted } from "@/lib/unsorted";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-type Row = FlaggedTx & UnsortedTx & SavedTx & FiledTx & { account_id: string | null };
-const bangkok = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(d);
 
 async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
+  const { today, workspaces, accounts, assets, transactions, bills } = await loadRecords();
   const supabase = await createClient();
-  const [workspaceRes, accountRes, debtRes, paymentRes, assetRes, ruleRes, aliasRes, fileRes] = await Promise.all([
-    supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
-    supabase.from("accounts").select("id, name, type, workspace_id").order("name"),
-    supabase
-      .from("debts")
-      .select("id, workspace_id, name, lender, debt_type, account_ref, balance, balance_as_of, next_due_date, next_due_amount")
-      .eq("is_active", true)
-      .order("name"),
-    supabase.from("debt_payments").select("debt_id, paid_on, total_paid").order("paid_on", { ascending: false }).limit(200),
-    supabase
-      .from("assets")
-      .select("id, workspace_id, name, type, price_source, units, price_per_unit, manual_value, currency, updated_at")
-      .order("name"),
+  const [ruleRes, aliasRes, fileRes] = await Promise.all([
     supabase.from("tx_rules").select("*").eq("enabled", true),
     supabase.from("category_aliases").select("workspace_id, alias, category"),
     supabase.from("statement_imports").select("status, detail, received_at").eq("status", "saved").limit(1000),
   ]);
-  const failed = workspaceRes.error ?? accountRes.error ?? debtRes.error ?? paymentRes.error ?? assetRes.error ?? ruleRes.error ?? aliasRes.error ?? fileRes.error;
+  const failed = ruleRes.error ?? aliasRes.error ?? fileRes.error;
   if (failed) throw new Error(failed.message);
-  const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string; usd_to_thb: number }[];
-  const transactions = await fetchAllRows<Row>((from, to) =>
-    supabase
-      .from("transactions")
-      .select(
-        "id, workspace_id, occurred_at, description, amount, direction, tx_type, category, account_id, needs_review, review_reason, linked_tx_id, target_workspace_id, principal_amount"
-      )
-      .in("workspace_id", workspaces.map((w) => w.id))
-      .order("occurred_at")
-      .order("id")
-      .range(from, to)
-  );
-  const today = bangkok(new Date());
   const files = leftOver((fileRes.data ?? []) as ImportFile[], new Date());
 
   const unsorted = summarizeUnsorted(transactions).rows;
@@ -70,23 +43,14 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
     transactions.filter((t) => t.tx_type === "expense" || (t.tx_type === "transfer" && t.category === ASIDE_CATEGORY))
   );
   const coverage = summarizeCoverage({
-    accounts: (accountRes.data ?? []) as CoverageAccount[],
+    accounts: accounts as CoverageAccount[],
     workspaces,
     transactions,
-    today,
-  });
-  const bills = listBills({
-    debts: (debtRes.data ?? []) as BillDebt[],
-    payments: transactions,
-    loanPayments: (paymentRes.data ?? []) as LoanPayment[],
     today,
   });
   const sum = (list: { amount: number }[]) => list.reduce((s, t) => s + Number(t.amount), 0);
   const currency = workspaces[0]?.base_currency ?? "";
   const rate = new Map(workspaces.map((w) => [w.id, Number(w.usd_to_thb ?? 32.33)]));
-  const assets = ((assetRes.data ?? []) as HandAsset[])
-    .filter((a) => rate.has(a.workspace_id))
-    .map((a) => ({ ...a, updated_at: a.updated_at && bangkok(new Date(a.updated_at)) }));
   // Ones that go against a rule of yours are a choice, not a chore.
   const rules = findRuleIdeas(
     transactions,
@@ -94,7 +58,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
     ruleOutcome(
       (ruleRes.data ?? []) as Rule[],
       (aliasRes.data ?? []) as (CategoryAlias & { workspace_id: string })[],
-      accountRes.data ?? []
+      accounts
     )
   ).filter((i) => !i.now && !filingError(i.direction, i.txType, i.category));
   const doubts = summarizeIncome(transactions, today).doubts;
@@ -149,7 +113,8 @@ export const TodoListLoading = () => (
 );
 
 // Covers every workspace. A failed read says so, and leaves the dashboard working.
-export async function TodoList() {
+// `limit` shows only the first few, with a link to the rest on Records.
+export async function TodoList({ limit }: { limit?: number }) {
   let found: Awaited<ReturnType<typeof findTodos>>;
   try {
     found = await findTodos();
@@ -160,7 +125,8 @@ export async function TodoList() {
       </Frame>
     );
   }
-  const { todos, currency } = found;
+  const { currency } = found;
+  const todos = found.todos.slice(0, limit);
   return (
     <Frame>
       {todos.length === 0 && <p className="text-sm text-ink-subtle">Nothing to fix. Your records are complete.</p>}
@@ -188,6 +154,13 @@ export async function TodoList() {
           </li>
         ))}
       </ol>
+      {found.todos.length > todos.length && (
+        <p className="text-sm border-t pt-3">
+          <Link href="/records" className="underline text-ink-subtle hover:text-ink">
+            {found.todos.length - todos.length} more on Records
+          </Link>
+        </p>
+      )}
     </Frame>
   );
 }

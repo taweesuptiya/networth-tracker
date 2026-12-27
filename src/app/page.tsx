@@ -12,6 +12,7 @@ import { FxEditor } from "@/components/fx-editor";
 import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
+import { AtAGlance } from "@/components/at-a-glance";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import type { SavedBudget } from "@/components/projection-table";
 import { valueInBase, convertCurrency, formatMoney } from "@/lib/money";
@@ -511,7 +512,11 @@ export default async function Home({
         </section>
 
         <Suspense fallback={<TodoListLoading />}>
-          <TodoList />
+          <TodoList limit={5} />
+        </Suspense>
+
+        <Suspense fallback={<p className="text-sm text-ink-subtle mb-6">Working out the answers…</p>}>
+          <AtAGlance />
         </Suspense>
 
         {/* MIDDLE ROW: Charts (2/3) + Allocation (1/3) */}

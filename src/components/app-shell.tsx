@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { Sidebar } from "./sidebar";
+import { BackToMain } from "./back-to-main";
 import { OnboardingModal, ONBOARDING_KEY } from "./onboarding-modal";
 
 export function AppShell({
@@ -71,6 +72,9 @@ export function AppShell({
       />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto pt-14 md:pt-0">
+        <Suspense fallback={null}>
+          <BackToMain />
+        </Suspense>
         {children}
       </div>
 

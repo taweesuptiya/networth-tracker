@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildLines, byNeed, type Facts } from "../src/lib/brief.ts";
+import { PAGE_GROUPS } from "../src/lib/pages.ts";
+
+const calm: Facts = {
+  personal: "Personal",
+  worth: { month: "May 2026", change: 100, prices: 10, bought: 90, cash: 0 },
+  investments: { now: 1000, prices: 10, since: "January 2026", gain: 50 },
+  debt: { total: 500, netWorth: 2000, homeEquity: null },
+  bills: { left: 0, next: null, late: 0, overstated: 0 },
+  owed: { youOwe: 0, owedToYou: 0, ask: 0 },
+  reach: { quick: 900, cash: 600, months: 6 },
+  balances: { due: 0, of: 3 },
+  income: { pay: 100, before: null, doubts: 0 },
+  spending: { perMonth: 100, change: 0, months: 3 },
+  household: { name: "Shared", year: "2026", left: 5, recorded: 4 },
+  subscriptions: { perMonth: 10, repeating: 1, repeats: 0 },
+  work: { open: 0 },
+  places: { name: "A Shop", total: 10 },
+  people: { paid: 10, received: 5, year: 2026 },
+  savings: { year: "2026", kept: 10, rate: 12.4 },
+  cash: { lowest: 10, on: "5 May", belowZero: false },
+  budget: { months: 3, left: 10, over: 0 },
+  budgetAhead: { budget: 100, spent: 90, ahead: 3 },
+  bigCosts: { perMonth: 10, count: 2 },
+  goals: { count: 1, perMonth: 10, spare: 5 },
+  taxFunds: { year: 2026, groups: [{ name: "Thai ESG", bought: 5, limit: 10 }] },
+  categories: { twice: 0 },
+  noAccount: { rows: 0 },
+  health: { bad: 0, warn: 0 },
+};
+const line = (f: Partial<Facts>, href: string) => buildLines({ ...calm, ...f }).find((l) => l.href === href)!;
+
+test("nothing asks for attention when all is well", () => {
+  assert.deepEqual(buildLines(calm).filter((l) => l.tone !== "ok" || l.action), []);
+});
+
+test("every line opens a real tool, once", () => {
+  const real = new Set(PAGE_GROUPS.flatMap((g) => g.pages.map((p) => p.href)));
+  const hrefs = buildLines(calm).map((l) => l.href);
+  assert.ok(hrefs.every((h) => real.has(h)));
+  assert.equal(new Set(hrefs).size, hrefs.length);
+});
+
+test("a bill counts as something to do only when it is close or late", () => {
+  const bills = (days: number, late = 0) => line({ bills: { left: 5, next: { days, amount: 5 }, late, overstated: 0 } }, "/bills");
+  assert.equal(bills(8).tone, "ok");
+  assert.equal(bills(7).tone, "act");
+  assert.equal(bills(0).say, "Next: 5 today.");
+  assert.equal(bills(20, 1).say, "1 bill may be late. Next: 5 in 20 days.");
+});
+
+test("rising spending, a short goal and a gap in cash stand out", () => {
+  assert.equal(line({ spending: { perMonth: 109, change: 9, months: 3 } }, "/spending").tone, "ok");
+  assert.equal(line({ spending: { perMonth: 120, change: 20, months: 3 } }, "/spending").tone, "watch");
+  assert.equal(line({ goals: { count: 1, perMonth: 10, spare: -4 } }, "/goals").say, "Needed a month for 1 goal. You are 4 short.");
+  assert.equal(line({ cash: { lowest: -1, on: "5 May", belowZero: true } }, "/cash-ahead").tone, "act");
+});
+
+test("names the biggest part of a month's change, whichever way it went", () => {
+  const l = line({ worth: { month: "May 2026", change: -50, prices: -60, bought: 10, cash: 0 } }, "/why-changed");
+  assert.equal(l.say, "Personal in May 2026. The biggest part was prices, -60.");
+  assert.equal(l.tone, "watch");
+});
+
+test("what needs doing comes first, and equal lines keep their order", () => {
+  const l = [{ id: 1, tone: "ok" }, { id: 2, tone: "act" }, { id: 3, tone: "watch" }, { id: 4, tone: "act" }] as const;
+  assert.deepEqual(byNeed([...l]).map((x) => x.id), [2, 4, 3, 1]);
+});

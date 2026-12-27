@@ -1,0 +1,300 @@
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { loadRecords } from "@/lib/records-load";
+import { loadTaxFunds } from "@/lib/tax-funds-load";
+import { buildLines, type Line } from "@/lib/brief";
+import { toCheck } from "@/lib/balances";
+import { DEFAULT_SIZE, findBigCosts, setAside, yearBefore } from "@/lib/big-costs";
+import { summarizeBudget } from "@/lib/budget";
+import { fullMonths as planMonths, HISTORY_MONTHS, planRows, type PlanMonth } from "@/lib/budget-plan";
+import { expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
+import { categoryRows } from "@/lib/category-join";
+import { summarizeDebt, type Debt, type DebtAsset } from "@/lib/debt";
+import { planGoals, type PlanGoal } from "@/lib/goal-plan";
+import { runHealthChecks, type HealthConnection, type HealthImport, type HealthSnapshot } from "@/lib/health";
+import { reviewYear, sharedWorkspace, summarizeHousehold } from "@/lib/household";
+import { summarizeIncome } from "@/lib/income";
+import { summarizeInvestments, type Holding } from "@/lib/investments";
+import { convertCurrency, valueInBase } from "@/lib/money";
+import { batchRows } from "@/lib/no-account";
+import { isOwedToYou, maybeLoans } from "@/lib/owed";
+import { parsePerson, summarizePeople } from "@/lib/people";
+import { summarizePlaces } from "@/lib/places";
+import { groupBySpeed } from "@/lib/reach";
+import { savingsFrom, summarizeSavings } from "@/lib/savings";
+import { findSavedTwice } from "@/lib/saved-twice";
+import { summarizeSpending } from "@/lib/spending";
+import { summarizeSubscriptions, yearStart } from "@/lib/subscriptions";
+import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
+import { summarizeWorkCosts, WORK_CATEGORY } from "@/lib/work-costs";
+import { worthChanges, type MonthValue } from "@/lib/worth-change";
+
+const SPEND_PERIOD = 3; // the Spending page opens on three months
+const RECENT = 6; // the Goals page looks at six
+const label = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+const day = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+// The same calculations, with the same starting view, as the full tools.
+export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Line[]; currency: string }> => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { today, workspaces, accounts, debts, debtPayments, assets, transactions, bills } = await loadRecords();
+  if (workspaces.length === 0) return { lines: [], currency: "" };
+  const year = reviewYear(today);
+  // January looks back at the year just closed, like the pages.
+  const taxYear = Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 1 : 0);
+  const [snapshots, aliasRes, budgetRes, goalRes, tax] = await Promise.all([
+    fetchAllRows<MonthValue & { id: string }>((from, to) =>
+      supabase
+        .from("monthly_asset_snapshots")
+        .select("id, asset_id, month, units, price, value")
+        .order("month")
+        .order("id")
+        .range(from, to)
+    ),
+    supabase.from("category_aliases").select("workspace_id, alias, category"),
+    supabase
+      .from("monthly_budgets")
+      .select("id, workspace_id, month, expense_budget, net_save_budget, total_networth_budget, expense_lines")
+      .gte("month", `${year}-01-01`)
+      .order("month"),
+    supabase.from("goals").select("id, workspace_id, name, description, target_amount, target_date, asset_id"),
+    loadTaxFunds(supabase, taxYear),
+  ]);
+  const failed = aliasRes.error ?? budgetRes.error ?? goalRes.error;
+  if (failed) throw new Error(`Could not load the summary: ${failed.message}`);
+
+  const currency = workspaces[0].base_currency;
+  const byId = new Map(workspaces.map((w) => [w.id, w]));
+  const rateOf = (id: string) => Number(byId.get(id)?.usd_to_thb ?? 32.33);
+  const inBase = (a: (typeof assets)[number]) => valueInBase(a, currency, rateOf(a.workspace_id));
+  const total = (list: { amount: number }[]) => list.reduce((s, t) => s + Number(t.amount), 0);
+  const between = (from: string, to: string) => transactions.filter((t) => t.occurred_at >= from && t.occurred_at <= to);
+  const month = today.slice(0, 7);
+  const personal = workspaces.find((w) => w.name.toLowerCase() === "personal") ?? workspaces[0];
+  const aliases = (aliasRes.data ?? []) as (CategoryAlias & { workspace_id: string })[];
+  const own = aliases.filter((a) => a.workspace_id === personal.id);
+
+  // Own and owe
+  const mine = new Map(assets.filter((a) => a.workspace_id === personal.id).map((a) => [a.id, a]));
+  const worth = worthChanges(
+    [...mine.values()],
+    snapshots
+      .filter((v) => mine.has(v.asset_id))
+      .map((v) => ({ ...v, value: Number(v.value), units: v.units == null ? null : Number(v.units), price: v.price == null ? null : Number(v.price) })),
+    (n, id) => convertCurrency(n, mine.get(id)!.currency, personal.base_currency, rateOf(personal.id))
+  )[0];
+  const investments = summarizeInvestments({
+    assets: assets as Holding[],
+    snapshots: snapshots.filter((s) => String(s.month) >= `${year}-01-01`),
+    today,
+    toBase: (amount, a) => convertCurrency(amount, a.currency, currency, rateOf(a.workspace_id)),
+  });
+  const debt = summarizeDebt({
+    workspaces,
+    assets: assets as DebtAsset[],
+    debts: debts as Debt[],
+    payments: debtPayments,
+    year: new Date().getUTCFullYear(),
+  });
+  const open = bills.filter((b) => b.status !== "paid");
+  const next = open.filter((b) => b.days >= 0).sort((a, b) => a.days - b.days)[0];
+  const cash = assets.filter((a) => a.type === "Cash").reduce((s, a) => s + inBase(a), 0);
+  const savings = summarizeSavings({ transactions: between(savingsFrom(today), today), workspaces, cash, today });
+  const tiers = groupBySpeed(
+    assets.map((a) => ({ id: a.id, name: a.name, type: a.type, value: inBase(a), loan: 0, typed: a.manual_value != null }))
+  );
+  const tier = (speed: string) => tiers.find((t) => t.speed === speed)?.total ?? 0;
+  const typed = toCheck(assets, today);
+
+  // Spending
+  const spending = summarizeSpending({ transactions, aliases, today, months: SPEND_PERIOD, household: true, normalize: normalizeCategory });
+  const income = summarizeIncome(transactions, today);
+  const shared = byId.get(
+    sharedWorkspace(
+      transactions.filter((t) => t.target_workspace_id).map((t) => t.target_workspace_id),
+      workspaces.map((w) => w.id)
+    )
+  )!;
+  const household = summarizeHousehold({
+    transactions: between(`${year}-01-01`, `${year}-12-31`).filter((t) => t.workspace_id === shared.id),
+    otherName: "You",
+    today,
+  });
+  const lastRow = new Map<string, string>();
+  for (const t of transactions) if (t.occurred_at <= today) lastRow.set(t.account_id ?? t.workspace_id, t.occurred_at);
+  const recordedTo = new Map([...accounts.map((a) => a.id), ...workspaces.map((w) => w.id)].map((id) => [id, lastRow.get(id) ?? today]));
+  const subscriptions = summarizeSubscriptions({
+    transactions: between(yearStart(today), today).filter(
+      (t) => ["Subscription", "Subscriptions"].includes(t.category ?? "") && ["expense", "reimbursement"].includes(t.tx_type)
+    ),
+    today,
+    recordedTo,
+  });
+  const work = summarizeWorkCosts(
+    transactions.filter((t) => t.category === WORK_CATEGORY && ["expense", "reimbursement"].includes(t.tx_type))
+  );
+  const [y, m, d] = today.split("-").map(Number);
+  const yearAgo = new Date(Date.UTC(y - 1, m - 1, d + 1)).toISOString().slice(0, 10);
+  const top = summarizePlaces(between(yearAgo, today).filter((t) => t.tx_type === "expense" && !t.target_workspace_id)).places[0];
+  const people = summarizePeople(
+    between(`${taxYear}-01-01`, `${taxYear}-12-31`).filter(
+      (t) => ["expense", "reimbursement"].includes(t.tx_type) && !t.target_workspace_id
+    ),
+    /^[a-z]+/i.exec(user?.email ?? "")?.[0] ?? null
+  );
+
+  // Ahead
+  const until = monthEnd(nextMonth(month));
+  const flow = project({
+    cash,
+    today,
+    until,
+    events: expectedEvents({ transactions, bills, today, until }),
+    spendPerMonth: Math.round(usualSpending(transactions, today)),
+  });
+  type BudgetRow = PlanMonth & { workspace_id: string };
+  const budgets = ((budgetRes.data ?? []) as BudgetRow[]).filter((b) => b.workspace_id === personal.id);
+  const mineTx = transactions.filter((t) => t.workspace_id === personal.id);
+  const byMonth = (rows: typeof transactions) =>
+    aggregateMonthly(
+      rows.map((t) => ({
+        ...t,
+        direction: t.direction as "credit" | "debit",
+        category: normalizeCategory(t.category, own),
+        principal_amount: null,
+      }))
+    );
+  const thisYear = mineTx.filter((t) => t.occurred_at >= `${year}-01-01` && t.occurred_at <= today);
+  const budget = summarizeBudget({
+    budgets: budgets
+      .filter((b) => b.month <= today)
+      .map((b) => ({
+        month: String(b.month).slice(0, 7),
+        lines: (b.expense_lines ?? []).map((l) => ({ ...l, label: normalizeCategory(l.label, own) ?? l.label })),
+      })),
+    spending: byMonth(thisYear),
+    recordedMonths: new Set(thisYear.map((t) => t.occurred_at.slice(0, 7))),
+    today,
+  });
+  const ahead = budgets.filter((b) => b.month > today).map((b) => ({ ...b, month: String(b.month).slice(0, 7) }));
+  const from = new Date(Date.UTC(y, m - 1 - HISTORY_MONTHS, 1)).toISOString().slice(0, 10);
+  const history = mineTx.filter((t) => t.occurred_at >= from && t.occurred_at < `${month}-01`);
+  const plan = planRows({
+    ahead,
+    spent: byMonth(history.filter((t) => t.category?.trim())),
+    recorded: planMonths(history.map((t) => t.occurred_at)),
+  });
+  const pastYear = between(yearBefore(today), today);
+  const twice = findSavedTwice(pastYear.filter((t) => t.tx_type === "expense"));
+  const big = findBigCosts({ transactions: pastYear, skip: new Set(twice.pairs.map((p) => p.second.id)), size: DEFAULT_SIZE, today });
+  const balances = new Map(assets.map((a) => [a.id, inBase(a)]));
+  const netWorth = new Map<string, number>();
+  for (const a of assets) netWorth.set(a.workspace_id, (netWorth.get(a.workspace_id) ?? 0) + inBase(a));
+  const goals = (goalRes.data ?? []) as PlanGoal[];
+  const goalPlan = planGoals({ goals, balances, netWorth, keep: 0, today });
+  const recent = savings.recent.slice(0, RECENT);
+  const kept = recent.length > 0 ? recent.reduce((s, r) => s + r.kept - r.loanPaidDown, 0) / recent.length : null;
+
+  // Records
+  const budgetLabels = [
+    ...new Set(
+      budgets
+        .filter((b) => b.month >= `${month}-01`)
+        .flatMap((b) => (b.expense_lines ?? []).map((l) => l.label.trim()))
+        .filter(Boolean)
+    ),
+  ];
+  const names = categoryRows({ workspaceId: personal.id, transactions, aliases, budgetLabels });
+
+  const lines = buildLines({
+    personal: personal.name,
+    worth: worth
+      ? {
+          month: label(worth.month),
+          change: worth.end - worth.start,
+          prices: worth.totals.price,
+          bought: worth.totals.bought + worth.totals.new + worth.totals.gone,
+          cash: worth.totals.cash,
+        }
+      : null,
+    investments: {
+      now: investments.now,
+      prices: investments.priceChange,
+      since: investments.startMonth ? label(String(investments.startMonth).slice(0, 7)) : null,
+      gain: investments.gain,
+    },
+    debt: { total: debt.debtsTotal, netWorth: debt.netWorth, homeEquity: debt.loanTotal > 0 ? debt.homeEquity : null },
+    bills: {
+      left: open.reduce((s, b) => s + b.left, 0),
+      next: next ? { days: next.days, amount: next.left } : null,
+      late: open.filter((b) => b.days < 0 && b.left >= 1).length,
+      overstated: bills.reduce((s, b) => s + b.overstated, 0),
+    },
+    owed: {
+      youOwe: debts.filter((x) => x.is_active && ["personal_loan", "other"].includes(x.debt_type)).reduce((s, x) => s + Number(x.balance), 0),
+      owedToYou: assets.filter((a) => isOwedToYou(a)).reduce((s, a) => s + inBase(a), 0),
+      ask: maybeLoans(transactions, (x) => parsePerson(x) != null).length,
+    },
+    reach: { quick: tier("now") + tier("days"), cash: tier("now"), months: savings.outgoPerMonth > 0 ? Math.max(0, tier("now")) / savings.outgoPerMonth : null },
+    balances: { due: typed.filter((a) => a.due).length, of: typed.length },
+    income: { pay: income.change?.now ?? null, before: income.change?.before ?? null, doubts: income.doubts.length },
+    spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD },
+    household: { name: shared.name, year, left: household.left, recorded: household.months.filter((x) => !x.empty).length },
+    subscriptions: { perMonth: subscriptions.perMonth, repeating: subscriptions.repeating, repeats: subscriptions.repeats.length },
+    work: { open: work.openCostTotal },
+    places: top ? { name: top.name, total: top.total } : null,
+    people: { paid: people.paid, received: people.received, year: taxYear },
+    savings: { year, kept: savings.kept, rate: savings.rate },
+    cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null },
+    budget: { months: budget.months.length, left: budget.left, over: budget.overCount },
+    budgetAhead: { budget: Number(ahead[0]?.expense_budget ?? 0), spent: plan.average, ahead: ahead.length },
+    bigCosts: { perMonth: setAside(big.costs, big.months).perMonth, count: big.costs.length },
+    goals: { count: goalPlan.goals.length + goalPlan.worth.length, perMonth: goalPlan.perMonth, spare: kept == null ? null : kept - goalPlan.perMonth },
+    taxFunds: {
+      year: taxYear,
+      groups: tax.groups.map((g) => ({ name: g.group === "esg" ? "Thai ESG" : "RMF", bought: g.named + g.maybe, limit: g.limit })),
+    },
+    categories: { twice: names.filter((r) => r.into).length },
+    noAccount: { rows: batchRows(transactions, accounts).reduce((s, b) => s + b.rows.length, 0) },
+    health: withHealth ? await healthCounts() : null,
+  });
+  return { lines, currency };
+
+  async function healthCounts() {
+    const [connRes, importRes, prices, worthRows] = await Promise.all([
+      supabase.from("google_connections").select("email, last_run_at, last_error"),
+      supabase.from("statement_imports").select("status, attachment_name, created_at").order("created_at", { ascending: false }).limit(200),
+      fetchAllRows<{ id: string; asset_id: string; recorded_at: string }>((a, b) =>
+        supabase.from("price_history").select("id, asset_id, recorded_at").order("recorded_at").order("id").range(a, b)
+      ),
+      fetchAllRows<HealthSnapshot & { id: string }>((a, b) =>
+        supabase.from("networth_snapshots").select("id, workspace_id, recorded_at").order("recorded_at").order("id").range(a, b)
+      ),
+    ]);
+    const bad = connRes.error ?? importRes.error;
+    if (bad) throw new Error(`Could not check your records: ${bad.message}`);
+    const lastPriceAt: Record<string, string> = {};
+    for (const p of prices) if (!lastPriceAt[p.asset_id] || p.recorded_at > lastPriceAt[p.asset_id]) lastPriceAt[p.asset_id] = p.recorded_at;
+    const checks = runHealthChecks(
+      {
+        today,
+        workspaces,
+        assets,
+        lastPriceAt,
+        accounts,
+        transactions: transactions.map((t) => ({ ...t, amount: Number(t.amount) })),
+        connections: (connRes.data ?? []) as HealthConnection[],
+        imports: (importRes.data ?? []) as HealthImport[],
+        snapshots: worthRows,
+      },
+      new Date().toISOString()
+    );
+    return { bad: checks.filter((c) => c.status === "bad").length, warn: checks.filter((c) => c.status === "warn").length };
+  }
+});
