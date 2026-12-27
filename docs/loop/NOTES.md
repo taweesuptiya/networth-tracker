@@ -246,6 +246,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r122-payday (on r121, so the newest combined preview): when the newest three payments came the same number of weekdays before month end, Cash ahead and the dashboard's Cash Flow both expect the next one that way. Before, one page said the 27th and the other the 29th. Forecast recomputed separately, PASS.
 - Lesson: two pages giving different dates for the same event is a bug in at least one. Pay never arrives on a Sunday.
 - Limit: public holidays aren't known, so pay can come a day or so earlier than shown.
+- r123-target (on r122, so the newest combined preview): when the saved plan pays into a provident fund and none is among the assets, What to fix next says so and Check your balances takes its balance, with Undo. Tried on the copy, PASS.
+- Known: the plan's net worth on the dashboard and the target on Monthly review differ, because the budget was saved before the plan's tax rate changed. Restarting the plan lines them up.
+- Lesson: compare what the plan holds with what the records hold. A whole kind of asset can be missing without any figure looking wrong.
 
 ## Backlog
 
