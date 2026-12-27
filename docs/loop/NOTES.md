@@ -226,6 +226,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: r111 passed because the loan was 8 days away and the rule starts at 7. Test to-dos with a second bill just inside the window, and compare pages again when the date moves on.
 - r114-cash (on r113, so the newest combined preview): Cash ahead now projects from the day most of the cash was saved (at most 31 days back). Before, an old balance was treated as today's, so the lowest point improved by a day of spending every day, and pay from last month vanished on the 1st. Pay and bills saved after the balance count once. All trailing months without statements are left out of usual spending, not only the newest. Recomputed separately, updating a balance tried on the copy, PASS.
 - Lesson: run the main pages with the clock at several coming dates and compare. A figure that drifts while nothing is saved is a bug.
+- r115-fair (on r114, so the newest combined preview): Cash ahead counts the same sum with no name when it came at least 4 times in six full months. A month is left out as incomplete only when little was spent before money paid back, and the usual always uses six calendar months. Recomputed separately and run at January and February dates, PASS.
+- Correction to r107 and r114: the newest month then left out was complete. Its net spending was low because a lot was paid back that month. The r114 warning that cash runs out came from that and from the missing regular money.
+- Lesson: before publishing an alarm, list what the estimate leaves out and check whether any of it is regular.
 
 ## Backlog
 
