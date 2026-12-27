@@ -193,6 +193,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r93-cash (on r92, so the newest combined preview): the dashboard's Cash flow card counted two similar paybacks as monthly income, which Cash ahead never did. Paybacks are now left out, and the card links to Cash ahead, PASS. Lesson: when two places forecast the same thing, compare their rows, not only their totals.
 - r94-month (on r93, so the newest combined preview): the dashboard and Monthly review disagreed on the running month, because the review cards skipped money sent to another workspace, and both let borrowed money pass as income and savings. `month-kept.ts` now holds one rule, and money moved in or out is shown on its own line. Every month matched separate sums from the raw rows, PASS.
 - r95-actual (on r94, so the newest combined preview): Projection worked its actual savings out from cash flow, which went below zero because money invested was left out, and built its actual total on top. Both rows now use the saved month-end values through `actual-worth.ts`, shared with the dashboard. The income variance no longer counts money moved in. Every month matched the raw rows, PASS.
+- r96-marriage (on r95, so the newest combined preview): the dashboard headline left debts out without saying so; it now shows the figure after debts and links to Debt & Equity. The Marriage projection built savings up from its plan's starting balance; it now works back from today's cash, and its total matches the dashboard. Its income variance keeps money moved in, because that plan budgets for it. PASS.
+- Lesson: page comparisons only ever covered Personal. Record every page as Marriage too.
 
 ## Backlog
 
