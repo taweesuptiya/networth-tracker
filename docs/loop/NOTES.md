@@ -174,6 +174,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Still to check: ignored read errors in the set-aside, owed, save-goal and accounts actions and in price-refresh; import linking failures are not reported.
 - r81-safe-names (on r80, so the newest combined preview): replacing a category name updates it in place, a price is left alone when its history can't be read, and six buttons that hid a failed save or delete now show it, PASS. Tested in the page with saves refused, except the password list and the price job, which are checked by type check and reading.
 - r82-why-changed (on r81, so the newest combined preview): `/why-changed` splits each month's change in what you own into prices, holdings bought, cash and typed values, and names holdings whose price can't be followed, PASS. All 11 months equal separate SQL; one-month workspaces say so.
+- r83-catch-up (on r82, so the newest combined preview, r80 to r83): Upload and the dashboard list point out unlocked statements that were never checked against the records, with one button that looks back far enough to reach them all, PASS. The count and oldest date equal SQL. The button was not pressed: it runs the real import.
+- Lesson: a preview address label can't pass 63 characters, so `rN-<slug>` must be 14 characters or fewer. r74, r75, r79 and r82-why-changed were too long; r82 is also pushed as `r82-why`.
 
 ## Backlog
 
