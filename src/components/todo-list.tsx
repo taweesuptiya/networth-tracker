@@ -7,6 +7,7 @@ import { toCheck, type HandAsset } from "@/lib/balances";
 import { expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
 import { summarizeIncome } from "@/lib/income";
 import { valueInBase } from "@/lib/money";
+import { leftOver, type ImportFile } from "@/lib/left-over";
 import { maybeLoans } from "@/lib/owed";
 import { parsePerson } from "@/lib/people";
 import { ruleOutcome } from "@/lib/rule-check";
@@ -23,7 +24,7 @@ const bangkok = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/
 
 async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
   const supabase = await createClient();
-  const [workspaceRes, accountRes, debtRes, paymentRes, assetRes, ruleRes, aliasRes] = await Promise.all([
+  const [workspaceRes, accountRes, debtRes, paymentRes, assetRes, ruleRes, aliasRes, fileRes] = await Promise.all([
     supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
     supabase.from("accounts").select("id, name, type, workspace_id").order("name"),
     supabase
@@ -38,8 +39,9 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       .order("name"),
     supabase.from("tx_rules").select("*").eq("enabled", true),
     supabase.from("category_aliases").select("workspace_id, alias, category"),
+    supabase.from("statement_imports").select("status, detail, received_at").eq("status", "saved").limit(1000),
   ]);
-  const failed = workspaceRes.error ?? accountRes.error ?? debtRes.error ?? paymentRes.error ?? assetRes.error ?? ruleRes.error ?? aliasRes.error;
+  const failed = workspaceRes.error ?? accountRes.error ?? debtRes.error ?? paymentRes.error ?? assetRes.error ?? ruleRes.error ?? aliasRes.error ?? fileRes.error;
   if (failed) throw new Error(failed.message);
   const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string; usd_to_thb: number }[];
   const transactions = await fetchAllRows<Row>((from, to) =>
@@ -54,6 +56,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       .range(from, to)
   );
   const today = bangkok(new Date());
+  const files = leftOver((fileRes.data ?? []) as ImportFile[], new Date());
 
   const unsorted = summarizeUnsorted(transactions).rows;
   const advice = new Map(unsorted.map((r) => [r.tx.id, r.advice]));
@@ -115,6 +118,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       twice: { charges: twice.pairs.length, total: twice.total },
       unsorted: { rows: toSort.length, total: sum(toSort.map((r) => r.tx)) },
       statements: { cardMonths: coverage.billOnly, quietMonths: coverage.empty },
+      leftOver: files ? files.waiting + files.refused : 0,
       oldValues: toCheck(assets, today)
         .filter((a) => a.due)
         .map((a) => a.name),

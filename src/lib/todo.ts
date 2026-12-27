@@ -18,6 +18,7 @@ export type Findings = {
   twice: { charges: number; total: number };
   unsorted: { rows: number; total: number }; // ready to sort, not already in the review queue
   statements: { cardMonths: number; quietMonths: number };
+  leftOver: number; // statements unlocked from Gmail but never checked against the records
   oldValues: string[]; // names of holdings whose value was typed in long ago
   loans: { payments: number; total: number }; // money in that may be a loan
   income: { payments: number; total: number }; // counted as income, but may be a refund or payback
@@ -103,6 +104,16 @@ export function buildTodos(f: Findings): Todo[] {
       urgent: false,
       href: "/coverage",
       action: "See which",
+    });
+  if (f.leftOver > 0)
+    todos.push({
+      id: "left-over",
+      title: `Check ${count(f.leftOver, "unlocked statement")}`,
+      why: `${f.leftOver === 1 ? "It was" : "They were"} opened from Gmail, but never checked against your records, so transactions may be missing.`,
+      amount: null,
+      urgent: false,
+      href: "/statements",
+      action: "Check them",
     });
   if (f.oldValues.length > 0)
     todos.push({

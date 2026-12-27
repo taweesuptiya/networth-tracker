@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { leftOver } from "@/lib/left-over";
 import { createClient } from "@/lib/supabase/server";
 import { StatementUploader } from "@/components/statement-uploader-dynamic";
 import { PdfPasswordsManager } from "@/components/pdf-passwords-manager";
@@ -39,16 +40,18 @@ export default async function StatementsPage({
     .order("created_at");
 
   // Only non-secret columns: the refresh token never leaves the server.
-  const { data: googleConnections } = await supabase
+  const { data: googleConnections, error: googleConnectionsError } = await supabase
     .from("google_connections")
     .select("id, email, last_run_at, last_error")
     .order("created_at");
+  if (googleConnectionsError) throw new Error(`Could not load your Gmail accounts: ${googleConnectionsError.message}`);
 
-  const { data: statementImports } = await supabase
+  const { data: statementImports, error: statementImportsError } = await supabase
     .from("statement_imports")
     .select("id, gmail_account, attachment_name, sender, received_at, status, detail")
     .order("created_at", { ascending: false })
-    .limit(15);
+    .limit(1000);
+  if (statementImportsError) throw new Error(`Could not load your statements: ${statementImportsError.message}`);
 
   const { data: accounts, error: accountsError } = await supabase
     .from("accounts")
@@ -149,7 +152,8 @@ export default async function StatementsPage({
         </section>
         <GmailImportPanel
           connections={(googleConnections ?? []) as GoogleConnectionView[]}
-          recent={(statementImports ?? []) as StatementImportView[]}
+          recent={((statementImports ?? []) as StatementImportView[]).slice(0, 15)}
+          open={leftOver((statementImports ?? []) as StatementImportView[], new Date())}
           notice={gmailNotice ?? null}
         />
         <PdfPasswordsManager initial={pdfPasswords ?? []} />

@@ -8,6 +8,7 @@ const none: Findings = {
   twice: { charges: 0, total: 0 },
   unsorted: { rows: 0, total: 0 },
   statements: { cardMonths: 0, quietMonths: 0 },
+  leftOver: 0,
   oldValues: [],
   loans: { payments: 0, total: 0 },
   income: { payments: 0, total: 0 },
@@ -27,6 +28,11 @@ test("an unpaid bill comes first however small, then the biggest amounts", () =>
     statements: { cardMonths: 1, quietMonths: 0 },
   });
   assert.deepEqual(t.map((x) => x.id), ["bills", "twice", "review", "statements"]);
+});
+
+test("statements left unadded point to Upload", () => {
+  const [t] = buildTodos({ ...none, leftOver: 2 });
+  assert.deepEqual([t.title, t.href], ["Check 2 unlocked statements", "/statements"]);
 });
 
 test("a bill not due for a while isn't listed", () => {
