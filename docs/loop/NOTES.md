@@ -241,6 +241,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: a value typed in by hand should offer the way to stop typing it.
 - r120-when (on r119, so the newest combined preview): urgent items in What to fix next go by the days left, not the amount, and show the time left in place of "first". Only the dashboard and Records changed, PASS.
 - Lesson: size decides what matters, but a date that can't be moved decides what comes first.
+- r121-loan (on r120, so the newest combined preview): Cash ahead counts a loan on the day it usually leaves the bank, from past payments of the same amount, not its due date. A payment that leaves just before the end of the window was missing. Run at three dates, recomputed, PASS.
+- Lesson: a due date is not a cash date. Check the last day of any forecast for what falls just outside it.
 
 ## Backlog
 
