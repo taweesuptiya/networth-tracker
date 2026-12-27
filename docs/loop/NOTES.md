@@ -211,6 +211,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: when a total includes guessed rows, a to-do built on it must say so.
 - r107-lines (on r106, so the newest combined preview): reread the four main pages. Lines about one workspace now name it (Budget ahead, Categories). Cash ahead says how many days of spending its lowest point covers and is flagged under a week. Money within reach says when most of it is one typed value. The tax funds line says which part is a guess. Cash ahead explains that a newest month with under half the usual is left out, PASS.
 - Lesson: usual spending drops an incomplete newest month, so a separate check has to do the same.
+- r108-income (on r107, so the newest combined preview): a payment whose category says nothing can now be answered on Income as income, paid back, or own money moved, with undo. Money named bonus is split into likely pay and what matches a work cost, as Work costs already did. Answers and undo tried on the copy, PASS.
+- Lesson: check that each to-do can be finished for every row it counts, not only the easy ones.
 
 ## Backlog
 
