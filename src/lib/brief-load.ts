@@ -17,7 +17,6 @@ import { reviewYear, sharedWorkspace, summarizeHousehold } from "@/lib/household
 import { summarizeIncome } from "@/lib/income";
 import { summarizeInvestments, type Holding } from "@/lib/investments";
 import { convertCurrency, valueInBase } from "@/lib/money";
-import { batchRows } from "@/lib/no-account";
 import { isOwedToYou, maybeLoans } from "@/lib/owed";
 import { parsePerson, summarizePeople } from "@/lib/people";
 import { summarizePlaces } from "@/lib/places";
@@ -264,7 +263,6 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
       groups: tax.groups.map((g) => ({ name: g.group === "esg" ? "Thai ESG" : "RMF", bought: g.named + g.maybe, guessed: g.maybe, limit: g.limit })),
     },
     categories: { twice: names.filter((r) => r.into).length },
-    noAccount: { rows: batchRows(transactions, accounts).reduce((s, b) => s + b.rows.length, 0) },
     health: withHealth ? await healthCounts() : null,
   });
   return { lines, currency, workspaces: workspaces.map((w) => w.name) };

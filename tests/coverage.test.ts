@@ -32,3 +32,12 @@ test("rows with no account are listed per workspace and are never gaps", () => {
   assert.deepEqual(s.noAccount.map((r) => r.name), ["No account (Personal)"]);
   assert.deepEqual([s.noAccountCount, s.empty, s.accounts[0].last], [2, 0, null]);
 });
+
+test("a gap in a month with many rows without an account may already be saved", () => {
+  const many = Array.from({ length: 10 }, () => tx(null, "2026-05"));
+  const s = run([tx("a", "2026-03"), tx("a", "2026-06"), ...many, tx(null, "2026-04")]);
+  assert.deepEqual([s.empty, s.maybeSaved], [2, { empty: 1, billOnly: 0 }]);
+  assert.deepEqual(s.accounts[0].cells.filter((c) => c.maybeSaved).map((c) => c.month), ["2026-05"]);
+  const elsewhere = many.map((t) => ({ ...t, workspace_id: "m" }));
+  assert.equal(run([tx("a", "2026-03"), tx("a", "2026-06"), ...elsewhere]).maybeSaved.empty, 0);
+});

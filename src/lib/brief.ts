@@ -37,7 +37,6 @@ export type Facts = {
   goals: { count: number; byWorth: number; perMonth: number; spare: number | null }; // count: saved for in an account
   taxFunds: { year: number; daysLeft: number | null; groups: { name: string; bought: number; guessed: number; limit: number | null }[] };
   categories: { twice: number };
-  noAccount: { rows: number };
   health: { bad: number; warn: number } | null; // null: not asked for
 };
 
@@ -237,13 +236,6 @@ export function buildLines(f: Facts): Line[] {
     value: null,
     tone: f.categories.twice > 0 ? "act" : "ok",
     action: f.categories.twice > 0 ? "Join them" : undefined,
-  });
-  add({
-    href: "/no-account",
-    say: f.noAccount.rows > 0 ? `${count(f.noAccount.rows, "row")} with no account.` : "Every row has an account.",
-    value: null,
-    tone: f.noAccount.rows > 0 ? "act" : "ok",
-    action: f.noAccount.rows > 0 ? "Place them" : undefined,
   });
   if (f.health)
     add({

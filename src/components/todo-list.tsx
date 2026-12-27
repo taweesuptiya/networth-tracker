@@ -86,7 +86,14 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       },
       twice: { charges: twice.pairs.length, total: twice.total },
       unsorted: { rows: toSort.length, total: sum(toSort.map((r) => r.tx)) },
-      statements: { cardMonths: coverage.billOnly, quietMonths: coverage.empty },
+      noAccount: {
+        rows: transactions.filter((t) => !t.account_id).length,
+        months: coverage.maybeSaved.empty + coverage.maybeSaved.billOnly,
+      },
+      statements: {
+        cardMonths: coverage.billOnly - coverage.maybeSaved.billOnly,
+        quietMonths: coverage.empty - coverage.maybeSaved.empty,
+      },
       leftOver: files ? files.waiting + files.refused : 0,
       oldValues: toCheck(assets, today)
         .filter((a) => a.due)

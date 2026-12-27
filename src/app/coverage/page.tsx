@@ -50,9 +50,14 @@ export default async function CoveragePage() {
     .map((r) => ({
       key: r.key,
       name: r.name,
-      months: r.cells.filter((c) => c.state === "empty" || c.state === "bill-only").map((c) => c.month),
+      cells: r.cells.filter((c) => c.state === "empty" || c.state === "bill-only"),
     }))
-    .filter((g) => g.months.length > 0);
+    .map((g) => ({
+      ...g,
+      months: g.cells.filter((c) => !c.maybeSaved).map((c) => c.month),
+      check: g.cells.filter((c) => c.maybeSaved).map((c) => c.month),
+    }))
+    .filter((g) => g.cells.length > 0);
 
   const row = (r: CoverageRow) => (
     <tr key={r.key} className="border-b last:border-b-0">
@@ -85,7 +90,7 @@ export default async function CoveragePage() {
         </p>
         {s.noAccountCount > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
-            {`${full(s.noAccountCount)} transactions here were saved without an account. They may belong to a month marked None, so put them in their accounts before uploading a statement, or charges could be saved twice. `}
+            {`${full(s.noAccountCount)} transactions here were saved without an account. ${s.maybeSaved.empty + s.maybeSaved.billOnly > 0 ? `They may fill ${full(s.maybeSaved.empty + s.maybeSaved.billOnly)} of the ${full(s.empty + s.billOnly)} gaps below, so` : "They may belong to a month marked None, so"} put them in their accounts before uploading a statement, or charges could be saved twice. `}
             <Link href="/no-account" className="underline hover:text-ink">
               Put them in their accounts
             </Link>
@@ -111,6 +116,11 @@ export default async function CoveragePage() {
               {gaps.map((g) => (
                 <li key={g.key} className="border-t first:border-t-0 py-3 text-sm">
                   <span className="font-medium">{g.name}:</span> {g.months.map((m) => month(m, "short")).join(", ")}
+                  {g.check.length > 0 && (
+                    <span className="block text-xs text-ink-subtle mt-1">
+                      {`Place the rows with no account first, these may be saved: ${g.check.map((m) => month(m, "short")).join(", ")}`}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

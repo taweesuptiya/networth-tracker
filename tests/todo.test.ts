@@ -7,6 +7,7 @@ const none: Findings = {
   review: { questions: 0, rows: 0, total: 0 },
   twice: { charges: 0, total: 0 },
   unsorted: { rows: 0, total: 0 },
+  noAccount: { rows: 0, months: 0 },
   statements: { cardMonths: 0, quietMonths: 0 },
   leftOver: 0,
   oldValues: [],
@@ -90,4 +91,11 @@ test("tax funds are listed near the deadline, only with room left and something 
   assert.deepEqual(buildTodos(tax(4, 0)), []);
   assert.deepEqual(buildTodos(tax(4, 1000)), []);
   assert.deepEqual(buildTodos({ ...tax(4, 400), bills: [bill] }).map((x) => x.id), ["bills", "tax-funds"]);
+});
+
+test("rows with no account are placed before statements are uploaded", () => {
+  const t = buildTodos({ ...none, noAccount: { rows: 40, months: 3 }, statements: { cardMonths: 0, quietMonths: 2 } });
+  assert.deepEqual(t.map((x) => x.id), ["no-account", "statements"]);
+  assert.match(t[0].why, /^Do this before uploading old statements\. 3 months that look missing/);
+  assert.match(buildTodos({ ...none, noAccount: { rows: 1, months: 0 } })[0].title, /^Put 1 row in its account$/);
 });

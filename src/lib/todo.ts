@@ -17,7 +17,8 @@ export type Findings = {
   review: { questions: number; rows: number; total: number };
   twice: { charges: number; total: number };
   unsorted: { rows: number; total: number }; // ready to sort, not already in the review queue
-  statements: { cardMonths: number; quietMonths: number };
+  noAccount: { rows: number; months: number }; // months: gaps these rows may fill
+  statements: { cardMonths: number; quietMonths: number }; // without the gaps those rows may fill
   leftOver: number; // statements unlocked from Gmail but never checked against the records
   oldValues: string[]; // names of holdings whose value was typed in long ago
   loans: { payments: number; total: number }; // money in that may be a loan
@@ -98,6 +99,20 @@ export function buildTodos(f: Findings): Todo[] {
       urgent: false,
       href: "/unsorted",
       action: "Sort them",
+    });
+  // Comes before uploading: a statement for rows already saved would add them twice.
+  if (f.noAccount.rows > 0)
+    todos.push({
+      id: "no-account",
+      title: `Put ${count(f.noAccount.rows, "row")} in ${f.noAccount.rows === 1 ? "its account" : "their accounts"}`,
+      why:
+        f.noAccount.months > 0
+          ? `Do this before uploading old statements. ${count(f.noAccount.months, "month")} that ${f.noAccount.months === 1 ? "looks" : "look"} missing may already be here, and could be saved twice.`
+          : "They don't say which card or bank account they came from.",
+      amount: null,
+      urgent: false,
+      href: "/no-account",
+      action: "Place them",
     });
   const { cardMonths, quietMonths } = f.statements;
   if (cardMonths + quietMonths > 0)

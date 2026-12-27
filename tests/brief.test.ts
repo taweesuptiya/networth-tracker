@@ -27,7 +27,6 @@ const calm: Facts = {
   goals: { count: 1, byWorth: 0, perMonth: 10, spare: 5 },
   taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Thai ESG", bought: 5, guessed: 0, limit: 10 }] },
   categories: { twice: 0 },
-  noAccount: { rows: 0 },
   health: { bad: 0, warn: 0 },
 };
 const line = (f: Partial<Facts>, href: string) => buildLines({ ...calm, ...f }).find((l) => l.href === href)!;
