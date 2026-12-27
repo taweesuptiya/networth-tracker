@@ -209,6 +209,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r105-top (on r104, so the newest combined preview): the top of the dashboard is tighter on a phone (one-line title and buttons, the month and moved money said once), so "What to fix next" and its first button are on the first screen. The price refresh details no longer open wider than a phone (styled only, not opened in a test). Desktop unchanged, PASS.
 - r106-due (on r105, so the newest combined preview): "What to fix next" lists the tax fund deadline from 17 December, for someone who bought these funds this year and has room left. It says which part of the total is a guess and how much names no fund. Gone on 1 January. Checked against the orders one by one, PASS.
 - Lesson: when a total includes guessed rows, a to-do built on it must say so.
+- r107-lines (on r106, so the newest combined preview): reread the four main pages. Lines about one workspace now name it (Budget ahead, Categories). Cash ahead says how many days of spending its lowest point covers and is flagged under a week. Money within reach says when most of it is one typed value. The tax funds line says which part is a guess. Cash ahead explains that a newest month with under half the usual is left out, PASS.
+- Lesson: usual spending drops an incomplete newest month, so a separate check has to do the same.
 
 ## Backlog
 
