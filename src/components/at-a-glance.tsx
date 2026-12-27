@@ -33,7 +33,11 @@ export async function AtAGlance() {
   }
   const byHref = new Map(found.lines.map((l) => [l.href, l]));
   return (
-    <section aria-label="At a glance" className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+    <section aria-label="At a glance" className="mb-6">
+      <p className="text-xs text-ink-subtle mb-3">
+        {found.workspaces.length > 1 ? `${found.workspaces.join(" and ")} together, unless a line names one.` : ""}
+      </p>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
       {PAGE_GROUPS.filter((g) => g.href !== "/records").map((g) => {
         const rows = byNeed(
           g.pages.flatMap((p) => {
@@ -70,6 +74,7 @@ export async function AtAGlance() {
           </div>
         );
       })}
+      </div>
     </section>
   );
 }

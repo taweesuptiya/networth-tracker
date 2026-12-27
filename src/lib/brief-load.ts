@@ -38,13 +38,13 @@ const day = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 // The same calculations, with the same starting view, as the full tools.
-export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Line[]; currency: string }> => {
+export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Line[]; currency: string; workspaces: string[] }> => {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   const { today, workspaces, accounts, debts, debtPayments, assets, transactions, bills } = await loadRecords();
-  if (workspaces.length === 0) return { lines: [], currency: "" };
+  if (workspaces.length === 0) return { lines: [], currency: "", workspaces: [] };
   const year = reviewYear(today);
   // January looks back at the year just closed, like the pages.
   const taxYear = Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 1 : 0);
@@ -264,7 +264,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     noAccount: { rows: batchRows(transactions, accounts).reduce((s, b) => s + b.rows.length, 0) },
     health: withHealth ? await healthCounts() : null,
   });
-  return { lines, currency };
+  return { lines, currency, workspaces: workspaces.map((w) => w.name) };
 
   async function healthCounts() {
     const [connRes, importRes, prices, worthRows] = await Promise.all([

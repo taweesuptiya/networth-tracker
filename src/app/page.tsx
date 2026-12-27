@@ -482,7 +482,7 @@ export default async function Home({
             </div>
           </div>
 
-          <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="xl:col-span-7 grid grid-cols-3 gap-3 sm:gap-5">
             <PillCard
               label={`${monthLabel}`}
               sub="Income"
@@ -692,14 +692,15 @@ export default async function Home({
         </section>
 
         {/* HOLDINGS */}
-        <section>
-          <div className="flex items-baseline justify-between mb-3">
-            <h2 className="display italic text-xl leading-none">Holdings</h2>
-            <span className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
-              {assets.length} assets
+        {/* Closed to keep the page short; open when there is nothing yet, so Add is in sight. */}
+        <details open={assets.length === 0}>
+          <summary className="card-surface rounded-2xl p-5 cursor-pointer">
+            <h2 className="display italic text-xl leading-none inline ml-1">Holdings</h2>
+            <span className="text-xs text-ink-subtle ml-3">
+              {assets.length} {assets.length === 1 ? "asset" : "assets"}, {fmt(total)} {baseCurrency}. Open to add or edit.
             </span>
-          </div>
-          <div className="card-surface rounded-2xl overflow-hidden">
+          </summary>
+          <div className="card-surface rounded-2xl overflow-hidden mt-3">
             <AssetTable
               workspaceId={active.id}
               baseCurrency={baseCurrency}
@@ -707,7 +708,7 @@ export default async function Home({
               assets={assets}
             />
           </div>
-        </section>
+        </details>
       </main>
     </AppShell>
   );
@@ -741,7 +742,7 @@ function PillCard({
         ? "text-oxblood-bright"
         : "";
   return (
-    <div className="card-surface rounded-2xl p-5 flex flex-col justify-between min-h-[180px]">
+    <div className="card-surface rounded-2xl p-3 sm:p-5 flex flex-col justify-between sm:min-h-[180px]">
       <div>
         <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
           {label}

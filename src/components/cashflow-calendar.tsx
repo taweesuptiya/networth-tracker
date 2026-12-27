@@ -117,10 +117,10 @@ export function CashflowCalendar({
 
       {/* Next month */}
       {nextMonth.length > 0 && (
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint mb-2">
-            Next month
-          </p>
+        <details>
+          <summary className="cursor-pointer text-xs text-ink-subtle mb-2">
+            Next month, {nextMonth.length} {nextMonth.length === 1 ? "item" : "items"}
+          </summary>
           <div className="space-y-1.5">
             {nextMonth
               .sort((a, b) => a.likelyDay - b.likelyDay)
@@ -133,7 +133,7 @@ export function CashflowCalendar({
                 />
               ))}
           </div>
-        </div>
+        </details>
       )}
     </div>
   );
