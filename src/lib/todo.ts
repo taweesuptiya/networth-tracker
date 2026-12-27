@@ -45,44 +45,39 @@ const list = (names: string[]) =>
 
 export function buildTodos(f: Findings): Todo[] {
   const todos: Todo[] = [];
-  const owed = f.bills.filter((b) => b.left >= 1 && b.days <= BILL_SOON_DAYS);
-  const stale = f.bills.filter((b) => b.overstated > 0);
-  if (owed.length > 0) {
-    const late = owed.filter((b) => b.days < 0);
-    const left = owed.reduce((s, b) => s + b.left, 0);
-    const paid = stale.reduce((s, b) => s + b.overstated, 0);
-    // A big payment already made matters more than the small rest of its bill.
-    if (paid > left)
-      todos.push({
-        id: "bills",
-        title: "Mark a paid bill as paid",
-        why: `${list(stale.map((b) => b.name))}: ${full(paid)} looks paid, but still counts as debt. Check the last ${full(left)} too${late.length > 0 ? ", which may be late" : ""}.`,
-        amount: paid,
-        urgent: true,
-        href: "/bills",
-        action: "Fix it",
-      });
-    else
-      todos.push({
+  // Mostly paid bills and bills still to pay are separate jobs, so what is left
+  // of one never mixes with the other.
+  const soon = (b: Findings["bills"][number]) => b.left >= 1 && b.days <= BILL_SOON_DAYS;
+  const settled = f.bills.filter((b) => b.overstated > 0 && (b.overstated > b.left || !soon(b)));
+  const owed = f.bills.filter((b) => soon(b) && !settled.includes(b));
+  if (settled.length > 0) {
+    const paid = settled.reduce((s, b) => s + b.overstated, 0);
+    const rest = settled.filter(soon);
+    const left = rest.reduce((s, b) => s + b.left, 0);
+    todos.push({
+      id: "paid-bills",
+      title: "Mark a paid bill as paid",
+      why:
+        left > 0
+          ? `${list(settled.map((b) => b.name))}: ${full(paid)} looks paid, but still counts as debt. Check the last ${full(left)} too${rest.some((b) => b.days < 0) ? ", which may be late" : ""}.`
+          : `${list(settled.map((b) => b.name))}: paid, but still counted as debt, so your net worth looks too low.`,
+      amount: paid,
+      urgent: left > 0,
+      href: "/bills",
+      action: left > 0 ? "Fix it" : "Mark it paid",
+    });
+  }
+  if (owed.length > 0)
+    todos.push({
       id: "bills",
-      title: late.length > 0 ? "Check a bill that may be late" : "Pay a bill due soon",
+      title: owed.some((b) => b.days < 0) ? "Check a bill that may be late" : "Pay a bill due soon",
       why:
         `${list(owed.map((b) => b.name))}: no full payment is saved yet.` +
-        (stale.length > 0 ? " Some was paid but still counts as debt." : ""),
+        (owed.some((b) => b.overstated > 0) ? " Some was paid but still counts as debt." : ""),
       amount: owed.reduce((s, b) => s + b.left, 0),
       urgent: true,
       href: "/bills",
       action: "Check it",
-    });
-  } else if (stale.length > 0)
-    todos.push({
-      id: "bills",
-      title: "Mark a paid bill as paid",
-      why: `${list(stale.map((b) => b.name))}: paid, but still counted as debt, so your net worth looks too low.`,
-      amount: stale.reduce((s, b) => s + b.overstated, 0),
-      urgent: false,
-      href: "/bills",
-      action: "Mark it paid",
     });
   if (f.review.rows > 0)
     todos.push({

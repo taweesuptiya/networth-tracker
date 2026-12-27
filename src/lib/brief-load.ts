@@ -26,7 +26,7 @@ import { findSavedTwice } from "@/lib/saved-twice";
 import { summarizeSpending } from "@/lib/spending";
 import { summarizeSubscriptions, yearStart } from "@/lib/subscriptions";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
-import { summarizeWorkCosts, WORK_CATEGORY } from "@/lib/work-costs";
+import { CLAIM_WITHIN_DAYS, summarizeWorkCosts, toClaim, WORK_CATEGORY } from "@/lib/work-costs";
 import { worthChanges, type MonthValue } from "@/lib/worth-change";
 
 const SPEND_PERIOD = 3; // the Spending page opens on three months
@@ -248,7 +248,11 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD },
     household: { name: shared.name, year, left: household.left, recorded: household.months.filter((x) => !x.empty).length, unsorted: household.noCategoryCosts },
     subscriptions: { perMonth: subscriptions.perMonth, repeating: subscriptions.repeating, repeats: subscriptions.repeats.length },
-    work: { open: work.openCostTotal },
+    work: {
+      open: work.openCostTotal,
+      recent: toClaim(work.openCosts, today).reduce((s, t) => s + Number(t.amount), 0),
+      days: CLAIM_WITHIN_DAYS,
+    },
     places: top ? { name: top.name, total: top.total } : null,
     people: { paid: people.paid, received: people.received, year: taxYear },
     savings: { year, kept: savings.kept, rate: savings.rate },

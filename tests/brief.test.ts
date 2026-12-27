@@ -16,7 +16,7 @@ const calm: Facts = {
   spending: { perMonth: 100, change: 0, months: 3 },
   household: { name: "Shared", year: "2026", left: 5, recorded: 4, unsorted: 0 },
   subscriptions: { perMonth: 10, repeating: 1, repeats: 0 },
-  work: { open: 0 },
+  work: { open: 0, recent: 0, days: 90 },
   places: { name: "A Shop", total: 10 },
   people: { paid: 10, received: 5, year: 2026 },
   savings: { year: "2026", kept: 10, rate: 12.4 },
@@ -105,4 +105,11 @@ test("a shortfall says when unsorted costs could shrink it", () => {
   assert.equal(home(-100, 40).action, "See what to do");
   assert.equal(home(-100, 10).say, "Shared is short for 2026, over 4 months.");
   assert.deepEqual([home(5, 40).say, home(5, 40).action], ["Shared is ahead for 2026, over 4 months.", undefined]);
+});
+
+test("work costs point at the recent ones first", () => {
+  const work = (open: number, recent: number) => line({ work: { open, recent, days: 90 } }, "/work-costs").say;
+  assert.equal(work(100, 40), "Work costs with no matching payback. 40 is from the last 90 days, so check that first.");
+  assert.equal(work(100, 0), "Work costs with no matching payback.");
+  assert.equal(work(0, 0), "Every work cost has a payback.");
 });

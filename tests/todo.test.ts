@@ -103,3 +103,11 @@ test("rows with no account are placed before statements are uploaded", () => {
   assert.match(t[0].why, /^Do this before uploading old statements\. 3 months that look missing/);
   assert.match(buildTodos({ ...none, noAccount: { rows: 1, months: 0 } })[0].title, /^Put 1 row in its account$/);
 });
+
+test("what is left of a paid bill never mixes with another bill due soon", () => {
+  const card = { ...bill, name: "Card", days: -8, left: 4, overstated: 96 };
+  const loan = { ...bill, name: "Loan", days: 7, left: 50, overstated: 0 };
+  const [paid, due] = buildTodos({ ...none, bills: [card, loan] });
+  assert.match(paid.why, /^Card: 96 looks paid.*the last 4 too, which may be late\.$/);
+  assert.deepEqual([due.title, due.why, due.amount], ["Pay a bill due soon", "Loan: no full payment is saved yet.", 50]);
+});

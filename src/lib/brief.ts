@@ -26,7 +26,7 @@ export type Facts = {
   spending: { perMonth: number; change: number; months: number };
   household: { name: string; year: string; left: number; recorded: number; unsorted: number }; // unsorted: costs with no category
   subscriptions: { perMonth: number; repeating: number; repeats: number };
-  work: { open: number };
+  work: { open: number; recent: number; days: number }; // recent: from the last so many days, so likely still claimable
   places: { name: string; total: number } | null;
   people: { paid: number; received: number; year: number };
   savings: { year: string; kept: number; rate: number | null };
@@ -161,7 +161,12 @@ export function buildLines(f: Facts): Line[] {
   });
   add({
     href: "/work-costs",
-    say: f.work.open > 0 ? "Work costs with no matching payback." : "Every work cost has a payback.",
+    say:
+      f.work.open <= 0
+        ? "Every work cost has a payback."
+        : f.work.recent > 0
+          ? `Work costs with no matching payback. ${full(f.work.recent)} is from the last ${f.work.days} days, so check that first.`
+          : "Work costs with no matching payback.",
     value: f.work.open,
     tone: f.work.open > 0 ? "act" : "ok",
     action: f.work.open > 0 ? "Claim or sort" : undefined,

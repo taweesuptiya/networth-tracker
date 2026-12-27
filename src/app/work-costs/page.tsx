@@ -109,6 +109,21 @@ export default async function WorkCostsPage() {
           />
         </section>
 
+        {claim.length > 0 && (
+          <section className="mb-6">
+            <h2 className="display text-xl mb-1">Ready to claim</h2>
+            <p className="text-xs text-ink-subtle mb-3">
+              {`Costs from the last ${CLAIM_WITHIN_DAYS} days with no matching payback. Some may already be part of a payback below, so check before you claim.`}
+            </p>
+            <ClaimList
+              text={[
+                ...claim.map((t) => `${date(t.occurred_at)}, ${name(t)}, ${exact(t.amount)} ${currency}`),
+                `Total: ${exact(claim.reduce((sum, t) => sum + Number(t.amount), 0))} ${currency}`,
+              ].join("\n")}
+            />
+          </section>
+        )}
+
         <section className="mb-6">
           <h2 className="display text-xl mb-1">Paybacks with no matching cost</h2>
           <p className="text-xs text-ink-subtle mb-3">
@@ -166,21 +181,6 @@ export default async function WorkCostsPage() {
             }))}
           />
         </section>
-
-        {claim.length > 0 && (
-          <section className="mb-6">
-            <h2 className="display text-xl mb-1">Ready to claim</h2>
-            <p className="text-xs text-ink-subtle mb-3">
-              {`Costs from the last ${CLAIM_WITHIN_DAYS} days with no matching payback. Some may already be part of a claim above.`}
-            </p>
-            <ClaimList
-              text={[
-                ...claim.map((t) => `${date(t.occurred_at)}, ${name(t)}, ${exact(t.amount)} ${currency}`),
-                `Total: ${exact(claim.reduce((sum, t) => sum + Number(t.amount), 0))} ${currency}`,
-              ].join("\n")}
-            />
-          </section>
-        )}
 
         <section className="mb-6">
           <h2 className="display text-xl mb-3">Paid back</h2>
