@@ -187,6 +187,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r87-repeats (on r86, so the newest combined preview): the dashboard no longer asks for the same fix twice, tools have one way back, and the allocation chart shows its shares in the legend, PASS. Every page compared with r86: only those changes.
 - r88-guide (on r87, so the newest combined preview): the help guide has one step per menu item with a link to it, Upload and Transactions lead Records, old page numbers and names are gone, PASS.
 - r89-short (on r88, so the newest combined preview): the dashboard is a quarter shorter. Holdings and next month's cash flow are folded, the month cards share a row on phones, and the summary names the workspaces it covers, PASS.
+- r90-january (on r89, so the newest combined preview): the dashboard, Money in & out and Plan ahead warn when last month is not all saved yet. The dashboard, Monthly review and Quick add use the Thai date, not UTC, which was a day behind until 7am. Checked with the clock at today, 1 Jan 02:00 and 3 Jan, PASS. Left alone: the daily refresh job and the snapshot backfill still use the UTC month (they write data).
 
 ## Backlog
 
