@@ -132,7 +132,10 @@ export function batchRows(transactions: PlacedTx[], accounts: HomeAccount[]): Ba
   for (const t of transactions) {
     if (t.account_id) continue;
     const own = guesses.get(t.id)!;
-    const g = own.accountId ? { ...own, upload: null, bill: null } : fromUpload(t);
+    const all = fromUpload(t);
+    // Two cards can share a shop, so a name alone doesn't split an upload.
+    const together = own.reason === "same-name" && (all.upload || all.bill);
+    const g = own.accountId && !together ? { ...own, upload: null, bill: null } : all;
     const month = g.accountId || g.upload ? null : t.occurred_at.slice(0, 7);
     const key = [t.workspace_id, g.accountId ?? "", g.reason ?? "", g.upload ?? "", g.bill?.paidOn ?? "", month ?? ""].join("|");
     const b = batches.get(key) ?? { key, workspaceId: t.workspace_id, month, ...g, rows: [], total: 0 };
@@ -150,4 +153,12 @@ export function batchRows(transactions: PlacedTx[], accounts: HomeAccount[]): Ba
       b.rows.length - a.rows.length ||
       a.key.localeCompare(b.key)
   );
+}
+
+// How many more rows get a likely account once the suggested ones are placed.
+export function unlockedBy(batches: Batch[], transactions: PlacedTx[], accounts: HomeAccount[]): number {
+  const placed = new Map(batches.flatMap((b) => (b.accountId ? b.rows.map((r) => [r.id, b.accountId] as const) : [])));
+  if (placed.size === 0) return 0;
+  const after = batchRows(transactions.map((t) => ({ ...t, account_id: t.account_id ?? placed.get(t.id) ?? null })), accounts);
+  return after.reduce((s, b) => s + (b.accountId ? b.rows.length : 0), 0);
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { batchRows, type HomeAccount, type PlacedTx } from "../src/lib/no-account.ts";
+import { batchRows, unlockedBy, type HomeAccount, type PlacedTx } from "../src/lib/no-account.ts";
 
 const accounts: HomeAccount[] = [
   { id: "bank", name: "Alpha Saving", type: "savings", workspace_id: "p" },
@@ -60,7 +60,7 @@ test("rows saved in one upload follow what the rest of it shows", () => {
   assert.deepEqual([open.accountId, open.month, open.rows.length], [null, null, 4]);
   // Hints that disagree, or an upload of a few rows, settle nothing.
   const mixed = at("u3", "To A", "Cafe 1", "Noodles", "Tea", "Cake");
-  assert.equal(batchRows([...known, ...mixed], accounts).find((b) => b.rows.length === 3)!.accountId, null);
+  assert.equal(batchRows([...known, ...mixed], accounts).find((b) => b.rows.length === 4)!.accountId, null);
   assert.equal(batchRows([...known, ...at("u4", "To A", "From B", "Tea")], accounts).at(-1)!.month, "2026-07");
   // Another workspace saved at the same moment is another upload.
   const away = tx("Tea", null, { created_at: "u1", workspace_id: "m" });
@@ -80,4 +80,16 @@ test("an upload whose days add up to a card's bill belongs to that card", () => 
   assert.equal(first(bill(sum, "red", "2026-07-08")).accountId, null);
   assert.equal(first(bill(sum, "red", "2026-09-20")).accountId, null);
   assert.equal(first(bill(sum, "red"), bill(sum, "blue")).accountId, null);
+});
+
+test("a shop name alone doesn't split an upload, and placing rows can unlock more", () => {
+  const at = (created_at: string, ...names: string[]) => names.map((d) => tx(d, null, { created_at }));
+  const mixed = at("v1", "Cafe 1", "Noodles", "Tea", "Cake", "Bread");
+  assert.deepEqual(batchRows([...known, ...mixed], accounts).map((b) => [b.accountId, b.rows.length]), [[null, 5]]);
+  assert.equal(unlockedBy(batchRows([...known, ...mixed], accounts), mixed, accounts), 0);
+  // The first upload is named by its hints, and its shops then name the second.
+  const rows = [...known, ...at("v2", "Cafe 1", "Cafe 2", "Noodles", "Tea", "Cake"), ...at("v3", "Noodles", "Tea", "Cake", "Bread", "Rice")];
+  const now = batchRows(rows, accounts);
+  assert.deepEqual(now.map((b) => [b.accountId, b.rows.length]), [["red", 3], ["red", 2], [null, 5]]);
+  assert.equal(unlockedBy(now, rows, accounts), 5);
 });

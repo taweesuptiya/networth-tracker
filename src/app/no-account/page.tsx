@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { PlaceRows } from "@/components/place-rows";
-import { batchRows, type Batch, type HomeAccount, type PlacedTx } from "@/lib/no-account";
+import { batchRows, unlockedBy, type Batch, type HomeAccount, type PlacedTx } from "@/lib/no-account";
 
 const REASON: Record<Exclude<Batch["reason"], "bill-total" | null>, string> = {
   "same-name": "The same name was on this account before",
@@ -57,6 +57,7 @@ export default async function NoAccountPage() {
       .range(from, to)
   );
   const batches = batchRows(transactions, accounts);
+  const unlocked = unlockedBy(batches, transactions, accounts);
   const count = batches.reduce((s, b) => s + b.rows.length, 0);
   const nameOf = (id: string) => workspaces.find((w) => w.id === id)?.name ?? "";
   const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? "";
@@ -75,6 +76,11 @@ export default async function NoAccountPage() {
             See Missing statements
           </Link>
         </p>
+        {unlocked > 0 && (
+          <p className="text-sm mb-4">
+            {`Start with the groups marked “Likely”. Once they are placed, ${unlocked} more ${unlocked === 1 ? "row gets" : "rows get"} a likely account too.`}
+          </p>
+        )}
         <PlaceRows
           currency={workspaces[0].base_currency}
           accounts={accounts.map((a) => ({ id: a.id, name: `${a.name} (${nameOf(a.workspace_id)})` }))}
