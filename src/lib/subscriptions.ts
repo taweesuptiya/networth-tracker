@@ -91,11 +91,38 @@ export function yearStart(today: string): string {
   return new Date(Date.UTC(y - 1, m - 1, d + 1)).toISOString().slice(0, 10);
 }
 
+// The last day each account's records really reach, by account id, or workspace
+// id for rows with no account. A few emailed receipts can come weeks before the
+// statement, so a newest month with under a quarter of the rows of the month
+// before it doesn't count.
+export function recordedDays(
+  transactions: { workspace_id: string; account_id: string | null; occurred_at: string }[],
+  today: string
+): Map<string, string> {
+  const months = new Map<string, Map<string, { rows: number; last: string }>>();
+  for (const t of transactions) {
+    const day = String(t.occurred_at).slice(0, 10);
+    if (day > today) continue;
+    const key = t.account_id ?? t.workspace_id;
+    const mine = months.get(key) ?? new Map<string, { rows: number; last: string }>();
+    months.set(key, mine);
+    const m = mine.get(day.slice(0, 7)) ?? { rows: 0, last: day };
+    mine.set(day.slice(0, 7), { rows: m.rows + 1, last: day > m.last ? day : m.last });
+  }
+  return new Map(
+    [...months].map(([key, mine]) => {
+      const newest = [...mine].sort(([x], [y]) => y.localeCompare(x)).map(([, m]) => m);
+      let i = 0;
+      while (i + 1 < newest.length && newest[i].rows < newest[i + 1].rows / 4) i += 1;
+      return [key, newest[i].last] as const;
+    })
+  );
+}
+
 export function summarizeSubscriptions(input: {
   transactions: SubscriptionTx[];
   today: string; // YYYY-MM-DD
-  // Last recorded day per account id, and per workspace id for rows with no
-  // account: a card whose newest statement isn't in yet
+  // From recordedDays: a card whose newest statement isn't in yet
   // must not make its subscriptions look stopped.
   recordedTo: Map<string, string>;
 }): SubscriptionSummary {
@@ -126,9 +153,13 @@ export function summarizeSubscriptions(input: {
     const last = charges[charges.length - 1];
     const recorded = dayNumber(recordedTo.get(last.account_id ?? last.workspace_id) ?? today);
     const seenTo = Math.max(recorded, dayNumber(today) - STATEMENT_LAG_DAYS);
-    const monthsCharged = new Set(charges.map((r) => r.day.slice(0, 7))).size;
+    const months = [...new Set(charges.map((r) => r.day.slice(0, 7)))].sort();
+    const monthsCharged = months.length;
+    // One charge after a long gap is a purchase, not a subscription coming back.
+    const monthNumber = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5));
+    const steady = monthsCharged > 1 && monthNumber(months[monthsCharged - 1]) - monthNumber(months[monthsCharged - 2]) <= 2;
     const status: SubscriptionStatus =
-      monthsCharged < 2 ? "once" : seenTo - dayNumber(last.day) > QUIET_AFTER_DAYS ? "quiet" : "repeating";
+      monthsCharged < 2 ? "once" : !steady || seenTo - dayNumber(last.day) > QUIET_AFTER_DAYS ? "quiet" : "repeating";
     const inWindow = rows.filter((r) => window.has(r.day.slice(0, 7)));
     services.push({
       service,

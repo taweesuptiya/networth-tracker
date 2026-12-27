@@ -24,7 +24,7 @@ import { groupBySpeed, guessedLine } from "@/lib/reach";
 import { savingsFrom, summarizeSavings } from "@/lib/savings";
 import { findSavedTwice } from "@/lib/saved-twice";
 import { summarizeSpending } from "@/lib/spending";
-import { summarizeSubscriptions, yearStart } from "@/lib/subscriptions";
+import { recordedDays, summarizeSubscriptions, yearStart } from "@/lib/subscriptions";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 import { CLAIM_WITHIN_DAYS, summarizeWorkCosts, toClaim, WORK_CATEGORY } from "@/lib/work-costs";
 import { worthChanges, type MonthValue } from "@/lib/worth-change";
@@ -125,15 +125,12 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     otherName: "You",
     today,
   });
-  const lastRow = new Map<string, string>();
-  for (const t of transactions) if (t.occurred_at <= today) lastRow.set(t.account_id ?? t.workspace_id, t.occurred_at);
-  const recordedTo = new Map([...accounts.map((a) => a.id), ...workspaces.map((w) => w.id)].map((id) => [id, lastRow.get(id) ?? today]));
   const subscriptions = summarizeSubscriptions({
     transactions: between(yearStart(today), today).filter(
       (t) => ["Subscription", "Subscriptions"].includes(t.category ?? "") && ["expense", "reimbursement"].includes(t.tx_type)
     ),
     today,
-    recordedTo,
+    recordedTo: recordedDays(transactions, today),
   });
   const work = summarizeWorkCosts(
     transactions.filter((t) => t.category === WORK_CATEGORY && ["expense", "reimbursement"].includes(t.tx_type))

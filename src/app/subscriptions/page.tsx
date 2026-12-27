@@ -5,11 +5,13 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { CancelPlanner } from "@/components/cancel-planner";
 import { RefileList } from "@/components/refile-list";
+import { loadRecords } from "@/lib/records-load";
 import {
   REPEAT_WITHIN_DAYS,
   WINDOW_MONTHS,
   manageLink,
   serviceName,
+  recordedDays,
   summarizeSubscriptions,
   yearStart,
   type SubscriptionTx,
@@ -39,12 +41,9 @@ export default async function SubscriptionsPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [workspaceRes, accountRes] = await Promise.all([
-    supabase.from("workspaces").select("id, name, base_currency").order("name"),
-    supabase.from("accounts").select("id, workspace_id"),
-  ]);
+  const workspaceRes = await supabase.from("workspaces").select("id, name, base_currency").order("name");
   // A failed read must not look like "no subscriptions".
-  const failed = workspaceRes.error ?? accountRes.error;
+  const failed = workspaceRes.error;
   if (failed) throw new Error(`Could not load subscriptions: ${failed.message}`);
   const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string }[];
   if (workspaces.length === 0) redirect("/");
@@ -60,7 +59,7 @@ export default async function SubscriptionsPage({
   // The household's day, not the server's: Bangkok is ahead of UTC.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 
-  const [transactions, used, recorded] = await Promise.all([
+  const [transactions, used, records] = await Promise.all([
     fetchAllRows<FiledTx>((from, to) =>
       supabase
         .from("transactions")
@@ -84,24 +83,9 @@ export default async function SubscriptionsPage({
         .order("id")
         .range(from, to)
     ),
-    Promise.all(
-      [
-        ...(accountRes.data ?? [])
-          .filter((a) => ids.includes(a.workspace_id as string))
-          .map((a) => ({ workspace: a.workspace_id as string, account: a.id as string | null })),
-        ...ids.map((id) => ({ workspace: id, account: null })), // rows with no account
-      ].map(async ({ workspace, account }) => {
-        const rows = supabase.from("transactions").select("occurred_at").eq("workspace_id", workspace);
-        const { data, error } = await (account ? rows.eq("account_id", account) : rows.is("account_id", null))
-          .lte("occurred_at", today)
-          .order("occurred_at", { ascending: false })
-          .limit(1);
-        if (error) throw new Error(`Could not load subscriptions: ${error.message}`);
-        return [account ?? workspace, data?.[0] ? String(data[0].occurred_at) : today] as const;
-      })
-    ),
+    loadRecords(),
   ]);
-  const s = summarizeSubscriptions({ transactions, today, recordedTo: new Map(recorded) });
+  const s = summarizeSubscriptions({ transactions, today, recordedTo: recordedDays(records.transactions, today) });
   const categories = [...new Set(used.map((r) => r.category.trim()))].filter((c) => c && !/^subscriptions?$/i.test(c)).sort();
   const stopped = s.services.filter((x) => x.status !== "repeating");
   const paying = s.services.filter((x) => x.status === "repeating" && (x.perMonth ?? 0) > 0);

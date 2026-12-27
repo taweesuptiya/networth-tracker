@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { manageLink, serviceName, summarizeSubscriptions, yearStart, type SubscriptionTx } from "../src/lib/subscriptions.ts";
+import { manageLink, recordedDays, serviceName, summarizeSubscriptions, yearStart, type SubscriptionTx } from "../src/lib/subscriptions.ts";
 
 let n = 0;
 const tx = (occurred_at: string, description: string, amount: number, tx_type = "expense"): SubscriptionTx => ({ id: `t${++n}`, workspace_id: "p", account_id: "card", occurred_at, description, amount, tx_type });
@@ -56,4 +56,26 @@ test("nothing recorded", () => {
 test("known services link to their account page, others don't", () => {
   assert.match(manageLink(serviceName("NETFLIX.COM SINGAPORE")) ?? "", /^https:\/\/www\.netflix\.com\//);
   assert.equal(manageLink("STORYLOG"), null);
+});
+
+test("a few early receipts don't make a card look up to date", () => {
+  const month = (m: string, rows: number) => Array.from({ length: rows }, (_, i) => tx(`${m}-${String(i + 1).padStart(2, "0")}`, "Shop", 1));
+  const early = [...month("2026-10", 20), ...month("2026-11", 24), tx("2026-12-25", "Receipt", 1), tx("2026-12-26", "Receipt", 1)];
+  assert.equal(recordedDays(early, "2026-12-28").get("card"), "2026-11-24");
+  assert.equal(recordedDays([...early, ...month("2026-12", 10)], "2026-12-28").get("card"), "2026-12-26");
+  assert.equal(recordedDays(early, "2026-12-28").get("other"), undefined);
+  // Rows after today, and rows with no account, which go by workspace.
+  assert.equal(recordedDays([tx("2027-01-01", "x", 1), { ...tx("2026-12-01", "x", 1), account_id: null }], "2026-12-28").get("p"), "2026-12-01");
+  const paid = [tx("2026-10-05", "Spotify", 249), tx("2026-11-05", "Spotify", 249)];
+  const status = (rows: SubscriptionTx[]) =>
+    summarizeSubscriptions({ transactions: paid, today: "2026-12-28", recordedTo: recordedDays(rows, "2026-12-28") }).services[0].status;
+  assert.equal(status(early), "repeating");
+  assert.equal(status([...early, ...month("2026-12", 10)]), "quiet");
+});
+
+test("one charge after a long gap is not a subscription again", () => {
+  const status = (...days: string[]) => run(days.map((d) => tx(d, "Kindle", 100))).services[0].status;
+  assert.equal(status("2026-04-05", "2026-04-15", "2026-12-04"), "quiet");
+  assert.equal(status("2026-10-04", "2026-12-04"), "repeating"); // every second month
+  assert.equal(run([tx("2025-12-28", "Kindle", 1), tx("2026-01-28", "Kindle", 1)], "2026-02-01").services[0].status, "quiet"); // long ago
 });
