@@ -221,6 +221,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r111-paid (on r110, so the newest combined preview): the dashboard says under the headline when part of the debt looks paid, with a link to Bills due. The to-do for that bill leads with the paid amount when it is larger than what is left, and still mentions the rest. Settling the bill on the copy cleared both, PASS.
 - Lesson: a to-do's amount should be what fixing it changes, not the smallest part of it.
 - r112-short (on r111, so the newest combined preview): the Household line says when costs with no category are at least a quarter of the shortfall, since some can be card bills, and its button leads to the steps on that page. The sum was checked from the rows, PASS.
+- r113-claim (on r112, so the newest combined preview): the Work costs line says how much is from the last 90 days, and Ready to claim now leads that page. Recent total recounted from the rows, PASS.
+- Fixed in r113, broken in r111: the paid-bill to-do added a loan due within a week to what was left of the paid bill and called it late. Paid bills and bills still due are now two to-dos.
+- Lesson: r111 passed because the loan was 8 days away and the rule starts at 7. Test to-dos with a second bill just inside the window, and compare pages again when the date moves on.
 
 ## Backlog
 
