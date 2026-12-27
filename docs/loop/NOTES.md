@@ -243,6 +243,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: size decides what matters, but a date that can't be moved decides what comes first.
 - r121-loan (on r120, so the newest combined preview): Cash ahead counts a loan on the day it usually leaves the bank, from past payments of the same amount, not its due date. A payment that leaves just before the end of the window was missing. Run at three dates, recomputed, PASS.
 - Lesson: a due date is not a cash date. Check the last day of any forecast for what falls just outside it.
+- r122-payday (on r121, so the newest combined preview): when the newest three payments came the same number of weekdays before month end, Cash ahead and the dashboard's Cash Flow both expect the next one that way. Before, one page said the 27th and the other the 29th. Forecast recomputed separately, PASS.
+- Lesson: two pages giving different dates for the same event is a bug in at least one. Pay never arrives on a Sunday.
+- Limit: public holidays aren't known, so pay can come a day or so earlier than shown.
 
 ## Backlog
 
