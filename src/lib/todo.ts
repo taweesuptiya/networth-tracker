@@ -1,5 +1,5 @@
-// Puts the fixes found across the app in one order: what's urgent first, then
-// what moves the numbers most. Pure functions with no imports, so tests can
+// Puts the fixes found across the app in one order: what's urgent first, by the
+// days left, then what moves the numbers most. Pure functions with no imports, so tests can
 // load this file directly.
 
 export type Todo = {
@@ -8,6 +8,7 @@ export type Todo = {
   why: string;
   amount: number | null; // money the fix affects, when known
   urgent: boolean;
+  days?: number; // days left for an urgent one, below zero when late
   href: string;
   action: string;
 };
@@ -24,7 +25,7 @@ export type Findings = {
   loans: { payments: number; total: number }; // money in that may be a loan
   income: { payments: number; total: number }; // counted as income, but may be a refund or payback
   rules: number; // import rules worth adding
-  cashOut: { date: string; short: number; from: string | null } | null; // when cash would run out at the usual pace; from: the day of an old balance
+  cashOut: { date: string; days: number; short: number; from: string | null } | null; // when cash would run out at the usual pace; from: the day of an old balance
   // December only. `deadline` is the sentence that says how long is left.
   // `guessed` is the part of `bought` whose order didn't name the fund; `unnamed` could be any fund and isn't in `bought`.
   taxFunds: {
@@ -63,6 +64,7 @@ export function buildTodos(f: Findings): Todo[] {
           : `${list(settled.map((b) => b.name))}: paid, but still counted as debt, so your net worth looks too low.`,
       amount: paid,
       urgent: left > 0,
+      ...(left > 0 && { days: Math.min(...rest.map((b) => b.days)) }),
       href: "/bills",
       action: left > 0 ? "Fix it" : "Mark it paid",
     });
@@ -76,6 +78,7 @@ export function buildTodos(f: Findings): Todo[] {
         (owed.some((b) => b.overstated > 0) ? " Some was paid but still counts as debt." : ""),
       amount: owed.reduce((s, b) => s + b.left, 0),
       urgent: true,
+      days: Math.min(...owed.map((b) => b.days)),
       href: "/bills",
       action: "Check it",
     });
@@ -197,6 +200,7 @@ export function buildTodos(f: Findings): Todo[] {
       why: `At your usual pace it would run out around ${f.cashOut.date}.${f.cashOut.from ? ` That is a guess from your ${f.cashOut.from} balance, so update it first.` : ""}`,
       amount: f.cashOut.short,
       urgent: true,
+      days: f.cashOut.days,
       href: "/cash-ahead",
       action: "See why",
     });
@@ -213,10 +217,16 @@ export function buildTodos(f: Findings): Todo[] {
           .join(", ")}.${tax.unnamed >= 1 ? ` Another ${full(tax.unnamed)} of orders names no fund.` : ""} Your own limit may be lower.`,
         amount: null,
         urgent: true,
+        days: tax.daysLeft,
         href: "/tax-funds",
         action: "See the limits",
       });
   }
   // Sort keeps the order above for ties and for fixes with no amount.
-  return todos.sort((a, b) => Number(b.urgent) - Number(a.urgent) || (b.amount ?? -1) - (a.amount ?? -1));
+  return todos.sort(
+    (a, b) => Number(b.urgent) - Number(a.urgent) || (a.days ?? 0) - (b.days ?? 0) || (b.amount ?? -1) - (a.amount ?? -1)
+  );
 }
+
+export const timeLeft = (days: number) =>
+  days < 0 ? "may be late" : days === 0 ? "today" : `${count(days, "day")} left`;

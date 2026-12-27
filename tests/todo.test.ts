@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTodos, type Findings } from "../src/lib/todo.ts";
+import { buildTodos, timeLeft, type Findings } from "../src/lib/todo.ts";
 
 const none: Findings = {
   bills: [],
@@ -70,7 +70,7 @@ test("a cash shortfall is urgent; loans go by size and rules come last", () => {
     twice: { charges: 1, total: 900 },
     loans: { payments: 1, total: 5000 },
     rules: 2,
-    cashOut: { date: "3 Jan 2027", short: 10, from: "19 Dec" },
+    cashOut: { date: "3 Jan 2027", days: 6, short: 10, from: "19 Dec" },
   });
   assert.deepEqual(t.map((x) => x.id), ["cash", "loans", "twice", "rules"]);
   assert.equal(t[1].title, "Say what 1 large payment from someone was");
@@ -110,4 +110,16 @@ test("what is left of a paid bill never mixes with another bill due soon", () =>
   const [paid, due] = buildTodos({ ...none, bills: [card, loan] });
   assert.match(paid.why, /^Card: 96 looks paid.*the last 4 too, which may be late\.$/);
   assert.deepEqual([due.title, due.why, due.amount], ["Pay a bill due soon", "Loan: no full payment is saved yet.", 50]);
+});
+
+test("urgent fixes go by the days left, not the amount", () => {
+  const t = buildTodos({
+    ...none,
+    bills: [{ ...bill, days: -8, left: 4, overstated: 96 }, { ...bill, name: "Loan", days: 7, left: 5000 }],
+    cashOut: { date: "3 Jan 2030", days: 20, short: 9000, from: null },
+    twice: { charges: 1, total: 99999 },
+    taxFunds: { year: 2029, daysLeft: 3, deadline: "Soon.", groups: [{ name: "Fund A", bought: 1, guessed: 0, limit: 10 }], unnamed: 0 },
+  });
+  assert.deepEqual(t.map((x) => [x.id, x.days]), [["paid-bills", -8], ["tax-funds", 3], ["bills", 7], ["cash", 20], ["twice", undefined]]);
+  assert.deepEqual([-1, 0, 1, 3].map(timeLeft), ["may be late", "today", "1 day left", "3 days left"]);
 });

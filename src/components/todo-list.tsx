@@ -14,7 +14,7 @@ import { findRuleIdeas } from "@/lib/rule-ideas";
 import type { CategoryAlias, Rule } from "@/lib/tx-rules";
 import { buildQuestions } from "@/lib/review-queue";
 import { ASIDE_CATEGORY, findSavedTwice } from "@/lib/saved-twice";
-import { buildTodos, type Todo } from "@/lib/todo";
+import { buildTodos, timeLeft, type Todo } from "@/lib/todo";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { loadTaxFunds } from "@/lib/tax-funds-load";
 import { filingError, summarizeUnsorted } from "@/lib/unsorted";
@@ -124,6 +124,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
               asOf < today
                 ? new Date(`${asOf}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
                 : null,
+            days: Math.round((Date.parse(cashAhead.belowZero) - Date.parse(today)) / 86_400_000),
             short: -cashAhead.lowest.balance,
           },
     }),
@@ -167,7 +168,7 @@ export async function TodoList({ limit }: { limit?: number }) {
             <div className="min-w-0 flex-1 basis-64">
               <p className="text-sm font-medium">
                 {t.title}
-                {t.urgent && <span className="text-oxblood-bright"> · first</span>}
+                {t.days != null && <span className="text-oxblood-bright">{` · ${timeLeft(t.days)}`}</span>}
               </p>
               <p className="text-xs text-ink-subtle mt-1">{t.why}</p>
             </div>
