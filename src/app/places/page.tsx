@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { summarizePlaces, type PlaceTx } from "@/lib/places";
 
@@ -98,6 +99,7 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
 
         <section className="mb-6">
           <h2 className="display text-xl mb-3">{s.places.length > SHOWN ? `Top ${SHOWN}` : "All places"}</h2>
+          <FirstRows kind="table" total={Math.min(s.places.length, SHOWN)}>
           <div className="card-surface rounded-2xl overflow-x-auto">
             <table className="w-full text-sm whitespace-nowrap">
               <thead>
@@ -130,6 +132,7 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
               </tbody>
             </table>
           </div>
+          </FirstRows>
         </section>
       </main>
     </AppShell>

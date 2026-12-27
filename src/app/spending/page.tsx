@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
 import { LARGE_PAYMENT, fullMonths, lateStarts, summarizeSpending, type Period, type SpendTx } from "@/lib/spending";
@@ -226,7 +227,7 @@ export default async function SpendingPage({
           />
           {s.large.length > LARGE_SHOWN && (
             <p className="text-xs text-ink-subtle mt-2">
-              Showing the {LARGE_SHOWN} largest of {s.large.length}.
+              This list holds the {LARGE_SHOWN} largest of {s.large.length}.
             </p>
           )}
         </section>
@@ -285,6 +286,7 @@ function Table({
 }) {
   const align = (i: number) => (numeric.includes(i) ? "text-right" : "text-left");
   return (
+    <FirstRows kind="table" total={rows.length}>
     <div className="card-surface rounded-2xl overflow-x-auto">
       <table className="w-full text-sm whitespace-nowrap">
         <thead>
@@ -319,5 +321,6 @@ function Table({
         </tbody>
       </table>
     </div>
+    </FirstRows>
   );
 }

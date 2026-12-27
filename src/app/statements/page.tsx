@@ -8,6 +8,7 @@ import {
   type GoogleConnectionView,
   type StatementImportView,
 } from "@/components/gmail-import-panel";
+import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import type { Rule } from "@/lib/tx-rules";
 import { loadProjectionConfig } from "@/app/actions/projection";
@@ -173,6 +174,7 @@ export default async function StatementsPage({
 
         <div className="mt-10">
           <h2 className="text-sm font-medium text-zinc-500 mb-3">Recent transactions</h2>
+          <FirstRows kind="table" total={(recentTx ?? []).length}>
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-zinc-50 dark:bg-zinc-900 text-left text-xs uppercase text-zinc-500">
@@ -211,6 +213,7 @@ export default async function StatementsPage({
               </tbody>
             </table>
           </div>
+          </FirstRows>
         </div>
       </main>
     </AppShell>

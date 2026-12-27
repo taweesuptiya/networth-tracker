@@ -3,6 +3,7 @@ import Link from "next/link";
 import { monthMoves } from "@/lib/tracking-change";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { BackfillButton } from "@/components/backfill-button";
@@ -373,7 +374,8 @@ export default async function ReviewPage({
             No transactions or budget yet. Upload a statement to start.
           </p>
         ) : (
-          months.map((m) => {
+          <FirstRows kind="items" total={months.length}>
+          {months.map((m) => {
             const actual = monthlyByKey.get(m);
             const budget = budgetMap.get(m);
             const forecast = forecastMap.get(m);
@@ -720,7 +722,8 @@ export default async function ReviewPage({
                 </div>
               </article>
             );
-          })
+          })}
+          </FirstRows>
         )}
       </main>
     </AppShell>

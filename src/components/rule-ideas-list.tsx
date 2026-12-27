@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { FirstRows } from "@/components/first-rows";
 import { addRules, removeRules, type NewRule } from "@/app/actions/rule-ideas";
 
 export type IdeaRow = NewRule & { files: string; why: string; instead: string | null };
@@ -117,7 +118,7 @@ export function RuleIdeasList({ ideas }: { ideas: IdeaRow[] }) {
           <p className="text-sm text-ink-subtle mb-3">
             Add one only if the way you filed it is right. If your rule is right, file the saved rows again instead.
           </p>
-          {list(against)}
+          <FirstRows kind="list" total={against.length}>{list(against)}</FirstRows>
         </section>
       )}
     </div>

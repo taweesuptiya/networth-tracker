@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { sortTransactions, undoSort, type Filed, type Filing } from "@/app/actions/sort";
+import { FirstRows } from "@/components/first-rows";
 import { SORT_TYPES } from "@/lib/unsorted";
 
 export type SortRow = {
@@ -147,6 +148,7 @@ export function UnsortedList({ rows, currency }: { rows: SortRow[]; currency: st
       {rows.length === 0 && (
         <p className="card-surface rounded-2xl p-5 text-sm text-ink-subtle">Everything has a category.</p>
       )}
+      <FirstRows kind="list" total={rows.length} openAll={confirming}>
       <ul className="space-y-3">
         {rows.map((r) => {
           const now = edits[r.id] ?? {
@@ -218,6 +220,7 @@ export function UnsortedList({ rows, currency }: { rows: SortRow[]; currency: st
           );
         })}
       </ul>
+      </FirstRows>
     </div>
   );
 }

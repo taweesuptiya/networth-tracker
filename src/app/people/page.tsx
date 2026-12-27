@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { summarizePeople, type PersonTx } from "@/lib/people";
 
@@ -168,6 +169,7 @@ function Table({
 }) {
   const align = (i: number) => (numeric.includes(i) ? "text-right" : "text-left");
   return (
+    <FirstRows kind="table" total={rows.length}>
     <div className="card-surface rounded-2xl overflow-x-auto">
       <table className="w-full text-sm whitespace-nowrap">
         <thead>
@@ -204,5 +206,6 @@ function Table({
         </tbody>
       </table>
     </div>
+    </FirstRows>
   );
 }

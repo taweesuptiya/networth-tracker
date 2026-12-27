@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { FirstRows } from "@/components/first-rows";
 import { putBack, setCopiesAside, type SetAside } from "@/app/actions/set-aside";
 
 export type TwicePair = {
@@ -121,6 +122,7 @@ export function SavedTwiceFix({ pairs, currency }: { pairs: TwicePair[]; currenc
       {pairs.length === 0 && (
         <p className="card-surface rounded-2xl p-5 text-sm text-ink-subtle">No charge looks saved twice.</p>
       )}
+      <FirstRows kind="list" total={pairs.length} openAll={!!keepAll}>
       <ul className="space-y-3">
         {pairs.map((p) => (
           <li key={p.key} className="card-surface rounded-2xl p-4">
@@ -147,6 +149,7 @@ export function SavedTwiceFix({ pairs, currency }: { pairs: TwicePair[]; currenc
           </li>
         ))}
       </ul>
+      </FirstRows>
     </div>
   );
 }

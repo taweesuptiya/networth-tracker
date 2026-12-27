@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { FirstRows } from "@/components/first-rows";
 import { placeRows, undoPlace } from "@/app/actions/place";
 
 export type PlaceBatch = {
@@ -79,6 +80,7 @@ export function PlaceRows({ batches, accounts, currency }: { batches: PlaceBatch
       {batches.length === 0 && (
         <p className="card-surface rounded-2xl p-5 text-sm text-ink-subtle">Every row has an account.</p>
       )}
+      <FirstRows kind="list" total={batches.length}>
       <ul className="space-y-3">
         {batches.map((b) => {
           const picked = b.rows.filter((r) => !off.has(r.id));
@@ -154,6 +156,7 @@ export function PlaceRows({ batches, accounts, currency }: { batches: PlaceBatch
           );
         })}
       </ul>
+      </FirstRows>
     </div>
   );
 }
