@@ -104,7 +104,7 @@ export function calculateEol(config: EolConfig, shareFx = 1): EolCalcRow[] {
     const active = row.monthlySalary * 12 + row.cashBonus + stockValue;
     const total = active + passive;
     const passivePct = total > 0 ? (passive / total) * 100 : 0;
-    const tax = total * (defaultTaxRate / 100);
+    const tax = Math.max(0, total) * (defaultTaxRate / 100); // a loss earns no refund
     const afterTax = total - tax;
 
     const colGrowthMultiplier = Math.pow(1 + colGrowthRate / 100, i);

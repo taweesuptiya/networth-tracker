@@ -3,7 +3,9 @@ import Link from "next/link";
 import { monthMoves } from "@/lib/tracking-change";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
 import { monthsKept } from "@/lib/month-kept";
+import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
@@ -148,12 +150,21 @@ export default async function ReviewPage({
   // Per-asset monthly snapshots — sum to get a precise per-month investment total
   const { data: massRows, error: massRowsError } = await supabase
     .from("monthly_asset_snapshots")
-    .select("month, value, currency")
+    .select("month, asset_id, value, currency")
+    .order("month")
     .eq("workspace_id", active.id);
   if (massRowsError) throw new Error(`Could not load your monthly values: ${massRowsError.message}`);
   const investmentByMonth = new Map<string, number>();
-  for (const r of massRows ?? []) {
-    const m = String(r.month).slice(0, 7);
+  const { rows: monthlySnaps } = fillSnapshotGaps(
+    (massRows ?? []).map((r) => ({
+      month: String(r.month),
+      asset_id: String(r.asset_id),
+      value: Number(r.value),
+      currency: String(r.currency),
+    }))
+  );
+  for (const r of monthlySnaps) {
+    const m = r.month.slice(0, 7);
     const raw = Number(r.value);
     const converted =
       r.currency === "USD" && baseCurrency === "THB"
@@ -163,6 +174,15 @@ export default async function ReviewPage({
           : raw;
     investmentByMonth.set(m, (investmentByMonth.get(m) ?? 0) + converted);
   }
+
+  // Same total as Debt & Equity: every active debt's balance.
+  const { data: debtRows, error: debtRowsError } = await supabase
+    .from("debts")
+    .select("balance")
+    .eq("workspace_id", active.id)
+    .eq("is_active", true);
+  if (debtRowsError) throw new Error(`Could not load your debts: ${debtRowsError.message}`);
+  const owed = (debtRows ?? []).reduce((s, d) => s + Number(d.balance), 0);
 
   // Current assets — for "today" baseline reference
   const { data: assetsData, error: assetsDataError } = await supabase
@@ -244,39 +264,20 @@ export default async function ReviewPage({
 
   const currentMonth = thisMonth;
 
-  // Fallback for actual NW per month when no snapshot exists:
-  // walk backward from today's live total and subtract the net cash flow of months after m.
-  // (Approximates the end-of-month NW assuming investment values held; misses NAV moves
-  // between then and now, but better than showing "—".)
-  const actualNwByMonth = new Map<string, number>();
-  // Sort months oldest-first
-  const monthsAsc = [...months].sort();
-  // Sum of net cash save by month (income - expense) using actuals
-  const netByMonth = new Map<string, number>();
-  for (const a of monthly) netByMonth.set(a.month, a.net);
-
-  // Start from today (currentTotal) and walk older months
-  let runningNw = currentTotal;
-  for (let i = monthsAsc.length - 1; i >= 0; i--) {
-    const m = monthsAsc[i];
-    const snap = monthSnapshots.get(m);
-    if (m === currentMonth) {
-      // Current month's "actual" = live total
-      actualNwByMonth.set(m, currentTotal);
-    } else if (snap?.last != null) {
-      // Use snapshot if available
-      actualNwByMonth.set(m, snap.last);
-      runningNw = snap.last; // rebase the walk to the precise value
-    } else {
-      // Estimate: NW at end of month m = runningNw - netCashSave(m+1 ... today)
-      // (i.e., subtract everything earned/spent AFTER this month from current)
-      // Note: runningNw already represents "end of next month" or "today"; subtract this month's NEXT cash flows.
-      // Simpler: estimated end-of-month value = runningNw - cash flow of all months after m
-      actualNwByMonth.set(m, runningNw);
-    }
-    // For the next (older) iteration, subtract this month's net cash save from runningNw
-    runningNw -= netByMonth.get(m) ?? 0;
-  }
+  // The same month-end rule as the dashboard. Marriage's plan counts the home
+  // after its loan, so its real figure is taken after debts too.
+  const afterDebts = isMarriageConfig(config);
+  const dailyByMonth = new Map([...monthSnapshots].map(([m, v]) => [m, v.last]));
+  const actualNwByMonth = new Map(
+    actualWorth({
+      months,
+      current: currentMonth,
+      today: currentTotal,
+      saved: investmentByMonth,
+      daily: dailyByMonth,
+      cash: cashByMonth(monthly),
+    }).map((w) => [w.month, w.total - (afterDebts ? owedAt(w.month, owed, monthly) : 0)])
+  );
 
   return (
     <AppShell userEmail={user.email ?? null}>
@@ -299,7 +300,7 @@ export default async function ReviewPage({
             </Link>
             <WorkspaceSwitcher workspaces={workspaces} activeId={active.id} />
             <span className="text-xs text-ink-faint font-mono">
-              today: {fmt(currentTotal)} {baseCurrency}
+              today: {fmt(currentTotal)} {baseCurrency} before debts
             </span>
           </div>
         </div>
@@ -650,7 +651,9 @@ export default async function ReviewPage({
                     {otherAssetChange != null && (
                       <div>
                         <p className="text-xs text-ink-subtle">
-                          Investments change (NAV &middot; contributions)
+                          {investmentChange != null
+                            ? "Net worth change (saved month ends)"
+                            : "Everything else (prices, buys, balances not updated)"}
                         </p>
                         <p
                           className={
@@ -667,7 +670,7 @@ export default async function ReviewPage({
                     )}
                     {(() => {
                       const isCurrent = m === currentMonth;
-                      const hasSnapshot = snap?.last != null;
+                      const hasSnapshot = (investmentByMonth.get(m) ?? 0) > 0 || (snap?.last ?? 0) > 0;
                       const actualNw = actualNwByMonth.get(m) ?? null;
                       const isEstimated = !isCurrent && !hasSnapshot && actualNw != null;
                       const expected = budget?.total_nw ?? forecast?.total_networth ?? null;
@@ -676,7 +679,7 @@ export default async function ReviewPage({
                         <>
                           <div>
                             <p className="text-xs text-ink-subtle">
-                              Net worth (actual)
+                              Net worth (actual, {afterDebts ? "after" : "before"} debts)
                               {isCurrent && (
                                 <span className="ml-1 text-[10px] uppercase tracking-wider text-oxblood">
                                   live
@@ -685,7 +688,7 @@ export default async function ReviewPage({
                               {isEstimated && (
                                 <span
                                   className="ml-1 text-[10px] uppercase tracking-wider text-ink-faint"
-                                  title="No daily snapshot for this month — estimated from today's total minus subsequent cash flow"
+                                  title="Nothing saved for this month, so it is worked back from today's total through the cash flow since"
                                 >
                                   est.
                                 </span>

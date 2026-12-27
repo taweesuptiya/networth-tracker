@@ -11,7 +11,7 @@ import type { SavedBudget } from "@/components/projection-table";
 import type { SavedBudgetMarriage } from "@/components/marriage-projection-client";
 import { isMarriageConfig, type ProjectionConfig } from "@/lib/projection";
 import { convertCurrency, valueInBase } from "@/lib/money";
-import { actualWorth } from "@/lib/actual-worth";
+import { actualWorth, cashByMonth } from "@/lib/actual-worth";
 import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 
 export default async function ProjectionPage({
@@ -168,7 +168,7 @@ export default async function ProjectionPage({
         today: now,
         saved,
         daily,
-        net: walkBack ? new Map(monthly.map((m) => [m.month, m.net])) : new Map(),
+        cash: walkBack ? cashByMonth(monthly) : new Map(),
       }).map((w) => [w.month, w.total])
     );
 

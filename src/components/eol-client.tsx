@@ -568,7 +568,7 @@ export function EolClient({
                     <td className="py-1 pr-3 text-right font-mono tabular-nums text-zinc-500">{fmt(row.passiveIncome)}</td>
                     <td className="py-1 pr-3 text-right font-mono tabular-nums text-zinc-500">{row.passivePct.toFixed(0)}%</td>
                     <td className="py-1 pr-3 text-right font-mono tabular-nums">{fmt(row.totalIncome)}</td>
-                    <td className="py-1 pr-3 text-right font-mono tabular-nums text-red-500">-{fmt(row.tax)}</td>
+                    <td className="py-1 pr-3 text-right font-mono tabular-nums text-red-500">{row.tax > 0 ? "-" : ""}{fmt(row.tax)}</td>
                     <td className="py-1 pr-3 text-right font-mono tabular-nums">{fmt(row.afterTax)}</td>
                     <td className="py-1 pr-3 text-right font-mono tabular-nums text-red-500">-{fmt(row.annualCoL)}</td>
                     <td className={"py-1 pr-3 text-right font-mono tabular-nums " + (row.savings < 0 ? "text-red-500" : "text-green-600")}>{fmt(row.savings)}</td>

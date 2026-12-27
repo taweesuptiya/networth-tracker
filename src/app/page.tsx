@@ -13,7 +13,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { AtAGlance } from "@/components/at-a-glance";
-import { actualWorth } from "@/lib/actual-worth";
+import { actualWorth, cashByMonth } from "@/lib/actual-worth";
 import { monthsKept } from "@/lib/month-kept";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
@@ -259,7 +259,7 @@ export default async function Home({
     today: total,
     saved: investmentByMonth,
     daily: dailyByMonth,
-    net: new Map(actuals.map((a) => [a.month, a.net])),
+    cash: cashByMonth(monthly),
   });
 
   // Tax funds really bought this year (personal workspace only)
