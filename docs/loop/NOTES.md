@@ -213,6 +213,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: usual spending drops an incomplete newest month, so a separate check has to do the same.
 - r108-income (on r107, so the newest combined preview): a payment whose category says nothing can now be answered on Income as income, paid back, or own money moved, with undo. Money named bonus is split into likely pay and what matches a work cost, as Work costs already did. Answers and undo tried on the copy, PASS.
 - Lesson: check that each to-do can be finished for every row it counts, not only the easy ones.
+- r109-order (on r108, so the newest combined preview): rows with no account are now a to-do of their own, before uploading statements. A gap counts as possibly saved when that workspace has 10 or more rows with no account that month; the statements to-do leaves those out, and Missing statements lists them apart. The separate summary line on Records is gone, its tool stays, PASS.
+- Lesson: check the order of to-dos too. One done early can make another one harm the records.
+- Idea: a month when an account wasn't used can't be marked so; needs a place to save it (schema).
 
 ## Backlog
 
