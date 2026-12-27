@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadRecords } from "@/lib/records-load";
 import { summarizeCoverage, type CoverageAccount } from "@/lib/coverage";
 import { toCheck } from "@/lib/balances";
-import { expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
+import { cashDate, expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
 import { summarizeIncome } from "@/lib/income";
 import { valueInBase } from "@/lib/money";
 import { leftOver, type ImportFile } from "@/lib/left-over";
@@ -68,11 +68,16 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
   ).filter((i) => !i.now && !filingError(i.direction, i.txType, i.category));
   const doubts = summarizeIncome(transactions, today).doubts;
   const until = monthEnd(nextMonth(today.slice(0, 7)));
+  const cash = assets
+    .filter((a) => a.type === "Cash")
+    .map((a) => ({ value: valueInBase(a, currency, rate.get(a.workspace_id)!), savedOn: a.updated_at }));
+  const asOf = cashDate(cash, today);
   const cashAhead = project({
-    cash: assets.filter((a) => a.type === "Cash").reduce((s, a) => s + valueInBase(a, currency, rate.get(a.workspace_id)!), 0),
+    cash: cash.reduce((s, a) => s + a.value, 0),
     today,
+    asOf,
     until,
-    events: expectedEvents({ transactions, bills, today, until }),
+    events: expectedEvents({ transactions, bills, today, asOf, until }),
     spendPerMonth: Math.round(usualSpending(transactions, today)),
   });
   return {
@@ -115,6 +120,10 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
         ? null
         : {
             date: new Date(`${cashAhead.belowZero}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }),
+            from:
+              asOf < today
+                ? new Date(`${asOf}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+                : null,
             short: -cashAhead.lowest.balance,
           },
     }),

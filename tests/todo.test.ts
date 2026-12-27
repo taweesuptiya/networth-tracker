@@ -70,7 +70,7 @@ test("a cash shortfall is urgent; loans go by size and rules come last", () => {
     twice: { charges: 1, total: 900 },
     loans: { payments: 1, total: 5000 },
     rules: 2,
-    cashOut: { date: "3 Jan 2027", short: 10 },
+    cashOut: { date: "3 Jan 2027", short: 10, from: "19 Dec" },
   });
   assert.deepEqual(t.map((x) => x.id), ["cash", "loans", "twice", "rules"]);
   assert.equal(t[1].title, "Say what 1 large payment from someone was");

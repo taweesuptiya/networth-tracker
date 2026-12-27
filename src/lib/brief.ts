@@ -30,7 +30,7 @@ export type Facts = {
   places: { name: string; total: number } | null;
   people: { paid: number; received: number; year: number };
   savings: { year: string; kept: number; rate: number | null };
-  cash: { lowest: number; on: string; belowZero: boolean; perMonth: number }; // perMonth: usual spending
+  cash: { lowest: number; on: string; belowZero: boolean; perMonth: number; from: string | null }; // perMonth: usual spending; from: the day of an old balance
   budget: { months: number; year: string; left: number; over: number };
   budgetAhead: { budget: number; spent: number; ahead: number };
   bigCosts: { perMonth: number; count: number };
@@ -180,12 +180,13 @@ export function buildLines(f: Facts): Line[] {
   });
 
   const cover = !f.cash.belowZero && f.cash.perMonth > 0 ? Math.floor(f.cash.lowest / (f.cash.perMonth / 30)) : null;
+  const old = f.cash.from ? ` A guess from your ${f.cash.from} balance.` : "";
   const thin = cover != null && cover < THIN_DAYS;
   add({
     href: "/cash-ahead",
     say: f.cash.belowZero
-      ? `Cash could run out. Lowest on ${f.cash.on}.`
-      : `Lowest point, on ${f.cash.on}.${thin ? ` That is ${cover < 1 ? "less than a day" : `about ${count(cover, "day")}`} of usual spending.` : ""}`,
+      ? `Cash could run out. Lowest on ${f.cash.on}.${old}`
+      : `Lowest point, on ${f.cash.on}.${thin ? ` That is ${cover < 1 ? "less than a day" : `about ${count(cover, "day")}`} of usual spending.` : ""}${old}`,
     value: f.cash.lowest,
     tone: f.cash.belowZero ? "act" : thin ? "watch" : "ok",
     action: f.cash.belowZero ? "See when" : undefined,

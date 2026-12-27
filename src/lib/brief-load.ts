@@ -8,7 +8,7 @@ import { toCheck } from "@/lib/balances";
 import { DEFAULT_SIZE, findBigCosts, setAside, yearBefore } from "@/lib/big-costs";
 import { summarizeBudget } from "@/lib/budget";
 import { fullMonths as planMonths, HISTORY_MONTHS, planRows, type PlanMonth } from "@/lib/budget-plan";
-import { expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
+import { cashDate, expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
 import { categoryRows } from "@/lib/category-join";
 import { summarizeDebt, type Debt, type DebtAsset } from "@/lib/debt";
 import { planGoals, type PlanGoal } from "@/lib/goal-plan";
@@ -151,11 +151,13 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   // Ahead
   const until = monthEnd(nextMonth(month));
   const usual = Math.round(usualSpending(transactions, today));
+  const asOf = cashDate(assets.filter((a) => a.type === "Cash").map((a) => ({ value: inBase(a), savedOn: a.updated_at })), today);
   const flow = project({
     cash,
     today,
+    asOf,
     until,
-    events: expectedEvents({ transactions, bills, today, until }),
+    events: expectedEvents({ transactions, bills, today, asOf, until }),
     spendPerMonth: usual,
   });
   type BudgetRow = PlanMonth & { workspace_id: string };
@@ -256,7 +258,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     places: top ? { name: top.name, total: top.total } : null,
     people: { paid: people.paid, received: people.received, year: taxYear },
     savings: { year, kept: savings.kept, rate: savings.rate },
-    cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual },
+    cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual, from: asOf < today ? day(asOf) : null },
     budget: { months: budget.months.length, year: budget.months[0]?.slice(0, 4) ?? "", left: budget.left, over: budget.overCount },
     budgetAhead: { budget: Number(ahead[0]?.expense_budget ?? 0), spent: plan.average, ahead: ahead.length },
     bigCosts: { perMonth: setAside(big.costs, big.months).perMonth, count: big.costs.length },

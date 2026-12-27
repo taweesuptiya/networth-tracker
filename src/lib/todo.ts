@@ -24,7 +24,7 @@ export type Findings = {
   loans: { payments: number; total: number }; // money in that may be a loan
   income: { payments: number; total: number }; // counted as income, but may be a refund or payback
   rules: number; // import rules worth adding
-  cashOut: { date: string; short: number } | null; // when cash would run out at the usual pace
+  cashOut: { date: string; short: number; from: string | null } | null; // when cash would run out at the usual pace; from: the day of an old balance
   // December only. `deadline` is the sentence that says how long is left.
   // `guessed` is the part of `bought` whose order didn't name the fund; `unnamed` could be any fund and isn't in `bought`.
   taxFunds: {
@@ -194,7 +194,7 @@ export function buildTodos(f: Findings): Todo[] {
     todos.push({
       id: "cash",
       title: "Cash may run out",
-      why: `At your usual pace it would run out around ${f.cashOut.date}.`,
+      why: `At your usual pace it would run out around ${f.cashOut.date}.${f.cashOut.from ? ` That is a guess from your ${f.cashOut.from} balance, so update it first.` : ""}`,
       amount: f.cashOut.short,
       urgent: true,
       href: "/cash-ahead",

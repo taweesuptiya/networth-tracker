@@ -10,7 +10,7 @@ export type FlowTx = {
   category: string | null;
   target_workspace_id: string | null;
 };
-export type CashEvent = { date: string; label: string; amount: number }; // money in is positive
+export type CashEvent = { date: string; label: string; amount: number; saved?: boolean }; // money in is positive; saved: already in your records
 export type CashPoint = { date: string; balance: number };
 
 export const PAY_MONTHS = 3;
@@ -32,6 +32,23 @@ export function onDay(month: string, day: number): string {
   const last = monthEnd(month);
   const date = `${month}-${String(day).padStart(2, "0")}`;
   return date > last ? last : date;
+}
+// The day the saved cash is from: when most of the money was last checked. An
+// older balance than this says too little, so it counts from this many days ago.
+export const OLD_CASH_DAYS = 31;
+export function cashDate(accounts: { value: number; savedOn: string | null }[], today: string): string {
+  const floor = addDays(today, -OLD_CASH_DAYS);
+  const newest = accounts
+    .filter((a) => a.value > 0)
+    .map((a) => ({ value: a.value, on: a.savedOn?.slice(0, 10) ?? floor }))
+    .sort((a, b) => b.on.localeCompare(a.on));
+  const half = newest.reduce((s, a) => s + a.value, 0) / 2;
+  let sum = 0;
+  for (const a of newest) {
+    sum += a.value;
+    if (sum >= half) return a.on > today ? today : a.on < floor ? floor : a.on;
+  }
+  return today;
 }
 function median(list: number[]): number {
   const s = [...list].sort((a, b) => a - b);
@@ -99,8 +116,8 @@ function payIn(transactions: FlowTx[], last: string): Omit<Pay, "missing">[] {
 
 // The middle month's spending, after money paid back. Rows with no category
 // may be card bills, and loan payments are listed as bills, so both are out.
-// A newest month with under half the usual is left out: its card statements
-// have most likely not arrived.
+// The newest months are left out while they have under half the usual: their
+// card statements have most likely not arrived.
 export function usualSpending(transactions: FlowTx[], today: string): number {
   const totals = new Map<string, number>();
   const newest = lastRecorded(transactions, today);
@@ -118,36 +135,44 @@ export function usualSpending(transactions: FlowTx[], today: string): number {
           : 0;
     totals.set(month, (totals.get(month) ?? 0) + out);
   }
-  const before = [...totals].filter(([month]) => month !== newest).map(([, total]) => total);
-  if (before.length >= PAY_MONTHS && (totals.get(newest) ?? 0) < median(before) / 2) return Math.max(0, median(before));
-  return Math.max(0, median([...totals.values()]));
+  const list = [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([, total]) => total);
+  while (list.length > PAY_MONTHS && list[list.length - 1] < median(list.slice(0, -1)) / 2) list.pop();
+  return Math.max(0, median(list));
 }
 
-// Pay and bills up to `until`: pay still to come, what is left of each bill,
-// and the same loan payment again in later months.
-export type FlowBill = { names: string[]; isCard: boolean; due: number; left: number; dueDate: string };
+// Pay and bills up to `until` that the cash saved on `asOf` can't include: pay
+// after that day, bills paid since or still to pay, and later loan payments.
+export type FlowBill = {
+  names: string[];
+  isCard: boolean;
+  due: number;
+  left: number;
+  dueDate: string;
+  paid?: number;
+  paidOn?: string | null;
+};
 export function expectedEvents(input: {
   transactions: FlowTx[];
   bills: FlowBill[];
   today: string;
+  asOf?: string;
   until: string;
 }): CashEvent[] {
-  const { transactions, bills, today, until } = input;
+  const { transactions, bills, today, asOf = today, until } = input;
   const thisMonth = today.slice(0, 7);
   const events: CashEvent[] = [];
   for (const p of regularPay(transactions, today)) {
-    const got = transactions.some(
-      (t) =>
-        t.tx_type === "income" &&
-        t.category?.trim() === p.category &&
-        t.occurred_at.slice(0, 7) === thisMonth &&
-        Number(t.amount) >= p.amount * 0.5
-    );
-    for (const month of got ? [nextMonth(thisMonth)] : [thisMonth, nextMonth(thisMonth)])
-      events.push({ date: onDay(month, p.day), label: p.category, amount: p.amount });
+    for (let month = asOf.slice(0, 7); month <= nextMonth(thisMonth); month = nextMonth(month)) {
+      const got = transactions.find(
+        (t) => isPay(t, p.category) && t.occurred_at.slice(0, 7) === month && Number(t.amount) >= p.amount * 0.5
+      );
+      const date = got ? got.occurred_at.slice(0, 10) : onDay(month, p.day);
+      if (date > asOf) events.push({ date, label: p.category, amount: got ? Number(got.amount) : p.amount, ...(got && { saved: true }) });
+    }
   }
   for (const b of bills) {
     const label = b.names.join(" and ");
+    if (b.paid && b.paidOn && b.paidOn > asOf) events.push({ date: b.paidOn, label, amount: -b.paid, saved: true });
     if (b.left >= 1 && b.dueDate <= until) events.push({ date: b.dueDate, label, amount: -b.left });
     // A card's next bill isn't known yet, but a loan asks for the same again.
     if (b.isCard) continue;
@@ -160,27 +185,30 @@ export function expectedEvents(input: {
   return events.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 }
 
-// The balance at the end of each day. Today keeps the saved balance, and
-// anything already due counts tomorrow.
+// The balance at the end of each day from today. Spending runs from the day the
+// cash was saved, so an old balance doesn't look better with every day that
+// passes. That day keeps the saved balance, and anything due by then counts on
+// the next one.
 export function project(input: {
   cash: number;
   today: string;
+  asOf?: string;
   until: string;
   events: CashEvent[];
   spendPerMonth: number;
 }): { points: CashPoint[]; lowest: CashPoint; belowZero: string | null } {
-  const { cash, today, until, events, spendPerMonth } = input;
-  const first = addDays(today, 1);
+  const { cash, today, asOf = today, until, events, spendPerMonth } = input;
+  const first = addDays(asOf, 1);
   const byDate = new Map<string, number>();
   for (const e of events) {
     const date = e.date < first ? first : e.date;
     byDate.set(date, (byDate.get(date) ?? 0) + e.amount);
   }
-  const points: CashPoint[] = [{ date: today, balance: cash }];
+  const points: CashPoint[] = asOf === today ? [{ date: today, balance: cash }] : [];
   let balance = cash;
   for (let date = first; date <= until; date = addDays(date, 1)) {
     balance += (byDate.get(date) ?? 0) - spendPerMonth / Number(monthEnd(date.slice(0, 7)).slice(8));
-    points.push({ date, balance });
+    if (date >= today) points.push({ date, balance });
   }
   return {
     points,

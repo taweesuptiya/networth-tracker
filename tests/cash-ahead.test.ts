@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { expectedEvents, onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
+import { cashDate, expectedEvents, onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
 
 const today = "2026-12-26";
 const tx = (occurred_at: string, amount: number, o: Partial<FlowTx> = {}): FlowTx => ({
@@ -70,6 +70,40 @@ test("the balance falls by spending and bills, and finds its lowest day", () => 
   assert.deepEqual(p.points.map((x) => Math.round(x.balance)), [100, 40, 30, 20, 510, 500]);
   assert.deepEqual([p.lowest.date, p.belowZero], ["2026-12-29", null]);
   assert.equal(project({ cash: 10, today, until: "2026-12-31", events, spendPerMonth: 0 }).belowZero, "2026-12-27");
+});
+
+test("an old balance gives the same lowest point whatever day it is", () => {
+  const rows = [pay("2026-09-28", 100), pay("2026-10-28", 100), pay("2026-11-28", 100)];
+  const low = (day: string) => {
+    const at = { today: day, asOf: "2026-12-20", until: "2027-01-31" };
+    return project({ cash: 200, ...at, events: expectedEvents({ transactions: rows, bills: [], ...at }), spendPerMonth: 310 });
+  };
+  assert.equal(Math.round(low("2026-12-26").lowest.balance), Math.round(low("2027-01-05").lowest.balance));
+  assert.deepEqual([low("2027-01-05").points[0].date, Math.round(low("2027-01-05").points[0].balance)], ["2027-01-05", 140]);
+});
+
+test("pay and bills since the balance count once, at what was saved", () => {
+  const rows = [pay("2026-09-28", 100), pay("2026-10-28", 100), pay("2026-11-28", 100), pay("2026-12-23", 130)];
+  const bills = [{ names: ["Home"], isCard: false, due: 65, left: 0, dueDate: "2026-12-22", paid: 65, paidOn: "2026-12-22" }];
+  const run = (asOf: string) => expectedEvents({ transactions: rows, bills, today, asOf, until: "2026-12-31" }).filter((e) => e.date < "2027");
+  assert.deepEqual(run("2026-12-20"), [
+    { date: "2026-12-22", label: "Home", amount: -65, saved: true },
+    { date: "2026-12-23", label: "Salary", amount: 130, saved: true },
+  ]);
+  assert.deepEqual(run("2026-12-24"), []);
+});
+
+test("the cash date is when most of the money was checked, up to a month back", () => {
+  const a = (value: number, savedOn: string | null) => ({ value, savedOn });
+  assert.equal(cashDate([a(100, "2026-12-19"), a(60, "2026-12-20")], today), "2026-12-19");
+  assert.equal(cashDate([a(100, "2026-12-24"), a(5, "2026-01-01")], today), "2026-12-24");
+  assert.equal(cashDate([a(100, "2026-01-01")], today), "2026-11-25");
+  assert.equal(cashDate([], today), today);
+});
+
+test("two newest months waiting for statements are both left out", () => {
+  const rows = [tx("2026-08-10", 300), tx("2026-09-10", 1000), tx("2026-10-10", 400), tx("2026-11-10", 100), tx("2026-12-10", 50)];
+  assert.equal(usualSpending(rows, "2027-01-03"), 400);
 });
 
 test("a day the month doesn't have moves to its last day", () => {

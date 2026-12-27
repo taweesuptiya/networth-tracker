@@ -20,7 +20,7 @@ const calm: Facts = {
   places: { name: "A Shop", total: 10 },
   people: { paid: 10, received: 5, year: 2026 },
   savings: { year: "2026", kept: 10, rate: 12.4 },
-  cash: { lowest: 100, on: "5 May", belowZero: false, perMonth: 300 },
+  cash: { lowest: 100, on: "5 May", belowZero: false, perMonth: 300, from: null },
   budget: { months: 3, year: "2026", left: 10, over: 0 },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
   bigCosts: { perMonth: 10, count: 2 },
@@ -56,7 +56,7 @@ test("rising spending, a short goal and a gap in cash stand out", () => {
   assert.equal(line({ goals: { count: 1, byWorth: 0, perMonth: 10, spare: -4 } }, "/goals").say, "Needed a month for 1 goal. You are 4 short.");
   const byWorth = line({ goals: { count: 0, byWorth: 2, perMonth: 0, spare: -4 } }, "/goals");
   assert.deepEqual([byWorth.say, byWorth.value, byWorth.tone, byWorth.action], ["2 goals measured against net worth, after debts.", null, "ok", undefined]);
-  assert.equal(line({ cash: { lowest: -1, on: "5 May", belowZero: true, perMonth: 300 } }, "/cash-ahead").tone, "act");
+  assert.equal(line({ cash: { lowest: -1, on: "5 May", belowZero: true, perMonth: 300, from: null } }, "/cash-ahead").tone, "act");
 });
 
 test("names the biggest part of a month's change, whichever way it went", () => {
@@ -84,7 +84,7 @@ test("tax funds say when the year is about to close, in December only", () => {
 });
 
 test("cash that gets down to a few days of spending is flagged", () => {
-  const cash = (lowest: number) => line({ cash: { lowest, on: "5 May", belowZero: false, perMonth: 300 } }, "/cash-ahead");
+  const cash = (lowest: number) => line({ cash: { lowest, on: "5 May", belowZero: false, perMonth: 300, from: null } }, "/cash-ahead");
   assert.deepEqual([cash(70).tone, cash(70).say], ["ok", "Lowest point, on 5 May."]);
   assert.deepEqual([cash(45).tone, cash(45).say], ["watch", "Lowest point, on 5 May. That is about 4 days of usual spending."]);
   assert.match(cash(3).say, /less than a day of usual spending/);

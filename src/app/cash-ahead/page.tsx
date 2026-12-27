@@ -7,6 +7,7 @@ import { CashAheadChart } from "@/components/cash-ahead-chart";
 import { StatCard, Table } from "@/components/page-parts";
 import { listBills, type BillDebt, type BillPayment, type LoanPayment } from "@/lib/bills";
 import {
+  cashDate,
   LATE_MONTHS,
   PAY_MONTHS,
   SPEND_MONTHS,
@@ -69,7 +70,13 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
   );
   const accounts = ((assetRes.data ?? []) as Cash[]).filter((a) => byId.has(a.workspace_id));
   const cash = accounts.reduce((s, a) => s + valueInBase(a, currency, Number(byId.get(a.workspace_id)!.usd_to_thb ?? 32.33)), 0);
-  const savedOn = accounts.map((a) => a.updated_at?.slice(0, 10) ?? "").sort()[0];
+  const asOf = cashDate(
+    accounts.map((a) => ({
+      value: valueInBase(a, currency, Number(byId.get(a.workspace_id)!.usd_to_thb ?? 32.33)),
+      savedOn: a.updated_at && new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(a.updated_at)),
+    })),
+    today
+  );
   const until = monthEnd(nextMonth(thisMonth));
 
   const bills = listBills({
@@ -78,14 +85,14 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
     loanPayments: (paymentRes.data ?? []) as LoanPayment[],
     today,
   });
-  const events = expectedEvents({ transactions, bills, today, until });
+  const events = expectedEvents({ transactions, bills, today, asOf, until });
   const latePay = regularPay(transactions, today).filter((x) => x.missing);
 
   const usual = usualSpending(transactions, today);
   const typed = Number((await searchParams).spend);
   const changed = (await searchParams).spend?.trim() && Number.isFinite(typed) && typed >= 0;
   const spend = changed ? Math.min(typed, 1e8) : Math.round(usual);
-  const p = project({ cash, today, until, events, spendPerMonth: spend });
+  const p = project({ cash, today, asOf, until, events, spendPerMonth: spend });
   const end = p.points[p.points.length - 1];
 
   return (
@@ -100,25 +107,36 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             See bills due
           </Link>
         </p>
+        {p.belowZero && (
+          <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
+            {`At this pace cash runs out around ${date(p.belowZero)}. Spend less, move money in before then, or check that the balance and pay below are right. `}
+            {asOf < today && (
+              <Link href="/balances" className="underline">
+                {`Update your ${date(asOf)} balance`}
+              </Link>
+            )}
+          </p>
+        )}
         {latePay.map((x) => (
           <p key={x.category} className="card-surface rounded-2xl p-4 mb-6 text-sm">
-            {`${x.category} for ${monthName(x.missing!)} isn't saved yet. If it has arrived, your cash is higher than shown here. `}
+            {`${x.category} for ${monthName(x.missing!)} isn't saved yet. If it came in after ${date(asOf)}, your balance is out of date. `}
             <Link href="/balances" className="underline">
               Update your balance
             </Link>
           </p>
         ))}
-        {p.belowZero && (
-          <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
-            {`At this pace cash runs out around ${date(p.belowZero)}. Spend less, move money in before then, or check that the balance and pay below are right.`}
-          </p>
-        )}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
           <StatCard
-            label="In savings now"
+            label="Saved balance"
             value={full(cash)}
             unit={currency}
-            sub={savedOn ? `Oldest balance saved on ${date(savedOn)}` : "No cash saved yet"}
+            sub={
+              accounts.length === 0
+                ? "No cash saved yet"
+                : asOf < today
+                  ? `From ${date(asOf)}. Now perhaps ${full(p.points[0].balance)}, after pay, bills and usual spending since`
+                  : "Saved today"
+            }
           />
           <StatCard
             label="Lowest point"
@@ -152,7 +170,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             </Link>
           )}
           <p className="text-xs text-ink-subtle basis-full">
-            {`Your usual is ${full(usual)}: the middle of your last ${SPEND_MONTHS} full months, after money paid back. The newest one is left out when it has under half the usual, because its card statements have most likely not arrived. Loan payments are listed below instead, and spending with no category is left out. Card spending really leaves cash a few weeks later, when the bill is due.`}
+            {`Your usual is ${full(usual)}: the middle of your last ${SPEND_MONTHS} full months, after money paid back. The newest ones are left out while they have under half the usual, because their card statements have most likely not arrived. Loan payments are listed below instead, and spending with no category is left out. Card spending really leaves cash a few weeks later, when the bill is due.`}
           </p>
         </form>
         <section className="mb-6">
@@ -163,11 +181,11 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             empty="No regular pay or bills found."
             rows={events.map((e, i) => ({
               key: `${e.date}-${i}`,
-              cells: [e.date <= today ? `${date(e.date)}, not paid yet` : date(e.date), e.label, `${e.amount < 0 ? "-" : ""}${full(Math.abs(e.amount))}`],
+              cells: [e.saved ? `${date(e.date)}, done` : e.date <= today ? `${date(e.date)}, not saved yet` : date(e.date), e.label, `${e.amount < 0 ? "-" : ""}${full(Math.abs(e.amount))}`],
             }))}
           />
           <p className="text-xs text-ink-subtle mt-2">
-            {`Pay counts only if it arrived ${PAY_MONTHS} months running, at the lowest of the three. The newest month can be missing, because statements come late. Investments you plan to buy aren't in here, so take them off the lowest point yourself.`}
+            {`Pay counts only if it arrived ${PAY_MONTHS} months running, at the lowest of the three. The newest month can be missing, because statements come late. Money from anyone else, such as your partner, isn't in here. Investments you plan to buy aren't in here, so take them off the lowest point yourself.`}
           </p>
         </section>
       </main>
