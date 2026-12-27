@@ -229,6 +229,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r115-fair (on r114, so the newest combined preview): Cash ahead counts the same sum with no name when it came at least 4 times in six full months. A month is left out as incomplete only when little was spent before money paid back, and the usual always uses six calendar months. Recomputed separately and run at January and February dates, PASS.
 - Correction to r107 and r114: the newest month then left out was complete. Its net spending was low because a lot was paid back that month. The r114 warning that cash runs out came from that and from the missing regular money.
 - Lesson: before publishing an alarm, list what the estimate leaves out and check whether any of it is regular.
+- r116-range (on r115, so the newest combined preview): Goals, Savings and Money within reach give a second figure for money going out without the spending that has no category, because it can be card bills counted twice and it flips short into left over. The Savings line says so too. Recomputed separately, PASS.
+- Lesson: when the same idea (money out a month) appears on several pages, compare the numbers and explain the gap.
 
 ## Backlog
 
