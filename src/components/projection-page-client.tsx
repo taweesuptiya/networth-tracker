@@ -16,8 +16,8 @@ export function ProjectionPageClient({
   initialConfig,
   actuals,
   savedBudgets,
-  startingNetworth,
-  actualSavingsBalance,
+  actualWorthByMonth,
+  actualSavingByMonth,
   assetMonthValues,
 }: {
   workspaceId: string;
@@ -34,9 +34,9 @@ export function ProjectionPageClient({
     reimbursement_by_category?: Record<string, number>;
   }[];
   savedBudgets: SavedBudget[];
-  startingNetworth: number;
-  /** Current sum of savings-type assets — used as anchor for actual-savings back-propagation */
-  actualSavingsBalance?: number;
+  /** Really held at each month end */
+  actualWorthByMonth: Record<string, number>;
+  actualSavingByMonth: Record<string, number>;
   assetMonthValues: AssetMonthValues;
 }) {
   const [cfg, setCfg] = useState<ProjectionConfig>(initialConfig);
@@ -77,50 +77,6 @@ export function ProjectionPageClient({
         setBudgets([]);
       }
     });
-  }
-
-  // Build a "running actual networth" using cumulative net cash flow anchored at startingNetworth.
-  // Also build per-month "actual saving balance" so the asset table can reflect real income-expense.
-  const actualsByMonth = new Map(actuals.map((a) => [a.month, a]));
-  const actualNetworth: { month: string; total: number }[] = [];
-  const actualSavingByMonth = new Map<string, number>();
-
-  // Collect sorted months that have actual data
-  const actualMonths = actuals.map((a) => a.month).sort();
-
-  if (actualSavingsBalance != null && actualSavingsBalance > 0 && actualMonths.length > 0) {
-    // Back-propagate from current savings asset balance (most accurate anchor).
-    // Today's balance is anchored to the latest actual month.
-    // Going backwards: balance_at_prev_month = balance_at_this_month - (income - expense) for this month.
-    let balance = actualSavingsBalance;
-    for (let i = actualMonths.length - 1; i >= 0; i--) {
-      const m = actualMonths[i];
-      actualSavingByMonth.set(m, balance);
-      if (i > 0) {
-        const a = actualsByMonth.get(m)!;
-        balance = balance - (a.net ?? a.income - a.expense);
-      }
-    }
-  } else {
-    // Fallback: forward-propagate from manually-configured starting savings
-    let runningSaving = initialConfig.starting.savings;
-    for (const r of rows) {
-      const a = actualsByMonth.get(r.month);
-      if (a) {
-        runningSaving += (a.net ?? a.income - a.expense);
-        actualSavingByMonth.set(r.month, runningSaving);
-      }
-    }
-  }
-
-  // Running actual networth (always forward-propagated from startingNetworth)
-  let runningActual = startingNetworth;
-  for (const r of rows) {
-    const a = actualsByMonth.get(r.month);
-    if (a) {
-      runningActual += (a.net ?? a.income - a.expense);
-      actualNetworth.push({ month: r.month, total: runningActual });
-    }
   }
 
   return (
@@ -164,7 +120,8 @@ export function ProjectionPageClient({
         actuals={actuals}
         savedBudgets={budgets}
         workspaceId={workspaceId}
-        actualSavingByMonth={Object.fromEntries(actualSavingByMonth)}
+        actualWorthByMonth={actualWorthByMonth}
+        actualSavingByMonth={actualSavingByMonth}
         assetMonthValues={assetMonthValues}
       />
     </>

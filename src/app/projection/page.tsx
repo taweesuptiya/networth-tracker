@@ -11,6 +11,8 @@ import type { SavedBudget } from "@/components/projection-table";
 import type { SavedBudgetMarriage } from "@/components/marriage-projection-client";
 import { isMarriageConfig, type ProjectionConfig } from "@/lib/projection";
 import { convertCurrency, valueInBase } from "@/lib/money";
+import { actualWorth } from "@/lib/actual-worth";
+import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 
 export default async function ProjectionPage({
   searchParams,
@@ -76,19 +78,19 @@ export default async function ProjectionPage({
     .eq("workspace_id", active.id);
   if (assetsDataError) throw new Error(`Could not load your holdings: ${assetsDataError.message}`);
   const usdToThb = Number(active.usd_to_thb ?? 32.33);
-  const startingNetworth = (assetsData ?? []).reduce(
+  const netWorthNow = (assetsData ?? []).reduce(
     (s, a) => s + valueInBase(a, active.base_currency, usdToThb),
     0
   );
-  // Sum of savings-type assets — used as the "current" anchor for actual savings back-propagation
+  // Cash held now
   const actualSavingsBalance = (assetsData ?? [])
     .filter((a) => (a as { type?: string }).type === "Cash")
     .reduce((s, a) => s + valueInBase(a, active.base_currency, usdToThb), 0);
 
   const headerStarting = (
     <div className="text-xs text-zinc-500">
-      Starting net worth:{" "}
-      {Math.round(startingNetworth).toLocaleString("en-US", {
+      Net worth now:{" "}
+      {Math.round(netWorthNow).toLocaleString("en-US", {
         maximumFractionDigits: 0,
       })}{" "}
       {active.base_currency}
@@ -188,6 +190,53 @@ export default async function ProjectionPage({
     inner.set(m, (inner.get(m) ?? 0) + value);
   }
 
+  // What was really held at each month end, the same way the dashboard works it out.
+  const cashIds = new Set((assetMeta ?? []).filter((a) => a.type === "Cash").map((a) => a.id as string));
+  const totals = new Map<string, number>();
+  const cash = new Map<string, number>();
+  for (const r of fillSnapshotGaps(
+    (massRows ?? []).map((r) => ({
+      month: String(r.month),
+      asset_id: String(r.asset_id),
+      value: Number(r.value),
+      currency: String(r.currency ?? active.base_currency),
+    }))
+  ).rows) {
+    const m = r.month.slice(0, 7);
+    const value = convertCurrency(r.value, r.currency, active.base_currency, usdToThb);
+    totals.set(m, (totals.get(m) ?? 0) + value);
+    if (cashIds.has(r.asset_id)) cash.set(m, (cash.get(m) ?? 0) + value);
+  }
+  const dailySnaps = await fetchAllRows((from, to) =>
+    supabase
+      .from("networth_snapshots")
+      .select("recorded_at, total_value, currency")
+      .eq("workspace_id", active.id)
+      .order("recorded_at")
+      .order("id")
+      .range(from, to)
+  );
+  // Ordered by time, so the last of each month wins.
+  const dailyByMonth = new Map(
+    dailySnaps.map((d) => [
+      String(d.recorded_at).slice(0, 7),
+      convertCurrency(Number(d.total_value), String(d.currency), active.base_currency, usdToThb),
+    ])
+  );
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  // Cash has no daily total, and cash flow can't stand in for its balance.
+  const worthByMonth = (saved: Map<string, number>, now: number, daily: Map<string, number>) =>
+    Object.fromEntries(
+      actualWorth({
+        months: [...new Set([...monthly.map((m) => m.month), ...saved.keys(), today.slice(0, 7)])],
+        current: today.slice(0, 7),
+        today: now,
+        saved,
+        daily,
+        net: saved === totals ? new Map(monthly.map((m) => [m.month, m.net])) : new Map(),
+      }).map((w) => [w.month, w.total])
+    );
+
   const savedBudgets: SavedBudget[] = (budgetRows ?? []).map((b) => ({
     month: String(b.month).slice(0, 7),
     income_budget: Number(b.income_budget),
@@ -235,8 +284,8 @@ export default async function ProjectionPage({
           initialConfig={config as ProjectionConfig}
           actuals={actuals}
           savedBudgets={savedBudgets}
-          startingNetworth={startingNetworth}
-          actualSavingsBalance={actualSavingsBalance > 0 ? actualSavingsBalance : undefined}
+          actualWorthByMonth={worthByMonth(totals, netWorthNow, dailyByMonth)}
+          actualSavingByMonth={worthByMonth(cash, actualSavingsBalance, new Map())}
           assetMonthValues={Object.fromEntries(
             Array.from(assetMonthValues.entries()).map(([name, inner]) => [
               name,

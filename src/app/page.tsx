@@ -13,6 +13,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { AtAGlance } from "@/components/at-a-glance";
+import { actualWorth } from "@/lib/actual-worth";
 import { monthsKept } from "@/lib/month-kept";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
@@ -239,50 +240,18 @@ export default async function Home({
     dailyByMonth.set(m, v); // ordered by time, so the last of the month wins
   }
 
-  const actualsByMonth = new Map(actuals.map((a) => [a.month, a]));
   // The day in Thailand: before 7am there, UTC is still on yesterday.
   const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const currentMonthKey = todayIso.slice(0, 7);
-  const actualNetworth: { month: string; total: number }[] = [];
-
-  // Walk months from oldest to newest among rows that have either a snapshot or actual cash flow
-  const monthsWithData = new Set<string>();
-  for (const m of investmentByMonth.keys()) monthsWithData.add(m);
-  for (const a of actuals) monthsWithData.add(a.month);
-  const sortedDataMonths = Array.from(monthsWithData).sort();
-
-  // For months that have monthly_asset_snapshots → use the snapshot total directly (it IS the NW for that month)
-  // For months without, fall back to walking from currentTotal backwards.
-  const todayNw = total;
-  // Build a quick map from snapshot months
-  const snapshotForMonth = (m: string) => investmentByMonth.get(m);
-
-  // First pass — record snapshot months precisely; use forecast row order for chart x-axis
   const chartRows = withPastYear(rows, currentMonthKey);
-  for (const r of chartRows) {
-    const m = r.month;
-    const snap = snapshotForMonth(m);
-    const a = actualsByMonth.get(m);
-    if (m === currentMonthKey && todayNw > 0) {
-      actualNetworth.push({ month: m, total: todayNw });
-    } else if (snap != null && snap > 0) {
-      actualNetworth.push({ month: m, total: snap });
-    } else if ((dailyByMonth.get(m) ?? 0) > 0) {
-      actualNetworth.push({ month: m, total: dailyByMonth.get(m)! });
-    } else if (a) {
-      // No snapshot and not current: estimate from todayNw backwards by subtracting future cash flow
-      // (only works if we already have cumulative actuals — for forward months past today we skip)
-      if (m > currentMonthKey) continue;
-      let est = todayNw;
-      for (const f of sortedDataMonths) {
-        if (f > m) {
-          const af = actualsByMonth.get(f);
-          if (af) est -= af.net;
-        }
-      }
-      actualNetworth.push({ month: m, total: est });
-    }
-  }
+  const actualNetworth = actualWorth({
+    months: chartRows.map((r) => r.month),
+    current: currentMonthKey,
+    today: total,
+    saved: investmentByMonth,
+    daily: dailyByMonth,
+    net: new Map(actuals.map((a) => [a.month, a.net])),
+  });
 
   // Tax funds really bought this year (personal workspace only)
   const taxYear = Number(todayIso.slice(0, 4));

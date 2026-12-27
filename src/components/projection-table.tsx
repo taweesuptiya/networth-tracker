@@ -51,6 +51,7 @@ export function ProjectionTable({
   actuals,
   savedBudgets,
   workspaceId,
+  actualWorthByMonth,
   actualSavingByMonth,
   assetMonthValues,
 }: {
@@ -58,6 +59,7 @@ export function ProjectionTable({
   actuals: ActualMonth[];
   savedBudgets: SavedBudget[];
   workspaceId: string;
+  actualWorthByMonth: Record<string, number>;
   actualSavingByMonth: Record<string, number>;
   assetMonthValues: Record<string, { type: string; values: Record<string, number> }>;
 }) {
@@ -127,10 +129,10 @@ export function ProjectionTable({
               }
             />
             <Row
-              label="↳ Variance (Income + moved in − Budget)"
+              label="↳ Variance (Income − Budget)"
               values={visible.map((r) => {
                 const b = budgetMap.get(r.month)?.income_budget ?? 0;
-                const a = actualMap.get(r.month)?.income ?? 0;
+                const a = actualMap.get(r.month)?.earned_income ?? 0;
                 return b === 0 || a === 0 ? 0 : a - b;
               })}
               muted
@@ -251,7 +253,7 @@ export function ProjectionTable({
               muted
             />
             <Row
-              label="↳ Actual (Income − Expense)"
+              label="↳ Actual (in − out, moved money included)"
               values={visible.map((r) => {
                 const a = actualMap.get(r.month);
                 return a ? (a.net ?? a.income - a.expense) : 0;
@@ -272,7 +274,7 @@ export function ProjectionTable({
             />
             <Row label="Saving (forecast)" values={visible.map((r) => r.saving_balance)} />
             <Row
-              label="↳ Saving (actual, from income−expense)"
+              label="↳ Saving (actual, cash at month end)"
               values={visible.map((r) => actualSavingByMonth[r.month] ?? 0)}
               muted
             />
@@ -286,13 +288,8 @@ export function ProjectionTable({
               highlight
             />
             <Row
-              label="↳ Total (actual, replaces saving with actual)"
-              values={visible.map((r) => {
-                const actualSaving = actualSavingByMonth[r.month];
-                if (actualSaving == null) return 0;
-                // Replace the forecast saving balance with the actual one
-                return r.total_networth - r.saving_balance + actualSaving;
-              })}
+              label="↳ Total (actual, as on the dashboard)"
+              values={visible.map((r) => actualWorthByMonth[r.month] ?? 0)}
               muted
             />
             <Row
