@@ -49,7 +49,21 @@ export function buildTodos(f: Findings): Todo[] {
   const stale = f.bills.filter((b) => b.overstated > 0);
   if (owed.length > 0) {
     const late = owed.filter((b) => b.days < 0);
-    todos.push({
+    const left = owed.reduce((s, b) => s + b.left, 0);
+    const paid = stale.reduce((s, b) => s + b.overstated, 0);
+    // A big payment already made matters more than the small rest of its bill.
+    if (paid > left)
+      todos.push({
+        id: "bills",
+        title: "Mark a paid bill as paid",
+        why: `${list(stale.map((b) => b.name))}: ${full(paid)} looks paid, but still counts as debt. Check the last ${full(left)} too${late.length > 0 ? ", which may be late" : ""}.`,
+        amount: paid,
+        urgent: true,
+        href: "/bills",
+        action: "Fix it",
+      });
+    else
+      todos.push({
       id: "bills",
       title: late.length > 0 ? "Check a bill that may be late" : "Pay a bill due soon",
       why:

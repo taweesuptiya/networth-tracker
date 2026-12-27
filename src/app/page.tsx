@@ -11,6 +11,7 @@ import { AllocationChart } from "@/components/allocation-chart";
 import { FxEditor } from "@/components/fx-editor";
 import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
+import { PaidDebt } from "@/components/paid-debt";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { PhoneFold } from "@/components/phone-fold";
 import { AtAGlance } from "@/components/at-a-glance";
@@ -449,6 +450,11 @@ export default async function Home({
                   <span className="font-mono">{fmt(total - owed)}</span> after{" "}
                   <span className="font-mono">{fmt(owed)}</span> of debts
                 </Link>
+              )}
+              {owed > 0 && (
+                <Suspense>
+                  <PaidDebt workspaceId={active.id} />
+                </Suspense>
               )}
             </div>
             <div className="flex items-end justify-between gap-3 mt-2 pt-3 border-t border-ink/10">

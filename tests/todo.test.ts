@@ -47,11 +47,15 @@ test("a paid bill still counted as debt is a fix, not an emergency", () => {
   assert.equal(t.amount, 700);
 });
 
-test("late and part paid says both", () => {
-  const [t] = buildTodos({ ...none, bills: [{ ...bill, days: -8, left: 4, overstated: 96 }] });
-  assert.match(t.title, /late/);
-  assert.match(t.why, /still counts as debt/);
-  assert.equal(t.amount, 4);
+test("late and part paid says both, led by the larger part", () => {
+  const [mostly] = buildTodos({ ...none, bills: [{ ...bill, days: -8, left: 4, overstated: 96 }] });
+  assert.equal(mostly.title, "Mark a paid bill as paid");
+  assert.match(mostly.why, /96 looks paid, but still counts as debt\. Check the last 4 too, which may be late\./);
+  assert.deepEqual([mostly.amount, mostly.urgent], [96, true]);
+  const [hardly] = buildTodos({ ...none, bills: [{ ...bill, days: -8, left: 96, overstated: 4 }] });
+  assert.match(hardly.title, /late/);
+  assert.match(hardly.why, /still counts as debt/);
+  assert.equal(hardly.amount, 96);
 });
 
 test("wording follows the count", () => {
