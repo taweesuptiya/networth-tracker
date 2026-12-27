@@ -100,7 +100,7 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
             <p className="text-sm text-ink-subtle mb-6">
               {`Your budget for ${span(ahead.map((a) => a.month))}, against what you spent from ${span(months)}, after money paid back. A change here applies to every month ahead. Saving a new budget on Projection replaces it. `}
               <Link href={`/budget?ws=${active.id}`} className="underline hover:text-ink">
-                Back to Budget
+                See Budget
               </Link>
             </p>
             <section className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8">

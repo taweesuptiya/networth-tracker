@@ -15,22 +15,15 @@ export function AllocationChart({
   const total = data.reduce((s, d) => s + d.value, 0);
 
   return (
-    <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 mb-6">
-      <h2 className="text-sm font-medium text-zinc-500 mb-4">Allocation</h2>
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
+    <div className="h-64">
+      <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={data}
               dataKey="value"
               nameKey="type"
               outerRadius={90}
-              innerRadius={50}
-              label={(props: { name?: string; value?: number }) => {
-                const v = Number(props.value ?? 0);
-                const pct = total > 0 ? ((v / total) * 100).toFixed(0) : "0";
-                return `${props.name ?? ""} ${pct}%`;
-              }}
+              innerRadius={54}
             >
               {data.map((_, i) => (
                 <Cell key={i} fill={COLORS[i % COLORS.length]} />
@@ -41,10 +34,15 @@ export function AllocationChart({
                 `${Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} ${baseCurrency}`
               }
             />
-            <Legend />
+            {/* Shares sit in the legend: beside the ring they were cut off on narrow cards. */}
+            <Legend
+              formatter={(name) => {
+                const v = data.find((d) => d.type === name)?.value ?? 0;
+                return `${name} ${total > 0 ? ((v / total) * 100).toFixed(0) : 0}%`;
+              }}
+            />
           </PieChart>
-        </ResponsiveContainer>
-      </div>
+      </ResponsiveContainer>
     </div>
   );
 }

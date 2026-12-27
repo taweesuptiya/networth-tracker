@@ -64,7 +64,7 @@ export default async function NoAccountPage() {
             `${count.toLocaleString("en-US")} rows were saved without saying which card or bank account they came from. `}
           Putting them in the right account shows which statements are really missing. Amounts and categories stay the same.{" "}
           <Link href="/coverage" className="underline hover:text-ink">
-            Back to Missing statements
+            See Missing statements
           </Link>
         </p>
         <PlaceRows

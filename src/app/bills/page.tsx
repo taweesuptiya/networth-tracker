@@ -125,7 +125,7 @@ export default async function BillsPage() {
           Card and loan bills, checked against the payments saved since each balance. Marking a bill paid corrects the
           balance saved here. It doesn&apos;t send any money.{" "}
           <Link href="/debt" className="underline hover:text-ink">
-            Back to Debt &amp; Equity
+            See Debt &amp; Equity
           </Link>
         </p>
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">

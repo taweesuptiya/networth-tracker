@@ -3,13 +3,16 @@ import { byNeed, type Line } from "@/lib/brief";
 import { loadLines } from "@/lib/brief-load";
 import { PAGE_GROUPS } from "@/lib/pages";
 
-// Always on the dashboard. Anything else shows up here once it needs doing.
-// Records has its own list above, "What to fix next".
+// Always on the dashboard. Anything else shows up here once it needs doing,
+// unless "What to fix next", just above, already asks for it.
 const KEY = [
   "/why-changed", "/debt", "/reach", "/bills",
   "/income", "/spending", "/household", "/subscriptions",
   "/cash-ahead", "/savings", "/budget", "/goals",
 ];
+
+const ASKED_ABOVE = ["/bills", "/owed", "/balances", "/income", "/cash-ahead"];
+const asks = (l: Line) => l.tone === "act" && !ASKED_ABOVE.includes(l.href);
 
 const money = (l: Line) => {
   const text = Math.abs(l.value!).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -35,7 +38,7 @@ export async function AtAGlance() {
         const rows = byNeed(
           g.pages.flatMap((p) => {
             const l = byHref.get(p.href);
-            return l && (KEY.includes(p.href) || l.tone === "act") ? [{ ...l, name: p.name }] : [];
+            return l && (KEY.includes(p.href) || asks(l)) ? [{ ...l, name: p.name }] : [];
           })
         );
         return (
@@ -57,7 +60,7 @@ export async function AtAGlance() {
                       )}
                     </span>
                     <span className="block text-xs text-ink-subtle mt-1">
-                      {l.tone === "act" && <span className="text-oxblood-bright">{l.action ?? "Do this"}. </span>}
+                      {asks(l) && <span className="text-oxblood-bright">{l.action ?? "Do this"}. </span>}
                       {l.say}
                     </span>
                   </Link>

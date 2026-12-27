@@ -81,7 +81,7 @@ export default async function PeoplePage({
           some of what you sent was your own share, and cash or card payments aren&apos;t here.
           Someone whose name is written in Thai and in English may appear twice.{" "}
           <Link href="/review" className="underline hover:text-ink">
-            Back to Monthly review
+            See Monthly review
           </Link>
         </p>
 

@@ -84,7 +84,7 @@ export default async function HouseholdPage({ searchParams }: { searchParams: Pr
           Who paid into {active.name} in {year}, and whether it covered the costs there. Money sent back is taken off,
           and loan payments count in full.{" "}
           <Link href="/savings" className="underline hover:text-ink">
-            Back to Savings
+            See Savings
           </Link>
         </p>
 

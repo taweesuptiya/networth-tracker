@@ -97,7 +97,7 @@ export default async function TripPage({
           Everything the household spent between two dates. Trips above were found from payments abroad; change the dates
           if you left earlier or came back later. Housing and work costs are left out.{" "}
           <Link href="/spending" className="underline hover:text-ink">
-            Back to Spending
+            See Spending
           </Link>
         </p>
         <form className="flex flex-wrap items-end gap-3 mb-6">

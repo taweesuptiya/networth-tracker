@@ -77,7 +77,7 @@ export default async function BalancesPage() {
           These values are typed in by hand, so they only change when you change them. Check savings every two weeks, a
           home once a year, and the rest each month. Other prices update by themselves.{" "}
           <Link href="/health" className="underline hover:text-ink">
-            Back to Data health
+            See Data health
           </Link>
         </p>
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8">

@@ -107,7 +107,7 @@ export default async function PayoffPage({
           When the home loan ends if nothing changes, and what would move that date. These are
           estimates: the bank works out interest by the day and can change the rate or the payment.{" "}
           <Link href="/debt" className="underline hover:text-ink">
-            Back to Debt &amp; Equity
+            See Debt &amp; Equity
           </Link>
         </p>
         {loans.length === 0 && (

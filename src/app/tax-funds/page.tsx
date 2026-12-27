@@ -65,7 +65,7 @@ export default async function TaxFundsPage({
           Thai ESG and RMF orders saved in {year}, next to the yearly deduction limits. A record of
           what was bought, not advice on what to buy.{" "}
           <Link href="/projection" className="underline hover:text-ink">
-            Back to Projection
+            See Projection
           </Link>
         </p>
 

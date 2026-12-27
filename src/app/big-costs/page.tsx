@@ -70,7 +70,7 @@ export default async function BigCostsPage({ searchParams }: { searchParams: Pro
         <p className="text-sm text-ink-subtle mb-6 max-w-3xl">
           {`Payments of ${full(size)} ${currency} or more since ${date(s.from)}, in both workspaces. Set the same amount aside every month and they stop being a surprise. Housing, loan payments and work costs are left out. `}
           <Link href="/spending" className="underline hover:text-ink">
-            Back to Spending
+            See Spending
           </Link>
         </p>
         {s.noCategory.count > 0 && (

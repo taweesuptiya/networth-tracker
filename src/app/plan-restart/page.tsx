@@ -34,7 +34,7 @@ export default async function PlanRestartPage({
 
   const back = (
     <Link href="/projection" className="underline hover:text-ink">
-      Back to Projection
+      See Projection
     </Link>
   );
   let body = (
