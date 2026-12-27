@@ -33,6 +33,31 @@ export function onDay(month: string, day: number): string {
   const date = `${month}-${String(day).padStart(2, "0")}`;
   return date > last ? last : date;
 }
+// Pay often lands a set number of weekdays before the month ends, so its date
+// moves: 29 Sept, 29 Oct, 27 Nov. When the newest three payments agree on that
+// number, this is it. Null when they don't, or came on the same date.
+// Public holidays aren't known here, so pay can come a day or so earlier.
+const MONTH_END_WEEKDAYS = 4;
+const isWeekday = (date: string) => new Date(time(date)).getUTCDay() % 6 !== 0;
+export function weekdaysFromEnd(dates: string[]): number | null {
+  const newest = dates.map((d) => d.slice(0, 10)).sort().slice(-PAY_MONTHS);
+  if (newest.length < PAY_MONTHS || !newest.every(isWeekday) || new Set(newest.map((d) => d.slice(8))).size === 1) return null;
+  const after = newest.map((d) => {
+    let n = 0;
+    for (let next = addDays(d, 1); next.slice(0, 7) === d.slice(0, 7); next = addDays(next, 1)) n += Number(isWeekday(next));
+    return n;
+  });
+  return new Set(after).size === 1 && after[0] <= MONTH_END_WEEKDAYS ? after[0] : null;
+}
+export function payDate(month: string, pay: { day: number; fromEnd: number | null }): string {
+  if (pay.fromEnd == null) return onDay(month, pay.day);
+  let date = monthEnd(month);
+  for (let left = pay.fromEnd; ; date = addDays(date, -1)) {
+    if (!isWeekday(date)) continue;
+    if (left === 0) return date;
+    left -= 1;
+  }
+}
 // The day the saved cash is from: when most of the money was last checked. An
 // older balance than this says too little, so it counts from this many days ago.
 export const OLD_CASH_DAYS = 31;
@@ -60,7 +85,7 @@ function median(list: number[]): number {
 // can come weeks after payday, so the newest full month may still be missing:
 // `missing` names it. Two missing months means the pay has stopped, unless
 // hardly anything else is saved for them either.
-export type Pay = { category: string; amount: number; day: number; missing: string | null };
+export type Pay = { category: string; amount: number; day: number; fromEnd: number | null; missing: string | null };
 export function regularPay(transactions: FlowTx[], today: string): Pay[] {
   const lastFull = nextMonth(today.slice(0, 7), -1);
   const newest = lastRecorded(transactions, today);
@@ -113,32 +138,35 @@ function sameSums(transactions: FlowTx[], today: string): Pay[] {
     found.set(name, [...(found.get(name) ?? []), t]);
   }
   return [...found].flatMap(([category, rows]) => {
-    const last = rows.map((t) => t.occurred_at.slice(0, 10)).sort()[rows.length - 1];
+    const dates = rows.map((t) => t.occurred_at.slice(0, 10)).sort();
+    const last = dates[rows.length - 1];
     if (rows.length < SAME_SUM_TIMES || last.slice(0, 7) < nextMonth(thisMonth, -LATE_MONTHS)) return [];
-    return [{ category, amount: Number(rows[0].amount), day: Number(last.slice(8)), missing: null }];
+    return [{ category, amount: Number(rows[0].amount), day: Number(last.slice(8)), fromEnd: weekdaysFromEnd(dates), missing: null }];
   });
 }
 
 // Income in each of the three months up to `last`.
 function payIn(transactions: FlowTx[], last: string): Omit<Pay, "missing">[] {
   const months = Array.from({ length: PAY_MONTHS }, (_, i) => nextMonth(last, -i));
-  const byCategory = new Map<string, { totals: Map<string, number>; last: string; biggest: number }>();
+  const byCategory = new Map<string, { totals: Map<string, number>; main: Map<string, FlowTx> }>();
   for (const t of transactions) {
     const category = t.category?.trim();
     const month = t.occurred_at.slice(0, 7);
     if (t.tx_type !== "income" || !category || !months.includes(month)) continue;
-    const c = byCategory.get(category) ?? { totals: new Map(), last: "", biggest: 0 };
+    const c = byCategory.get(category) ?? { totals: new Map(), main: new Map() };
     byCategory.set(category, c);
     c.totals.set(month, (c.totals.get(month) ?? 0) + Number(t.amount));
-    // The day of the main payment in the newest month.
-    if (month > c.last.slice(0, 7) || (month === c.last.slice(0, 7) && Number(t.amount) > c.biggest)) {
-      c.last = t.occurred_at.slice(0, 10);
-      c.biggest = Number(t.amount);
-    }
+    // The main payment of each month says which day pay comes.
+    if (Number(t.amount) > Number(c.main.get(month)?.amount ?? 0)) c.main.set(month, t);
   }
   return [...byCategory]
     .filter(([, c]) => c.totals.size === PAY_MONTHS)
-    .map(([category, c]) => ({ category, amount: Math.min(...c.totals.values()), day: Number(c.last.slice(8, 10)) }));
+    .map(([category, c]) => ({
+      category,
+      amount: Math.min(...c.totals.values()),
+      day: Number(c.main.get(last)?.occurred_at.slice(8, 10) ?? 1),
+      fromEnd: weekdaysFromEnd([...c.main.values()].map((t) => t.occurred_at)),
+    }));
 }
 
 // The middle month's spending, after money paid back. Rows with no category
@@ -225,7 +253,7 @@ export function expectedEvents(input: {
       const got = transactions.find(
         (t) => isPay(t, p.category) && t.occurred_at.slice(0, 7) === month && Number(t.amount) >= p.amount * 0.5
       );
-      const date = got ? got.occurred_at.slice(0, 10) : onDay(month, p.day);
+      const date = got ? got.occurred_at.slice(0, 10) : payDate(month, p);
       if (date > asOf) events.push({ date, label: p.category, amount: got ? Number(got.amount) : p.amount, ...(got && { saved: true }) });
     }
   }

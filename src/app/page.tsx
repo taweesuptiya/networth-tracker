@@ -30,6 +30,7 @@ import { aggregateMonthly } from "@/lib/tx-rules";
 import { GoalTracker, type Goal, type AssetSummary } from "@/components/goal-tracker";
 import { PortfolioHistoryChart } from "@/components/portfolio-history-chart";
 import { CashflowCalendar } from "@/components/cashflow-calendar";
+import { payDate, weekdaysFromEnd } from "@/lib/cash-ahead";
 import { projectRecurring } from "@/lib/recurring";
 import { planGoals } from "@/lib/goal-plan";
 import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
@@ -376,7 +377,10 @@ export default async function Home({
       .order("id")
       .range(from, to)
   );
-  const projectedItems = projectRecurring(recentTxs, todayIso);
+  const projectedItems = projectRecurring(recentTxs, todayIso, (dates, month) => {
+    const fromEnd = weekdaysFromEnd(dates);
+    return fromEnd == null ? null : payDate(month, { day: 1, fromEnd });
+  });
 
   // Current month metrics
   const currentMonth = currentMonthKey;

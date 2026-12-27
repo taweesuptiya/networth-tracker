@@ -15,7 +15,7 @@ import {
   expectedEvents,
   monthEnd,
   nextMonth,
-  onDay,
+  payDate,
   project,
   regularPay,
   usualSpending,
@@ -89,7 +89,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
   });
   const events = expectedEvents({ transactions, bills, today, asOf, until });
   // Pay due before the balance was saved is already in it.
-  const latePay = regularPay(transactions, today).filter((x) => x.missing && onDay(x.missing, x.day) > asOf);
+  const latePay = regularPay(transactions, today).filter((x) => x.missing && payDate(x.missing, x) > asOf);
 
   const usual = usualSpending(transactions, today);
   const typed = Number((await searchParams).spend);

@@ -30,8 +30,12 @@ function daysIn(month: string) {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-/** today: YYYY-MM-DD. */
-export function projectRecurring(txs: RecurringTx[], today: string): ProjectedItem[] {
+/** today: YYYY-MM-DD. `payOn` gives the date money in is expected, when it follows the end of the month. */
+export function projectRecurring(
+  txs: RecurringTx[],
+  today: string,
+  payOn?: (dates: string[], month: string) => string | null
+): ProjectedItem[] {
   const groups = new Map<string, RecurringTx[]>();
   for (const t of txs) {
     if (SKIP_TYPES.has(t.tx_type)) continue;
@@ -69,7 +73,8 @@ export function projectRecurring(txs: RecurringTx[], today: string): ProjectedIt
     const day = [...dayCount].sort((a, b) => b[1] - a[1])[0][0];
 
     for (const month of months.has(thisMonth) ? [nextMonth] : [thisMonth, nextMonth]) {
-      const likelyDay = Math.min(day, daysIn(month));
+      const payday = latest.direction === "credit" ? payOn?.(rows.map((r) => r.occurred_at), month) : null;
+      const likelyDay = payday ? Number(payday.slice(8, 10)) : Math.min(day, daysIn(month));
       result.push({
         key,
         description: latest.description ?? "",

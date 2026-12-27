@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cashDate, daysEarly, expectedEvents, onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
+import { cashDate, daysEarly, expectedEvents, onDay, payDate, project, regularPay, usualSpending, weekdaysFromEnd, type FlowTx } from "../src/lib/cash-ahead.ts";
 
 const today = "2026-12-26";
 const tx = (occurred_at: string, amount: number, o: Partial<FlowTx> = {}): FlowTx => ({
@@ -16,18 +16,18 @@ const pay = (d: string, amount: number, category: string | null = "Salary") => t
 
 test("pay must arrive in each of the last three full months, and counts at the lowest", () => {
   const rows = [pay("2026-09-29", 100), pay("2026-10-29", 120), pay("2026-11-02", 5), pay("2026-11-27", 110), pay("2026-12-20", 999)];
-  assert.deepEqual(regularPay(rows, today), [{ category: "Salary", amount: 100, day: 27, missing: null }]);
+  assert.deepEqual(regularPay(rows, today), [{ category: "Salary", amount: 100, day: 27, fromEnd: 1, missing: null }]);
   assert.deepEqual(regularPay(rows.slice(1), today), []);
   assert.deepEqual(regularPay([pay("2026-09-29", 1, null), pay("2026-10-29", 1, null), pay("2026-11-29", 1, null)], today), []);
 });
 
 test("pay still counts when only the newest month is not saved yet", () => {
   const rows = [pay("2026-09-29", 100), pay("2026-10-29", 120), pay("2026-11-27", 110)];
-  assert.deepEqual(regularPay(rows, "2027-01-03"), [{ category: "Salary", amount: 100, day: 27, missing: "2026-12" }]);
+  assert.deepEqual(regularPay(rows, "2027-01-03"), [{ category: "Salary", amount: 100, day: 27, fromEnd: 1, missing: "2026-12" }]);
   // Two months with other records but no pay: it has stopped.
   assert.deepEqual(regularPay([...rows, tx("2026-12-10", 1), tx("2027-01-10", 1)], "2027-02-03"), []);
   // Two months with nothing saved at all: only the statements are missing.
-  assert.deepEqual(regularPay(rows, "2027-02-03"), [{ category: "Salary", amount: 100, day: 27, missing: "2026-12" }]);
+  assert.deepEqual(regularPay(rows, "2027-02-03"), [{ category: "Salary", amount: 100, day: 27, fromEnd: 1, missing: "2026-12" }]);
   assert.deepEqual(regularPay(rows, "2027-04-03"), []);
   assert.deepEqual(regularPay([rows[0], rows[2], pay("2026-08-29", 9)], "2027-01-03"), []);
   assert.equal(regularPay([...rows, pay("2026-12-29", 90)], "2027-01-03")[0].amount, 90);
@@ -106,7 +106,7 @@ test("the same sum with no name counts as pay after four times, until it stops",
     ...["2026-08-03", "2026-08-28", "2026-09-29", "2026-10-29"].map((d) => pay(d, 8000, null)),
     ...["2026-08-10", "2026-09-10", "2026-10-10", "2026-11-10"].map((d, i) => pay(d, 1500 + i, null)),
   ];
-  const found = [{ category: "8,000 a month, no name saved", amount: 8000, day: 29, missing: null }];
+  const found = [{ category: "8,000 a month, no name saved", amount: 8000, day: 29, fromEnd: 1, missing: null }];
   assert.deepEqual(regularPay(rows, today), found);
   assert.deepEqual(regularPay(rows, "2027-01-05"), found);
   assert.deepEqual(regularPay(rows, "2027-02-05"), []);
@@ -168,4 +168,15 @@ test("a loan counts on the day it usually leaves the bank, not the due date", ()
   assert.deepEqual(dates("2027-01-02"), ["2027-01-04", "2027-01-31"]);
   assert.deepEqual(dates(today, []), ["2027-01-04"]);
   assert.equal(daysEarly([paid("2026-10-20"), paid("2026-11-20")], loan, today), 0);
+});
+
+test("pay that follows the end of the month moves with the weekends", () => {
+  const fromEnd = weekdaysFromEnd(["2026-09-29", "2026-10-29", "2026-11-27"]);
+  assert.equal(fromEnd, 1);
+  const on = (month: string) => payDate(month, { day: 27, fromEnd });
+  assert.deepEqual(["2026-12", "2027-01", "2027-02"].map(on), ["2026-12-30", "2027-01-28", "2027-02-25"]);
+  assert.equal(weekdaysFromEnd(["2026-09-29", "2026-10-29", "2026-11-26"]), null); // no pattern
+  assert.equal(weekdaysFromEnd(["2026-10-29", "2026-11-27"]), null); // too few
+  assert.equal(weekdaysFromEnd(["2026-09-25", "2026-10-25", "2026-11-25"]), null); // a fixed date
+  assert.equal(payDate("2027-02", { day: 30, fromEnd: null }), "2027-02-28");
 });
