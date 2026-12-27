@@ -231,6 +231,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: before publishing an alarm, list what the estimate leaves out and check whether any of it is regular.
 - r116-range (on r115, so the newest combined preview): Goals, Savings and Money within reach give a second figure for money going out without the spending that has no category, because it can be card bills counted twice and it flips short into left over. The Savings line says so too. Recomputed separately, PASS.
 - Lesson: when the same idea (money out a month) appears on several pages, compare the numbers and explain the gap.
+- r117-match (on r116, so the newest combined preview): an upload with no account is suggested for the card whose bill a stretch of its days adds up to, to the last satang, within 45 days before the payment. Goals, Savings and Money within reach no longer treat a confirmed bill whose purchases aren't saved as possibly counted twice. Recomputed separately, PASS.
+- Correction to r116: its best case was too good, because some of those payments are confirmed bills and the only record of that spending.
+- Lesson: check a what-if against what the app already knows about each row.
 
 ## Backlog
 
