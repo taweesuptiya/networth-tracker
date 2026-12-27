@@ -20,9 +20,11 @@ const fmt = (n: number) =>
 export function NetworthChart({
   rows,
   actuals,
+  title = "Total Net Worth (projected)",
 }: {
   rows: MonthRow[];
   actuals?: { month: string; total: number }[];
+  title?: string;
 }) {
   const data = rows.map((r) => {
     const a = actuals?.find((x) => x.month === r.month);
@@ -34,7 +36,7 @@ export function NetworthChart({
   });
   return (
     <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 mb-6">
-      <h2 className="text-sm font-medium text-zinc-500 mb-4">Total Net Worth (projected)</h2>
+      <h2 className="text-sm font-medium text-zinc-500 mb-4">{title}</h2>
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data}>

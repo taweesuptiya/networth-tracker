@@ -11,6 +11,7 @@ import {
   type ExpenseLine,
   type ScheduleEntry,
 } from "@/lib/projection";
+import { fromToday, outOfDate, worthNow, type HouseholdNow } from "@/lib/marriage-plan";
 import { saveProjectionConfig, saveAsBudget, clearBudget } from "@/app/actions/projection";
 
 const fmt = (n: number) =>
@@ -508,6 +509,9 @@ function MarriageProjectionTable({
             <Row label="Condo value (forecast)" values={visible.map((r) => r.condo_value)} />
             <Row label="Condo loan (forecast)" values={visible.map((r) => r.condo_loan)} />
             <Row label="Equity (forecast)" values={visible.map((r) => r.equity)} />
+            {visible.some((r) => r.other !== 0) && (
+              <Row label="Investments and other (held flat)" values={visible.map((r) => r.other)} />
+            )}
 
             {/* Total networth */}
             <Row
@@ -517,7 +521,7 @@ function MarriageProjectionTable({
               highlight
             />
             <Row
-              label="↳ Total (actual before debts, as on the dashboard)"
+              label="↳ Total (actual, after debts)"
               values={visible.map((r) => actualWorthByMonth[r.month] ?? 0)}
               muted
             />
@@ -562,6 +566,8 @@ export function MarriageProjectionClient({
   savedBudgets: initialBudgets,
   actualWorthByMonth,
   actualSavingByMonth,
+  now,
+  thisMonth,
 }: {
   workspaceId: string;
   initialConfig: MarriageProjectionConfig | null;
@@ -570,6 +576,8 @@ export function MarriageProjectionClient({
   /** Really held at each month end, worked back from today where no balance is saved */
   actualWorthByMonth: Record<string, number>;
   actualSavingByMonth: Record<string, number>;
+  now: HouseholdNow;
+  thisMonth: string;
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<MarriageProjectionConfig>(
@@ -580,6 +588,15 @@ export function MarriageProjectionClient({
   const [msg, setMsg] = useState<string | null>(null);
 
   const rows = useMemo(() => projectMarriage(cfg), [cfg]);
+  // The plan as saved, and the one before it so a save can be undone.
+  const [saved, setSaved] = useState<MarriageProjectionConfig>(cfg);
+  const [before, setBefore] = useState<MarriageProjectionConfig | null>(null);
+  const real = worthNow(now);
+  const planned =
+    rows.find((r) => r.month === thisMonth)?.total_networth ??
+    cfg.starting.savings + cfg.starting.condo_value - cfg.starting.condo_loan + (cfg.starting.other ?? 0);
+  const drifted = outOfDate(planned, real);
+  const unsaved = cfg !== saved;
 
   function update(fn: (c: MarriageProjectionConfig) => MarriageProjectionConfig) {
     setCfg((c) => fn(c));
@@ -612,17 +629,23 @@ export function MarriageProjectionClient({
     }));
   }
 
-  function onSave() {
+  function save(next: MarriageProjectionConfig, undoTo: MarriageProjectionConfig | null, said: string) {
     setMsg(null);
     startTransition(async () => {
-      const res = await saveProjectionConfig(workspaceId, cfg);
+      const res = await saveProjectionConfig(workspaceId, next);
       if (res.error) setMsg(`Error: ${res.error}`);
       else {
-        setMsg("Saved ✓");
+        setCfg(next);
+        setSaved(next);
+        setBefore(undoTo);
+        setMsg(said);
         router.refresh();
       }
     });
   }
+
+  const onSave = () =>
+    save(cfg, saved, budgets.length > 0 ? "Saved ✓ Your budget and its targets stay as they were until you save this as budget." : "Saved ✓");
 
   function onSaveBudget() {
     setMsg(null);
@@ -660,6 +683,50 @@ export function MarriageProjectionClient({
 
   return (
     <>
+      {(drifted || unsaved || before) && (
+        <div role="status" className="card-surface rounded-2xl p-4 mb-4 text-sm">
+          <p>
+            {drifted
+              ? `This plan says you own ${fmt(planned)} THB after debts. Your records say ${fmt(real)}. `
+              : unsaved
+                ? `This is a preview, and nothing is saved yet. It ends at ${fmt(rows[rows.length - 1].total_networth)} THB after debts in ${rows[rows.length - 1].month}. `
+                : "Your new plan is saved. "}
+            {drifted &&
+              `The home is ${fmt(now.condo_value)} with ${fmt(now.condo_loan)} owed, plus ${fmt(now.savings)} in cash and ${fmt(now.other)} in investments and other things.`}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 mt-3">
+            {drifted && (
+              <button
+                onClick={() => update((c) => fromToday(c, now))}
+                disabled={pending}
+                className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 disabled:opacity-50"
+              >
+                Try today&apos;s figures
+              </button>
+            )}
+            {unsaved && (
+              <>
+                <button
+                  onClick={onSave}
+                  disabled={pending}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-zinc-100 dark:text-zinc-900 disabled:opacity-50"
+                >
+                  {pending ? "Saving..." : "Save projection"}
+                </button>
+                <button onClick={() => update(() => saved)} disabled={pending} className="underline hover:text-ink">
+                  Go back to the saved plan
+                </button>
+              </>
+            )}
+            {!unsaved && before && (
+              <button onClick={() => save(before, null, "Undone ✓")} disabled={pending} className="underline hover:text-ink">
+                Undo
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Budget actions bar */}
       <div className="flex flex-wrap items-center gap-3 mb-4 text-xs">
         <button
@@ -741,6 +808,16 @@ export function MarriageProjectionClient({
                 }
               />
             </label>
+            <label className="flex justify-between items-center gap-2">
+              Condo loan
+              <NumInput
+                value={Number(((cfg.growth.loan_annual ?? 0) * 100).toFixed(4))}
+                step="0.01"
+                onChange={(n) =>
+                  update((c) => ({ ...c, growth: { ...c.growth, loan_annual: n / 100 } }))
+                }
+              />
+            </label>
           </div>
 
           {/* Starting balances */}
@@ -771,6 +848,13 @@ export function MarriageProjectionClient({
                 onChange={(n) =>
                   update((c) => ({ ...c, starting: { ...c.starting, condo_loan: n } }))
                 }
+              />
+            </label>
+            <label className="flex justify-between items-center gap-2">
+              Investments and other, less other debts
+              <NumInput
+                value={cfg.starting.other ?? 0}
+                onChange={(n) => update((c) => ({ ...c, starting: { ...c.starting, other: n } }))}
               />
             </label>
           </div>

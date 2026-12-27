@@ -223,10 +223,12 @@ export type MarriageProjectionConfig = {
     savings: number;
     condo_value: number;
     condo_loan: number;
+    other?: number; // investments and money owed to you, less other debts; held flat
   };
   growth: {
     savings_annual: number;
     condo_annual: number;
+    loan_annual?: number; // with this, the Mortgage line pays the loan down
   };
   income_lines: ExpenseLine[]; // e.g. Transfer from Personal, Transfer from Jane, Rental
   expense_lines: ExpenseLine[]; // Mortgage, Utilities, Household, Renovation
@@ -243,6 +245,7 @@ export type MarriageMonthRow = {
   condo_value: number;
   condo_loan: number;
   equity: number;
+  other: number;
   total_networth: number;
 };
 
@@ -250,7 +253,9 @@ export function projectMarriage(config: MarriageProjectionConfig): MarriageMonth
   const rows: MarriageMonthRow[] = [];
   let savings = config.starting.savings;
   let condo = config.starting.condo_value;
-  const loan = config.starting.condo_loan;
+  let loan = config.starting.condo_loan;
+  const other = config.starting.other ?? 0;
+  const loanMonthly = config.growth.loan_annual == null ? null : config.growth.loan_annual / 12;
   let cur = config.start_month;
 
   const savingsMonthly = (config.growth.savings_annual ?? 0) / 12;
@@ -272,8 +277,12 @@ export function projectMarriage(config: MarriageProjectionConfig): MarriageMonth
     const net_cash_save = total_income - expenses;
     savings = savings * (1 + savingsMonthly) + net_cash_save;
     condo = condo * (1 + condoMonthly);
+    if (loanMonthly != null) {
+      const paid = expense_breakdown.filter((e) => /mortgage|home loan/i.test(e.label)).reduce((s, e) => s + e.amount, 0);
+      if (paid > 0) loan = Math.max(0, loan * (1 + loanMonthly) - paid);
+    }
     const equity = condo - loan;
-    const total_networth = savings + equity;
+    const total_networth = savings + equity + other;
 
     rows.push({
       month: cur,
@@ -286,6 +295,7 @@ export function projectMarriage(config: MarriageProjectionConfig): MarriageMonth
       condo_value: condo,
       condo_loan: loan,
       equity,
+      other,
       total_networth,
     });
 

@@ -10,6 +10,7 @@ export function DashboardCharts({
   actuals,
   savedBudgets,
   actualNetworth,
+  chartTitle,
 }: {
   rows: MonthRow[];
   actuals: {
@@ -20,10 +21,11 @@ export function DashboardCharts({
   }[];
   savedBudgets: SavedBudget[];
   actualNetworth: { month: string; total: number }[];
+  chartTitle?: string;
 }) {
   return (
     <>
-      <NetworthChart rows={rows} actuals={actualNetworth} />
+      <NetworthChart rows={rows} actuals={actualNetworth} title={chartTitle} />
       <MonthlyBreakdownChart rows={rows} actuals={actuals} savedBudgets={savedBudgets} />
     </>
   );

@@ -11,7 +11,9 @@ import type { SavedBudget } from "@/components/projection-table";
 import type { SavedBudgetMarriage } from "@/components/marriage-projection-client";
 import { isMarriageConfig, type ProjectionConfig } from "@/lib/projection";
 import { convertCurrency, valueInBase } from "@/lib/money";
-import { actualWorth, cashByMonth } from "@/lib/actual-worth";
+import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
+import { householdNow } from "@/lib/marriage-plan";
+import { startMonth } from "@/lib/plan-restart";
 import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 
 export default async function ProjectionPage({
@@ -185,6 +187,30 @@ export default async function ProjectionPage({
       gross_expense_by_category: Object.fromEntries(m.gross_expense_by_category),
       reimbursement_by_category: Object.fromEntries(m.reimbursement_by_category),
     }));
+    const { data: debtRows, error: debtRowsError } = await supabase
+      .from("debts")
+      .select("debt_type, balance, interest_rate")
+      .eq("workspace_id", active.id)
+      .eq("is_active", true);
+    if (debtRowsError) throw new Error(`Could not load your debts: ${debtRowsError.message}`);
+    const debts = (debtRows ?? []).map((d) => ({
+      debt_type: String(d.debt_type),
+      balance: Number(d.balance),
+      interest_rate: d.interest_rate == null ? null : Number(d.interest_rate),
+    }));
+    const owed = debts.reduce((s, d) => s + d.balance, 0);
+    const now = householdNow(
+      startMonth(today),
+      (assetsData ?? []).map((a) => ({
+        type: String((a as { type?: string }).type),
+        value: valueInBase(a, active.base_currency, usdToThb),
+      })),
+      debts
+    );
+    // The plan counts the home after its loan, so its real figure does too.
+    const afterDebts = Object.fromEntries(
+      Object.entries(worthByMonth(totals, netWorthNow, dailyByMonth, true)).map(([m, v]) => [m, v - owedAt(m, owed, monthly)])
+    );
     const savedBudgets: SavedBudgetMarriage[] = (budgetRows ?? []).map((b) => ({
       month: String(b.month).slice(0, 7),
       income_budget: Number(b.income_budget),
@@ -210,7 +236,9 @@ export default async function ProjectionPage({
             initialConfig={config}
             actuals={actuals}
             savedBudgets={savedBudgets}
-            actualWorthByMonth={worthByMonth(totals, netWorthNow, dailyByMonth, true)}
+            actualWorthByMonth={afterDebts}
+            now={now}
+            thisMonth={today.slice(0, 7)}
             actualSavingByMonth={worthByMonth(cash, actualSavingsBalance, new Map(), true)}
           />
         </main>

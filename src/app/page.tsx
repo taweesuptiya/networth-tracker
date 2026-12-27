@@ -13,7 +13,8 @@ import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { AtAGlance } from "@/components/at-a-glance";
-import { actualWorth, cashByMonth } from "@/lib/actual-worth";
+import { outOfDate } from "@/lib/marriage-plan";
+import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
 import { monthsKept } from "@/lib/month-kept";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
@@ -253,6 +254,8 @@ export default async function Home({
   const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const currentMonthKey = todayIso.slice(0, 7);
   const chartRows = withPastYear(rows, currentMonthKey);
+  // Marriage's plan counts the home after its loan, so the real line does too.
+  const afterDebts = isMarriageConfig(config);
   const actualNetworth = actualWorth({
     months: chartRows.map((r) => r.month),
     current: currentMonthKey,
@@ -260,7 +263,9 @@ export default async function Home({
     saved: investmentByMonth,
     daily: dailyByMonth,
     cash: cashByMonth(monthly),
-  });
+  }).map((w) => (afterDebts ? { ...w, total: w.total - owedAt(w.month, owed, monthly) } : w));
+  const planNow = rows.find((r) => r.month === currentMonthKey)?.total_networth;
+  const planDrifted = afterDebts && planNow != null && outOfDate(planNow, total - owed);
 
   // Tax funds really bought this year (personal workspace only)
   const taxYear = Number(todayIso.slice(0, 4));
@@ -282,7 +287,7 @@ export default async function Home({
     prevNw = r.total_networth;
   }
   const upcomingMilestones = nwSteps
-    .filter((tgt) => tgt > total)
+    .filter((tgt) => tgt > (afterDebts ? total - owed : total))
     .map((tgt) => ({ amount: tgt, month: milestoneReachMonth.get(tgt) ?? null }))
     .filter((m) => m.month !== null)
     .slice(0, 4) as { amount: number; month: string }[];
@@ -520,7 +525,16 @@ export default async function Home({
         {/* MIDDLE ROW: Charts (2/3) + Allocation and cash flow (1/3) */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
           <div className="lg:col-span-2">
+            {planDrifted && (
+              <p className="text-sm mb-3">
+                {`The plan below says ${fmt(planNow)} ${baseCurrency} after debts, and you own ${fmt(total - owed)}. `}
+                <Link href={`/projection?ws=${active.id}`} className="underline hover:text-ink">
+                  Bring it up to date
+                </Link>
+              </p>
+            )}
             <DashboardCharts
+              chartTitle={afterDebts ? "Net worth after debts, planned and actual" : undefined}
               rows={chartRows}
               actuals={actuals}
               savedBudgets={savedBudgets}
