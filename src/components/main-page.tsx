@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { BriefLines, type Row } from "@/components/brief-lines";
+import { LateMonthNote } from "@/components/late-month-note";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { byNeed } from "@/lib/brief";
 import { loadLines } from "@/lib/brief-load";
@@ -14,6 +15,9 @@ const EVERYDAY = [
   { href: "/statements", label: "Upload a statement" },
   { href: "/transactions", label: "Find a transaction" },
 ];
+
+// Their answers lean on a full month of spending.
+const NEEDS_FULL_MONTH = ["/money", "/ahead"];
 
 // One of the four main pages: the answer to every question in its group, what
 // needs doing first, then the tools that have nothing to report by themselves.
@@ -47,6 +51,11 @@ export async function MainPage({ href }: { href: string }) {
         {href === "/records" && (
           <Suspense fallback={<TodoListLoading />}>
             <TodoList />
+          </Suspense>
+        )}
+        {NEEDS_FULL_MONTH.includes(href) && (
+          <Suspense>
+            <LateMonthNote today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date())} />
           </Suspense>
         )}
         <Suspense fallback={<p className="text-sm text-ink-subtle">Working out the answers…</p>}>

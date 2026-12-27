@@ -13,6 +13,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { AtAGlance } from "@/components/at-a-glance";
+import { LateMonthNote } from "@/components/late-month-note";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import type { SavedBudget } from "@/components/projection-table";
 import { valueInBase, convertCurrency, formatMoney } from "@/lib/money";
@@ -237,7 +238,9 @@ export default async function Home({
   }
 
   const actualsByMonth = new Map(actuals.map((a) => [a.month, a]));
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
+  // The day in Thailand: before 7am there, UTC is still on yesterday.
+  const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const currentMonthKey = todayIso.slice(0, 7);
   const actualNetworth: { month: string; total: number }[] = [];
 
   // Walk months from oldest to newest among rows that have either a snapshot or actual cash flow
@@ -280,7 +283,7 @@ export default async function Home({
   }
 
   // Tax funds really bought this year (personal workspace only)
-  const taxYear = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date()).slice(0, 4));
+  const taxYear = Number(todayIso.slice(0, 4));
   const taxFunds = isMarriageConfig(config) ? null : await loadTaxFunds(supabase, taxYear);
 
   // Net worth milestones — find upcoming round-number targets from the forecast
@@ -306,7 +309,7 @@ export default async function Home({
 
   // Change since last month's snapshot. Only shown when that snapshot covers
   // every holding; a partial one would look like a huge jump.
-  const prevMonthKey = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1))
+  const prevMonthKey = new Date(Date.UTC(Number(todayIso.slice(0, 4)), Number(todayIso.slice(5, 7)) - 2, 1))
     .toISOString()
     .slice(0, 7);
   const prevMonthAssets = new Set(
@@ -347,7 +350,7 @@ export default async function Home({
       balances: new Map(assetSummaries.map((a) => [a.id, a.value])),
       netWorth: new Map(),
       keep: 0,
-      today: new Date().toISOString().slice(0, 10),
+      today: todayIso,
     }).goals.map((g) => [g.goal.id, g.saved])
   );
 
@@ -360,7 +363,6 @@ export default async function Home({
       : 0;
 
   // Cash flow card — monthly bills and income projected from the last 90 days
-  const todayIso = new Date().toISOString().slice(0, 10);
   const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
@@ -377,18 +379,20 @@ export default async function Home({
   const projectedItems = projectRecurring(recentTxs, todayIso);
 
   // Current month metrics
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = currentMonthKey;
   const thisMonth = actuals.find((a) => a.month === currentMonth);
   const thisIncome = thisMonth?.income ?? 0;
   const thisExpense = thisMonth?.expense ?? 0;
   const thisNet = thisMonth?.net ?? thisIncome - thisExpense;
 
   const dateString = new Date().toLocaleDateString("en-GB", {
+    timeZone: "Asia/Bangkok",
     day: "2-digit",
     month: "long",
     year: "numeric",
   });
   const monthLabel = new Date().toLocaleDateString("en-GB", {
+    timeZone: "Asia/Bangkok",
     month: "long",
     year: "numeric",
   });
@@ -516,6 +520,7 @@ export default async function Home({
         </Suspense>
 
         <Suspense fallback={<p className="text-sm text-ink-subtle mb-6">Working out the answers…</p>}>
+          <LateMonthNote today={todayIso} />
           <AtAGlance />
         </Suspense>
 
@@ -627,8 +632,8 @@ export default async function Home({
               {upcomingMilestones.map(({ amount, month }) => {
                 const [y, mo] = month.split("-").map(Number);
                 const monthsAway =
-                  (y - new Date().getFullYear()) * 12 +
-                  (mo - (new Date().getMonth() + 1));
+                  (y - Number(todayIso.slice(0, 4))) * 12 +
+                  (mo - Number(todayIso.slice(5, 7)));
                 const pct = Math.min(100, (total / amount) * 100);
                 const label = new Date(month + "-01").toLocaleDateString("en-GB", {
                   month: "short",

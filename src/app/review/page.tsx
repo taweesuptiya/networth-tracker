@@ -245,7 +245,7 @@ export default async function ReviewPage({
     null
   );
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = thisMonth;
 
   // Fallback for actual NW per month when no snapshot exists:
   // walk backward from today's live total and subtract the net cash flow of months after m.
