@@ -191,6 +191,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r91-lists (on r90, so the newest combined preview): eight long pages show their first rows with a Show all button (`first-rows.tsx`). Hidden rows stay on the page, and a bulk button opens the whole list before it asks. All 47 pages checked at phone width: none scrolls sideways, PASS.
 - r92-fit (on r91, so the newest combined preview): the dashboard's empty columns now hold Cash flow, Tax funds, Milestones and Goals, so it is shorter again. In December the tax fund lines say how many days the tax year has left. "No goals saved" is said once, PASS.
 - r93-cash (on r92, so the newest combined preview): the dashboard's Cash flow card counted two similar paybacks as monthly income, which Cash ahead never did. Paybacks are now left out, and the card links to Cash ahead, PASS. Lesson: when two places forecast the same thing, compare their rows, not only their totals.
+- r94-month (on r93, so the newest combined preview): the dashboard and Monthly review disagreed on the running month, because the review cards skipped money sent to another workspace, and both let borrowed money pass as income and savings. `month-kept.ts` now holds one rule, and money moved in or out is shown on its own line. Every month matched separate sums from the raw rows, PASS.
 
 ## Backlog
 
