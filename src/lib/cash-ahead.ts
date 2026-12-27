@@ -69,7 +69,7 @@ export function regularPay(transactions: FlowTx[], today: string): Pay[] {
   const late = payIn(transactions, nextMonth(newest, -1))
     .filter((p) => !transactions.some((t) => isPay(t, p.category) && t.occurred_at.slice(0, 7) === newest))
     .map((p) => ({ ...p, missing: newest }));
-  return [...onTime, ...late].sort((a, b) => b.amount - a.amount);
+  return [...onTime, ...late, ...sameSums(transactions, today)].sort((a, b) => b.amount - a.amount);
 }
 
 // The newest full month with records: one with under a quarter of the usual
@@ -90,7 +90,34 @@ export function lastRecorded(transactions: { occurred_at: string }[], today: str
   return lastFull;
 }
 
-const isPay = (t: FlowTx, category: string) => t.tx_type === "income" && t.category?.trim() === category;
+// What a payment is known by: its category or, when none is saved, its exact
+// amount, as the same sum every month is most likely the same person.
+const SAME_SUM_FROM = 1000;
+function payName(t: FlowTx): string | null {
+  if (t.tx_type !== "income") return null;
+  const amount = Number(t.amount);
+  return t.category?.trim() || (amount >= SAME_SUM_FROM ? `${amount.toLocaleString("en-US")} a month, no name saved` : null);
+}
+const isPay = (t: FlowTx, name: string) => payName(t) === name;
+
+// The same sum with no name, at least four times in the last six full months
+// and still coming in the last three. A month may be missed or paid late.
+export const SAME_SUM_TIMES = 4;
+function sameSums(transactions: FlowTx[], today: string): Pay[] {
+  const thisMonth = today.slice(0, 7);
+  const found = new Map<string, FlowTx[]>();
+  for (const t of transactions) {
+    const name = payName(t);
+    const month = t.occurred_at.slice(0, 7);
+    if (!name || t.category?.trim() || month >= thisMonth || month < nextMonth(thisMonth, -SPEND_MONTHS)) continue;
+    found.set(name, [...(found.get(name) ?? []), t]);
+  }
+  return [...found].flatMap(([category, rows]) => {
+    const last = rows.map((t) => t.occurred_at.slice(0, 10)).sort()[rows.length - 1];
+    if (rows.length < SAME_SUM_TIMES || last.slice(0, 7) < nextMonth(thisMonth, -LATE_MONTHS)) return [];
+    return [{ category, amount: Number(rows[0].amount), day: Number(last.slice(8)), missing: null }];
+  });
+}
 
 // Income in each of the three months up to `last`.
 function payIn(transactions: FlowTx[], last: string): Omit<Pay, "missing">[] {
@@ -116,12 +143,12 @@ function payIn(transactions: FlowTx[], last: string): Omit<Pay, "missing">[] {
 
 // The middle month's spending, after money paid back. Rows with no category
 // may be card bills, and loan payments are listed as bills, so both are out.
-// The newest months are left out while they have under half the usual: their
-// card statements have most likely not arrived.
+// The newest months are left out while under half the usual was spent, before
+// money paid back: their card statements have most likely not arrived.
 export function usualSpending(transactions: FlowTx[], today: string): number {
-  const totals = new Map<string, number>();
+  const totals = new Map<string, { net: number; spent: number }>();
   const newest = lastRecorded(transactions, today);
-  const from = nextMonth(newest, 1 - SPEND_MONTHS);
+  const from = nextMonth(newest, 1 - SPEND_MONTHS - LATE_MONTHS);
   for (const t of transactions) {
     const month = t.occurred_at.slice(0, 7);
     if (month < from || month > newest) continue;
@@ -133,11 +160,17 @@ export function usualSpending(transactions: FlowTx[], today: string): number {
         : (t.tx_type === "expense" && !t.target_workspace_id) || (t.tx_type === "auto" && t.direction === "debit")
           ? amount
           : 0;
-    totals.set(month, (totals.get(month) ?? 0) + out);
+    const m = totals.get(month) ?? { net: 0, spent: 0 };
+    totals.set(month, { net: m.net + out, spent: m.spent + Math.max(0, out) });
   }
-  const list = [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([, total]) => total);
-  while (list.length > PAY_MONTHS && list[list.length - 1] < median(list.slice(0, -1)) / 2) list.pop();
-  return Math.max(0, median(list));
+  const list = [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([month, total]) => ({ month, ...total }));
+  const upTo = (n: number) => list.slice(0, n).filter((m) => m.month > nextMonth(list[n - 1].month, -SPEND_MONTHS));
+  let n = list.length;
+  for (; n > PAY_MONTHS; n -= 1) {
+    const before = upTo(n).slice(0, -1);
+    if (before.length < PAY_MONTHS || list[n - 1].spent >= median(before.map((m) => m.spent)) / 2) break;
+  }
+  return n === 0 ? 0 : Math.max(0, median(upTo(n).map((m) => m.net)));
 }
 
 // Pay and bills up to `until` that the cash saved on `asOf` can't include: pay

@@ -10,10 +10,12 @@ import {
   cashDate,
   LATE_MONTHS,
   PAY_MONTHS,
+  SAME_SUM_TIMES,
   SPEND_MONTHS,
   expectedEvents,
   monthEnd,
   nextMonth,
+  onDay,
   project,
   regularPay,
   usualSpending,
@@ -86,7 +88,8 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
     today,
   });
   const events = expectedEvents({ transactions, bills, today, asOf, until });
-  const latePay = regularPay(transactions, today).filter((x) => x.missing);
+  // Pay due before the balance was saved is already in it.
+  const latePay = regularPay(transactions, today).filter((x) => x.missing && onDay(x.missing, x.day) > asOf);
 
   const usual = usualSpending(transactions, today);
   const typed = Number((await searchParams).spend);
@@ -170,7 +173,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             </Link>
           )}
           <p className="text-xs text-ink-subtle basis-full">
-            {`Your usual is ${full(usual)}: the middle of your last ${SPEND_MONTHS} full months, after money paid back. The newest ones are left out while they have under half the usual, because their card statements have most likely not arrived. Loan payments are listed below instead, and spending with no category is left out. Card spending really leaves cash a few weeks later, when the bill is due.`}
+            {`Your usual is ${full(usual)}: the middle of your last ${SPEND_MONTHS} full months, after money paid back. The newest ones are left out while under half the usual was spent, because their card statements have most likely not arrived. Loan payments are listed below instead, and spending with no category is left out. Card spending really leaves cash a few weeks later, when the bill is due.`}
           </p>
         </form>
         <section className="mb-6">
@@ -185,7 +188,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             }))}
           />
           <p className="text-xs text-ink-subtle mt-2">
-            {`Pay counts only if it arrived ${PAY_MONTHS} months running, at the lowest of the three. The newest month can be missing, because statements come late. Money from anyone else, such as your partner, isn't in here. Investments you plan to buy aren't in here, so take them off the lowest point yourself.`}
+            {`Pay counts only if it arrived ${PAY_MONTHS} months running, at the lowest of the three. The newest month can be missing, because statements come late. Money with no name counts only if the same amount came at least ${SAME_SUM_TIMES} times in six months. Investments you plan to buy aren't in here, so take them off the lowest point yourself.`}
           </p>
         </section>
       </main>

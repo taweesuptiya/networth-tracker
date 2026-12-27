@@ -101,6 +101,31 @@ test("the cash date is when most of the money was checked, up to a month back", 
   assert.equal(cashDate([], today), today);
 });
 
+test("the same sum with no name counts as pay after four times, until it stops", () => {
+  const rows = [
+    ...["2026-08-03", "2026-08-28", "2026-09-29", "2026-10-29"].map((d) => pay(d, 8000, null)),
+    ...["2026-08-10", "2026-09-10", "2026-10-10", "2026-11-10"].map((d, i) => pay(d, 1500 + i, null)),
+  ];
+  const found = [{ category: "8,000 a month, no name saved", amount: 8000, day: 29, missing: null }];
+  assert.deepEqual(regularPay(rows, today), found);
+  assert.deepEqual(regularPay(rows, "2027-01-05"), found);
+  assert.deepEqual(regularPay(rows, "2027-02-05"), []);
+  assert.deepEqual(regularPay(rows.slice(1), today), []);
+});
+
+test("a full month with a lot paid back still counts as full", () => {
+  const rows = [tx("2026-08-10", 300), tx("2026-09-10", 1000), tx("2026-10-10", 400), tx("2026-11-10", 500)];
+  const back = tx("2026-11-11", 400, { tx_type: "reimbursement", direction: "credit" });
+  assert.equal(usualSpending([...rows, back], today), 350);
+});
+
+test("a month left out makes room for an older one, so the usual stays put", () => {
+  const rows = [900, 100, 300, 800, 700, 200].map((n, i) => tx(`2026-${String(i + 6).padStart(2, "0")}-10`, n + 1000));
+  const usual = usualSpending(rows, today);
+  assert.equal(usual, 1500);
+  assert.equal(usualSpending([...rows, tx("2026-12-10", 100)], "2027-01-05"), usual);
+});
+
 test("two newest months waiting for statements are both left out", () => {
   const rows = [tx("2026-08-10", 300), tx("2026-09-10", 1000), tx("2026-10-10", 400), tx("2026-11-10", 100), tx("2026-12-10", 50)];
   assert.equal(usualSpending(rows, "2027-01-03"), 400);
