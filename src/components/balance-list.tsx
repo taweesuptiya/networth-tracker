@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { saveBalance, undoBalance, type BalanceChange } from "@/app/actions/balances";
+import { followPrice, saveBalance, undoBalance, type BalanceChange } from "@/app/actions/balances";
 
 export type BalanceRow = {
   id: string;
@@ -12,6 +12,7 @@ export type BalanceRow = {
   currency: string;
   checked: string;
   due: boolean;
+  askUnits: boolean; // a fund whose price could update by itself
   guess: { value: number; text: string } | null;
 };
 
@@ -43,6 +44,16 @@ export function BalanceList({ rows }: { rows: BalanceRow[] }) {
         // Only the newest change to a value can be undone.
         setDone((d) => [{ label, change: res.change! }, ...d.filter((x) => x.change.id !== r.id)]);
         after?.();
+      }
+      return res.error;
+    });
+
+  const follow = (r: BalanceRow, units: number) =>
+    run(async () => {
+      const res = await followPrice(r.id, r.value, units);
+      if (res.change) {
+        const label = `${r.name}: ${show(r.value)} is now ${show(res.value!)}, ${units.toLocaleString("en-US", { maximumFractionDigits: 4 })} units at ${res.price}. Its price updates by itself from here`;
+        setDone((d) => [{ label, change: res.change! }, ...d.filter((x) => x.change.id !== r.id)]);
       }
       return res.error;
     });
@@ -124,6 +135,30 @@ export function BalanceList({ rows }: { rows: BalanceRow[] }) {
                 Still right
               </button>
             </form>
+            {r.askUnits && (
+              <form
+                className="flex flex-wrap items-end gap-3 mt-3 pt-3 border-t"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  follow(r, Number(new FormData(e.currentTarget).get("units")));
+                }}
+              >
+                <label className="text-xs text-ink-subtle">
+                  Or its units, from the fund&apos;s confirmation
+                  <input
+                    name="units"
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm block mt-1 w-40"
+                  />
+                </label>
+                <button className={plain} disabled={pending}>
+                  Follow its price
+                </button>
+              </form>
+            )}
           </li>
         ))}
       </ul>

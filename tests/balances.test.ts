@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { movedSince, toCheck, withWorth, worth, type HandAsset } from "../src/lib/balances.ts";
+import { movedSince, needsUnits, toCheck, unitsProblem, withWorth, worth, type HandAsset } from "../src/lib/balances.ts";
 
 const a = (id: string, o: Partial<HandAsset> = {}): HandAsset => ({
   id,
@@ -48,4 +48,18 @@ test("keeps a value the way it was entered", () => {
   assert.equal(worth(byUnit), 100);
   assert.deepEqual(withWorth(byUnit, 60), { manual_value: null, price_per_unit: 15 });
   assert.deepEqual(withWorth({ units: null, price_per_unit: null, manual_value: 1 }, 60), { manual_value: 60, price_per_unit: null });
+});
+
+test("only a hand-typed fund with a code can follow its price", () => {
+  const fund = { type: "Fund", symbol: "ABC" };
+  assert.equal(needsUnits(a("x", fund)), true);
+  for (const o of [{ symbol: null }, { type: "Cash" }, { price_source: "finnomena" }, { manual_value: null }, { currency: "USD" }])
+    assert.equal(needsUnits(a("x", { ...fund, ...o })), false);
+});
+
+test("units far from the saved value are refused", () => {
+  assert.equal(unitsProblem(1000, 98, 10.5), null);
+  assert.match(unitsProblem(1000, 980, 10.5)!, /10,290, but 1,000 is saved/);
+  assert.match(unitsProblem(1000, 0, 10.5)!, /more than zero/);
+  assert.equal(unitsProblem(0, 5, 10), null);
 });

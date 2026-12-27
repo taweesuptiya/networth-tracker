@@ -12,6 +12,7 @@ export type HandAsset = {
   manual_value: number | null;
   currency: string;
   updated_at: string | null;
+  symbol?: string | null;
 };
 export type MoveTx = { workspace_id: string; occurred_at: string; amount: number; direction: string };
 
@@ -46,6 +47,23 @@ export function movedSince(asset: HandAsset, assets: HandAsset[], savings: MoveT
     (t) => t.workspace_id === asset.workspace_id && t.occurred_at.slice(0, 10) > asset.updated_at!.slice(0, 10)
   );
   return rows.length === 0 ? null : rows.reduce((s, t) => s + (t.direction === "credit" ? 1 : -1) * Number(t.amount), 0);
+}
+
+// A fund with a code but no units: once the units are known, its price can
+// update by itself.
+export const needsUnits = (a: HandAsset) =>
+  a.type === "Fund" && a.price_source === "manual" && !!a.symbol?.trim() && a.manual_value != null && a.currency === "THB";
+
+// Why these units can't be right for what the fund is worth now, or null.
+export const UNITS_OFF_BY = 0.2;
+export function unitsProblem(shown: number, units: number, price: number): string | null {
+  if (!Number.isFinite(units) || units <= 0) return "Enter the number of units, more than zero.";
+  const value = units * price;
+  if (shown > 0 && Math.abs(value - shown) > shown * UNITS_OFF_BY) {
+    const show = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    return `${show(units)} units at ${price} is ${show(value)}, but ${show(shown)} is saved. Check the units on the fund's confirmation.`;
+  }
+  return null;
 }
 
 // The columns that make an asset worth `value`, kept the way it was entered.

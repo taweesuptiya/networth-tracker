@@ -5,7 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { BalanceList } from "@/components/balance-list";
 import { StatCard } from "@/components/page-parts";
-import { movedSince, toCheck, worth, type HandAsset, type MoveTx } from "@/lib/balances";
+import { movedSince, needsUnits, toCheck, worth, type HandAsset, type MoveTx } from "@/lib/balances";
 import { valueInBase } from "@/lib/money";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -24,7 +24,7 @@ export default async function BalancesPage() {
     supabase.from("workspaces").select("id, name, base_currency, usd_to_thb").order("name"),
     supabase
       .from("assets")
-      .select("id, workspace_id, name, type, price_source, units, price_per_unit, manual_value, currency, updated_at")
+      .select("id, workspace_id, name, type, symbol, price_source, units, price_per_unit, manual_value, currency, updated_at")
       .order("name"),
     supabase.from("accounts").select("id").eq("type", "savings"),
   ]);
@@ -102,6 +102,7 @@ export default async function BalancesPage() {
               currency: a.currency,
               checked: ago(a.age),
               due: a.due,
+              askUnits: needsUnits(a),
               guess:
                 next == null || next < 0 || next === value
                   ? null

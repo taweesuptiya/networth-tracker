@@ -2,9 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { isByHand, withWorth, worth, type HandAsset } from "@/lib/balances";
+import { fetchThaiFundNav } from "@/lib/prices";
+import { isByHand, needsUnits, unitsProblem, withWorth, worth, type HandAsset } from "@/lib/balances";
 
-type Saved = { manual_value: number | null; price_per_unit: number | null; updated_at: string | null };
+type Saved = {
+  manual_value: number | null;
+  price_per_unit: number | null;
+  updated_at: string | null;
+  units?: number | null; // only when the units changed too
+  price_source?: string;
+};
 export type BalanceChange = { id: string; before: Saved; after: Saved };
 const CHANGED = "This value was changed in the meantime. Refresh the page to see it.";
 
@@ -54,6 +61,33 @@ export async function saveBalance(
   const after = { ...next, updated_at: new Date().toISOString() };
   const problem = await swap(supabase, id, before, after);
   return problem ? { change: null, error: problem } : { change: { id, before, after }, error: null };
+}
+
+// Saves a fund's units with its latest price, and lets the price update itself from then on.
+export async function followPrice(
+  id: string,
+  shown: number,
+  units: number
+): Promise<{ change: BalanceChange | null; value?: number; price?: number; error: string | null }> {
+  const supabase = await signedIn();
+  if (!supabase) return { change: null, error: "Sign in again to save." };
+  const { data, error } = await supabase
+    .from("assets")
+    .select("id, workspace_id, name, type, symbol, price_source, units, price_per_unit, manual_value, currency, updated_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return { change: null, error: error.message };
+  const asset = data as HandAsset | null;
+  if (!asset || !needsUnits(asset) || Math.abs(worth(asset) - shown) > 0.005) return { change: null, error: CHANGED };
+  const nav = await fetchThaiFundNav(asset.symbol!.trim());
+  if ("error" in nav) return { change: null, error: `No price was found for ${asset.symbol}. Try again later, or save the value instead.` };
+  const problem = unitsProblem(shown, units, nav.price);
+  if (problem) return { change: null, error: problem };
+  const { manual_value, price_per_unit, updated_at, price_source } = asset;
+  const before = { manual_value, price_per_unit, updated_at, units: asset.units, price_source };
+  const after = { manual_value: null, price_per_unit: nav.price, updated_at: new Date().toISOString(), units, price_source: "finnomena" };
+  const failed = await swap(supabase, id, before, after);
+  return failed ? { change: null, error: failed } : { change: { id, before, after }, value: units * nav.price, price: nav.price, error: null };
 }
 
 export async function undoBalance(c: BalanceChange): Promise<{ error: string | null }> {
