@@ -3,6 +3,7 @@ import Link from "next/link";
 import { monthMoves } from "@/lib/tracking-change";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { monthsKept } from "@/lib/month-kept";
 import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
@@ -222,16 +223,11 @@ export default async function ReviewPage({
     }
   }
 
-  // Savings rate summary — last 12 months with income data
-  const savingsRateByMonth = new Map<string, number>();
-  for (const a of monthly) {
-    if (a.income > 0) {
-      savingsRateByMonth.set(a.month, a.net / a.income);
-    }
-  }
+  // Savings rate summary — last 12 full months with income data
+  const savingsRateByMonth = new Map(monthsKept(monthly, thisMonth).map((k) => [k.month, k.rate]));
   const last12WithRate = months
-    .slice(0, 12)
     .filter((m) => savingsRateByMonth.has(m))
+    .slice(0, 12)
     .map((m) => ({ month: m, rate: savingsRateByMonth.get(m)! }));
   const avgSavingsRate =
     last12WithRate.length > 0
@@ -366,6 +362,9 @@ export default async function ReviewPage({
               </p>
               <p className="metric text-2xl">{last12WithRate.length}</p>
             </div>
+            <p className="col-span-full text-xs text-ink-subtle">
+              Full months only. Where pay is the main income, money moved in (loans included) doesn&apos;t count as saved.
+            </p>
           </div>
         )}
 
@@ -381,11 +380,12 @@ export default async function ReviewPage({
             const forecast = forecastMap.get(m);
             const snap = monthSnapshots.get(m);
 
-            const actualIncome = actual?.income ?? 0; // earned + moved in
             const earnedIncome = actual?.earned_income ?? 0;
             const movedIn = actual?.moved_in ?? 0;
             const actualExpense = actual?.expense ?? 0;
-            const actualNet = actualIncome - actualExpense;
+            const movedOut = actual?.moved_out ?? 0;
+            const actualNet = actual?.net ?? 0; // earned + moved in - spent - moved out
+            const savedRate = savingsRateByMonth.get(m);
 
             const budgetIncome = budget?.income ?? forecast?.total_income ?? 0;
             const budgetExpense = budget?.expense ?? forecast?.expenses ?? 0;
@@ -459,19 +459,19 @@ export default async function ReviewPage({
                   <p className="text-xs text-ink-subtle mt-1 font-mono">
                     Net cash · {baseCurrency}
                   </p>
-                  {actualIncome > 0 && (
+                  {savedRate != null && (
                     <p className="text-xs mt-3 font-mono text-ink-subtle">
                       Saved{" "}
                       <span
                         className={
-                          actualNet / actualIncome >= 0.2
+                          savedRate >= 0.2
                             ? "text-jade-bright"
-                            : actualNet >= 0
+                            : savedRate >= 0
                               ? "text-ink"
                               : "text-oxblood-bright"
                         }
                       >
-                        {((actualNet / actualIncome) * 100).toFixed(1)}%
+                        {(savedRate * 100).toFixed(1)}%
                       </span>
                       {" "}of income
                     </p>
@@ -554,6 +554,13 @@ export default async function ReviewPage({
                           {fmt(budgetExpense)}
                         </td>
                       </tr>
+                      {movedOut > 0 && (
+                        <tr>
+                          <td className="py-1">Moved out</td>
+                          <td className="text-right">{fmt(movedOut)}</td>
+                          <td></td>
+                        </tr>
+                      )}
                       <tr className="border-t">
                         <td className="py-1 font-medium">Net save</td>
                         <td

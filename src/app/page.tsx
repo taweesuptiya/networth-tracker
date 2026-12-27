@@ -13,6 +13,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
 import { AtAGlance } from "@/components/at-a-glance";
+import { monthsKept } from "@/lib/month-kept";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
 import { DashboardCharts } from "@/components/dashboard-charts";
@@ -355,13 +356,10 @@ export default async function Home({
     }).goals.map((g) => [g.goal.id, g.saved])
   );
 
-  // Average monthly net savings (last 12 months with income data)
-  const monthsWithIncome = actuals.filter((a) => a.income > 0).slice(-12);
+  // Average kept a month (last 12 full months with income)
+  const keptMonths = monthsKept(monthly, currentMonthKey).slice(-12);
   const avgMonthlySavings =
-    monthsWithIncome.length > 0
-      ? monthsWithIncome.reduce((s, a) => s + a.net, 0) /
-        monthsWithIncome.length
-      : 0;
+    keptMonths.length > 0 ? keptMonths.reduce((s, m) => s + m.kept, 0) / keptMonths.length : 0;
 
   // Cash flow card — monthly bills and income projected from the last 90 days
   const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)
@@ -381,10 +379,12 @@ export default async function Home({
 
   // Current month metrics
   const currentMonth = currentMonthKey;
-  const thisMonth = actuals.find((a) => a.month === currentMonth);
-  const thisIncome = thisMonth?.income ?? 0;
+  const thisMonth = monthly.find((a) => a.month === currentMonth);
+  const thisIncome = thisMonth?.earned_income ?? 0;
+  const thisMovedIn = thisMonth?.moved_in ?? 0;
+  const thisMovedOut = thisMonth?.moved_out ?? 0;
   const thisExpense = thisMonth?.expense ?? 0;
-  const thisNet = thisMonth?.net ?? thisIncome - thisExpense;
+  const thisNet = thisMonth?.net ?? 0;
 
   const dateString = new Date().toLocaleDateString("en-GB", {
     timeZone: "Asia/Bangkok",
@@ -497,6 +497,7 @@ export default async function Home({
               value={thisIncome > 0 ? `+${fmt(thisIncome)}` : "—"}
               unit={baseCurrency}
               tone={thisIncome > 0 ? "jade" : undefined}
+              note={thisMovedIn > 0 ? `+${fmt(thisMovedIn)} moved in, loans included` : undefined}
             />
             <PillCard
               label={`${monthLabel}`}
@@ -504,6 +505,7 @@ export default async function Home({
               value={thisExpense > 0 ? `−${fmt(thisExpense)}` : "—"}
               unit={baseCurrency}
               tone={thisExpense > 0 ? "oxblood" : undefined}
+              note={thisMovedOut > 0 ? `−${fmt(thisMovedOut)} moved out` : undefined}
             />
             <PillCard
               label={`${monthLabel}`}
@@ -741,12 +743,14 @@ function PillCard({
   value,
   unit,
   tone,
+  note,
 }: {
   label: string;
   sub: string;
   value: string;
   unit: string;
   tone?: "jade" | "oxblood";
+  note?: string;
 }) {
   const toneCls =
     tone === "jade"
@@ -755,18 +759,20 @@ function PillCard({
         ? "text-oxblood-bright"
         : "";
   return (
-    <div className="card-surface rounded-2xl p-3 sm:p-5 flex flex-col justify-between sm:min-h-[180px]">
+    <div className="card-surface rounded-2xl p-3 sm:p-5 sm:min-h-[180px]">
       <div>
         <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
           {label}
         </p>
         <p className="text-[11px] text-ink-subtle mt-1 italic">{sub}</p>
       </div>
+      {/* Sized as if at least 8 characters, so a small amount never dwarfs the ones beside it. */}
       <div className="mt-3 @container">
-        <p className={"metric " + toneCls} style={fitText(value, "1.875rem")}>
+        <p className={"metric " + toneCls} style={fitText(value.padEnd(8), "1.875rem")}>
           {value}
         </p>
         <p className="text-xs text-ink-faint mt-2 font-mono">{unit}</p>
+        {note && <p className="text-xs text-ink-subtle mt-1">{note}</p>}
       </div>
     </div>
   );
