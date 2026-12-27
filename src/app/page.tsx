@@ -403,8 +403,8 @@ export default async function Home({
 
   return (
     <AppShell userEmail={user.email ?? null}>
-      <header className="px-4 pt-6 pb-4 md:px-10 md:pt-10 md:pb-6 border-b">
-        <div className="flex items-baseline gap-4 mb-2">
+      <header className="px-4 pt-4 pb-3 md:px-10 md:pt-10 md:pb-6 border-b">
+        <div className="flex items-baseline gap-4 mb-1 md:mb-2">
           <span className="text-[11px] uppercase tracking-[0.2em] text-ink-faint font-mono">
             {dateString}
           </span>
@@ -413,10 +413,10 @@ export default async function Home({
           </span>
         </div>
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
-          <h1 className="display text-4xl md:text-5xl leading-[1.05]">
+          <h1 className="display text-2xl md:text-5xl leading-[1.05]">
             Net Worth, <span className="text-oxblood">{active.name.toLowerCase()}</span>
           </h1>
-          <div className="flex items-center gap-3 md:gap-4 md:pb-1">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-3 md:flex-nowrap md:gap-4 md:pb-1">
             <WorkspaceSwitcher workspaces={workspaces} activeId={active.id} />
             <RefreshButton workspaceId={active.id} />
             <FxEditor workspaceId={active.id} initial={usdToThb} />
@@ -426,13 +426,13 @@ export default async function Home({
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto stagger">
         {/* TOP ROW: Hero NW card + 3 monthly metric cards */}
-        <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 mb-6">
-          <div className="xl:col-span-5 card-hero rounded-2xl p-6 flex flex-col justify-between min-h-[180px]">
+        <section className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-5 mb-4 sm:mb-6">
+          <div className="xl:col-span-5 card-hero rounded-2xl p-4 sm:p-6 flex flex-col justify-between sm:min-h-[180px]">
             <div className="flex items-center justify-between">
               <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
                 Total net worth · {active.name}
               </p>
-              <span className="text-[10px] uppercase tracking-[0.18em] font-mono text-ink-faint">
+              <span className="hidden sm:inline text-[10px] uppercase tracking-[0.18em] font-mono text-ink-faint">
                 {dateString.split(" ").slice(0, 2).join(" ")}
               </span>
             </div>
@@ -504,7 +504,9 @@ export default async function Home({
             </div>
           </div>
 
-          <div className="xl:col-span-7 grid grid-cols-3 gap-3 sm:gap-5">
+          <div className="xl:col-span-7 grid grid-cols-3 gap-x-3 gap-y-2 sm:gap-5">
+            {/* On a phone the month and the moved money are said once, not in each narrow card. */}
+            <p className="sm:hidden col-span-full text-xs text-ink-subtle">{`${monthLabel}, ${baseCurrency}`}</p>
             <PillCard
               label={`${monthLabel}`}
               sub="Income"
@@ -532,6 +534,16 @@ export default async function Home({
               unit={baseCurrency}
               tone={thisNet >= 0 ? "jade" : "oxblood"}
             />
+            {(thisMovedIn > 0 || thisMovedOut > 0) && (
+              <p className="sm:hidden col-span-full text-xs text-ink-subtle">
+                {[
+                  thisMovedIn > 0 && `+${fmt(thisMovedIn)} moved in, loans included`,
+                  thisMovedOut > 0 && `−${fmt(thisMovedOut)} moved out`,
+                ]
+                  .filter(Boolean)
+                  .join("; ")}
+              </p>
+            )}
           </div>
         </section>
 
@@ -790,18 +802,18 @@ function PillCard({
   return (
     <div className="card-surface rounded-2xl p-3 sm:p-5 sm:min-h-[180px]">
       <div>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+        <p className="hidden sm:block text-[10px] uppercase tracking-[0.2em] text-ink-faint">
           {label}
         </p>
-        <p className="text-[11px] text-ink-subtle mt-1 italic">{sub}</p>
+        <p className="text-[11px] text-ink-subtle sm:mt-1 italic">{sub}</p>
       </div>
       {/* Sized as if at least 8 characters, so a small amount never dwarfs the ones beside it. */}
-      <div className="mt-3 @container">
+      <div className="mt-1 sm:mt-3 @container">
         <p className={"metric " + toneCls} style={fitText(value.padEnd(8), "1.875rem")}>
           {value}
         </p>
-        <p className="text-xs text-ink-faint mt-2 font-mono">{unit}</p>
-        {note && <p className="text-xs text-ink-subtle mt-1">{note}</p>}
+        <p className="hidden sm:block text-xs text-ink-faint mt-2 font-mono">{unit}</p>
+        {note && <p className="hidden sm:block text-xs text-ink-subtle mt-1">{note}</p>}
       </div>
     </div>
   );

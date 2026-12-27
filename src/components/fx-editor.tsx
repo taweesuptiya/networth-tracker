@@ -30,9 +30,9 @@ export function FxEditor({
     return (
       <button
         onClick={() => setEditing(true)}
-        className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+        className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
       >
-        FX: 1 USD = {initial.toFixed(2)} THB ✏️
+        <span className="sm:hidden">$1</span><span className="hidden sm:inline">FX: 1 USD</span> = {initial.toFixed(2)}<span className="hidden sm:inline"> THB</span> ✏️
       </button>
     );
   }

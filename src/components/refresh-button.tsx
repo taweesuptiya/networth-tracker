@@ -42,9 +42,17 @@ export function RefreshButton({ workspaceId }: { workspaceId: string }) {
       <button
         onClick={refresh}
         disabled={pending}
-        className="px-3 py-1.5 text-xs rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
+        aria-label="Refresh prices"
+        className="px-3 py-1.5 text-xs whitespace-nowrap rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
       >
-        {pending ? "Refreshing..." : "↻ Refresh prices"}
+        {pending ? (
+          "Refreshing..."
+        ) : (
+          <>
+            <span className="sm:hidden">↻ Prices</span>
+            <span className="hidden sm:inline">↻ Refresh prices</span>
+          </>
+        )}
       </button>
       {data && (
         <button
@@ -55,7 +63,7 @@ export function RefreshButton({ workspaceId }: { workspaceId: string }) {
         </button>
       )}
       {open && data && (
-        <div className="absolute right-0 mt-2 w-96 max-h-80 overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-lg p-3 z-50 text-xs">
+        <div className="fixed inset-x-4 sm:absolute sm:inset-x-auto sm:right-0 mt-2 sm:w-96 max-h-80 overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-lg p-3 z-50 text-xs">
           <div className="flex justify-between items-center mb-2">
             <span className="font-medium">Refresh details</span>
             <button onClick={() => setOpen(false)} className="text-zinc-500">✕</button>
