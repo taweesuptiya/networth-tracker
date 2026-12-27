@@ -190,6 +190,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r90-january (on r89, so the newest combined preview): the dashboard, Money in & out and Plan ahead warn when last month is not all saved yet. The dashboard, Monthly review and Quick add use the Thai date, not UTC, which was a day behind until 7am. Checked with the clock at today, 1 Jan 02:00 and 3 Jan, PASS. Left alone: the daily refresh job and the snapshot backfill still use the UTC month (they write data).
 - r91-lists (on r90, so the newest combined preview): eight long pages show their first rows with a Show all button (`first-rows.tsx`). Hidden rows stay on the page, and a bulk button opens the whole list before it asks. All 47 pages checked at phone width: none scrolls sideways, PASS.
 - r92-fit (on r91, so the newest combined preview): the dashboard's empty columns now hold Cash flow, Tax funds, Milestones and Goals, so it is shorter again. In December the tax fund lines say how many days the tax year has left. "No goals saved" is said once, PASS.
+- r93-cash (on r92, so the newest combined preview): the dashboard's Cash flow card counted two similar paybacks as monthly income, which Cash ahead never did. Paybacks are now left out, and the card links to Cash ahead, PASS. Lesson: when two places forecast the same thing, compare their rows, not only their totals.
 
 ## Backlog
 
