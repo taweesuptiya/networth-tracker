@@ -249,6 +249,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r123-target (on r122, so the newest combined preview): when the saved plan pays into a provident fund and none is among the assets, What to fix next says so and Check your balances takes its balance, with Undo. Tried on the copy, PASS.
 - Known: the plan's net worth on the dashboard and the target on Monthly review differ, because the budget was saved before the plan's tax rate changed. Restarting the plan lines them up.
 - Lesson: compare what the plan holds with what the records hold. A whole kind of asset can be missing without any figure looking wrong.
+- Rounds 86 to 123 went live on 28 Dec 2026 with the owner's OK (main 0e8aa65). To go back: 57bb2b6.
 
 ## Backlog
 
