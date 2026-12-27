@@ -173,6 +173,32 @@ export function usualSpending(transactions: FlowTx[], today: string): number {
   return n === 0 ? 0 : Math.max(0, median(upTo(n).map((m) => m.net)));
 }
 
+// How many days before its due date a loan's payment usually leaves the bank,
+// from payments of the same amount in the last six months. Zero when unknown.
+const EARLY_DAYS = 10;
+export function daysEarly(transactions: FlowTx[], loan: { due: number; dueDate: string }, today: string): number {
+  const dueDay = Number(loan.dueDate.slice(8, 10));
+  const from = nextMonth(today.slice(0, 7), -SPEND_MONTHS);
+  const early = transactions
+    .filter(
+      (t) =>
+        t.direction === "debit" &&
+        LOAN_CATEGORY.test(t.category ?? "") &&
+        Math.abs(Number(t.amount) - loan.due) < 1 &&
+        t.occurred_at.slice(0, 7) >= from &&
+        t.occurred_at.slice(0, 10) <= today
+    )
+    .map((t) => {
+      const paid = t.occurred_at.slice(0, 10);
+      const same = onDay(paid.slice(0, 7), dueDay);
+      const due = paid <= same ? same : onDay(nextMonth(paid.slice(0, 7)), dueDay);
+      return Math.round((time(due) - time(paid)) / 86_400_000);
+    });
+  // One odd month shouldn't move it, and a longer gap is a late payment.
+  const usual = early.length < 2 ? 0 : Math.floor(median(early));
+  return usual <= EARLY_DAYS ? usual : 0;
+}
+
 // Pay and bills up to `until` that the cash saved on `asOf` can't include: pay
 // after that day, bills paid since or still to pay, and later loan payments.
 export type FlowBill = {
@@ -206,13 +232,16 @@ export function expectedEvents(input: {
   for (const b of bills) {
     const label = b.names.join(" and ");
     if (b.paid && b.paidOn && b.paidOn > asOf) events.push({ date: b.paidOn, label, amount: -b.paid, saved: true });
-    if (b.left >= 1 && b.dueDate <= until) events.push({ date: b.dueDate, label, amount: -b.left });
+    // A loan leaves the bank on its usual day. If that has passed, it counts on the due date.
+    const early = b.isCard ? 0 : daysEarly(transactions, b, today);
+    const leaves = (due: string) => (addDays(due, -early) >= today ? addDays(due, -early) : due);
+    if (b.left >= 1 && leaves(b.dueDate) <= until) events.push({ date: leaves(b.dueDate), label, amount: -b.left });
     // A card's next bill isn't known yet, but a loan asks for the same again.
     if (b.isCard) continue;
     for (let n = 1; ; n += 1) {
       const due = onDay(nextMonth(b.dueDate.slice(0, 7), n), Number(b.dueDate.slice(8, 10)));
-      if (due > until) break;
-      if (due > today) events.push({ date: due, label, amount: -b.due });
+      if (leaves(due) > until) break;
+      if (due > today) events.push({ date: leaves(due), label, amount: -b.due });
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);

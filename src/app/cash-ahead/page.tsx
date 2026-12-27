@@ -173,7 +173,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
             </Link>
           )}
           <p className="text-xs text-ink-subtle basis-full">
-            {`Your usual is ${full(usual)}: the middle of your last ${SPEND_MONTHS} full months, after money paid back. The newest ones are left out while under half the usual was spent, because their card statements have most likely not arrived. Loan payments are listed below instead, and spending with no category is left out. Card spending really leaves cash a few weeks later, when the bill is due.`}
+            {`Your usual is ${full(usual)}: the middle of your last ${SPEND_MONTHS} full months, after money paid back. The newest ones are left out while under half the usual was spent, because their card statements have most likely not arrived. Loan payments are listed below instead, on the day they usually leave, and spending with no category is left out. Card spending really leaves cash a few weeks later, when the bill is due.`}
           </p>
         </form>
         <section className="mb-6">

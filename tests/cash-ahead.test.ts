@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cashDate, expectedEvents, onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
+import { cashDate, daysEarly, expectedEvents, onDay, project, regularPay, usualSpending, type FlowTx } from "../src/lib/cash-ahead.ts";
 
 const today = "2026-12-26";
 const tx = (occurred_at: string, amount: number, o: Partial<FlowTx> = {}): FlowTx => ({
@@ -154,4 +154,18 @@ test("lists pay still to come, what is left of bills, and the loan again next mo
   ]);
   // Paid already this month: only next month's pay is still to come.
   assert.equal(run([...transactions, pay("2026-12-25", 100)]).filter((e) => e.includes("Salary")).length, 1);
+});
+
+test("a loan counts on the day it usually leaves the bank, not the due date", () => {
+  const paid = (d: string, amount = 65) => tx(d, amount, { category: "Mortgage" });
+  const rows = [paid("2026-09-30"), paid("2026-11-02"), paid("2026-11-30"), paid("2026-10-20", 9)];
+  const loan = { names: ["Home"], isCard: false, due: 65, left: 65, dueDate: "2027-01-04" };
+  const dates = (on: string, transactions = rows) =>
+    expectedEvents({ transactions, bills: [loan], today: on, until: "2027-01-31" }).map((e) => e.date);
+  assert.equal(daysEarly(rows, loan, today), 4);
+  // January's payment leaves before February's due date, so it counts too.
+  assert.deepEqual(dates(today), ["2026-12-31", "2027-01-31"]);
+  assert.deepEqual(dates("2027-01-02"), ["2027-01-04", "2027-01-31"]);
+  assert.deepEqual(dates(today, []), ["2027-01-04"]);
+  assert.equal(daysEarly([paid("2026-10-20"), paid("2026-11-20")], loan, today), 0);
 });
