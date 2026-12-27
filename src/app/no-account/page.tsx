@@ -10,6 +10,7 @@ const REASON: Record<NonNullable<Batch["reason"]>, string> = {
   "same-name": "The same name was on this account before",
   named: "The account's name is in the description",
   "bank-move": "Money moved by bank transfer, or a card bill paid from the bank",
+  "same-upload": "Saved in the same upload as rows from this account",
 };
 const monthName = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -20,6 +21,13 @@ const day = (iso: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
+
+// Where a group with no likely account came from.
+const groupTitle = (b: Batch) => {
+  if (!b.upload) return monthName(b.month!);
+  const [from, to] = [day(b.rows[0].occurred_at), day(b.rows[b.rows.length - 1].occurred_at)];
+  return `${b.rows.length} rows from one upload, ${from === to ? from : `${from} to ${to}`}`;
+};
 
 // Rows change only when a button is pressed, and only their account changes.
 export default async function NoAccountPage() {
@@ -42,7 +50,7 @@ export default async function NoAccountPage() {
   const transactions = await fetchAllRows<PlacedTx>((from, to) =>
     supabase
       .from("transactions")
-      .select("id, workspace_id, account_id, occurred_at, description, amount, tx_type")
+      .select("id, workspace_id, account_id, occurred_at, description, amount, tx_type, created_at")
       .in("workspace_id", workspaces.map((w) => w.id))
       .order("occurred_at")
       .order("id")
@@ -75,10 +83,12 @@ export default async function NoAccountPage() {
             accountId: b.accountId,
             title: b.accountId
               ? `Likely ${accountName(b.accountId)}, saved in ${nameOf(b.workspaceId)}`
-              : `${monthName(b.month!)}, saved in ${nameOf(b.workspaceId)}`,
+              : `${groupTitle(b)}, saved in ${nameOf(b.workspaceId)}`,
             why: b.reason
               ? `${REASON[b.reason]}. Untick any that don't belong.`
-              : "No clue in the description. Untick rows from other cards, then choose the account.",
+              : b.upload
+                ? "Saved together, so most are likely from one card. Find a few in your card apps, untick any from another card, then choose the account."
+                : "No clue in the description. Untick rows from other cards, then choose the account.",
             rows: b.rows.map((r) => ({
               id: r.id,
               text: `${day(r.occurred_at)}, ${r.description?.trim() || "No description"}`,

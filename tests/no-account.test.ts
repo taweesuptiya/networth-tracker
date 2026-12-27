@@ -48,3 +48,21 @@ test("rows with no clue are split by month, newest first, after the likely ones"
   assert.deepEqual(list.map((b) => [b.month, b.rows.length, b.total]), [[null, 1, 10], ["2026-07", 2, 20], ["2026-06", 1, 10]]);
   assert.deepEqual(batchRows(known, accounts), []);
 });
+
+test("rows saved in one upload follow what the rest of it shows", () => {
+  const at = (created_at: string, ...names: string[]) => names.map((d) => tx(d, null, { created_at }));
+  const statement = at("u1", "To A", "From B", "To C", "Noodles", "Tea");
+  const list = batchRows([...known, ...statement], accounts);
+  assert.deepEqual(list.map((b) => [b.accountId, b.reason, b.rows.length]), [["bank", "bank-move", 3], ["bank", "same-upload", 2]]);
+  // Too few hints: kept together, with the account left open.
+  const card = at("u2", "Noodles", "Tea", "Cake", "Bread", "To A");
+  const open = batchRows([...known, ...card], accounts).find((b) => b.upload)!;
+  assert.deepEqual([open.accountId, open.month, open.rows.length], [null, null, 4]);
+  // Hints that disagree, or an upload of a few rows, settle nothing.
+  const mixed = at("u3", "To A", "Cafe 1", "Noodles", "Tea", "Cake");
+  assert.equal(batchRows([...known, ...mixed], accounts).find((b) => b.rows.length === 3)!.accountId, null);
+  assert.equal(batchRows([...known, ...at("u4", "To A", "From B", "Tea")], accounts).at(-1)!.month, "2026-07");
+  // Another workspace saved at the same moment is another upload.
+  const away = tx("Tea", null, { created_at: "u1", workspace_id: "m" });
+  assert.equal(batchRows([...known, ...statement, away], accounts).at(-1)!.accountId, null);
+});

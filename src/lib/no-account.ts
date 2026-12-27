@@ -10,16 +10,22 @@ export type PlacedTx = {
   description: string | null;
   amount: number;
   tx_type: string;
+  created_at?: string; // rows from one upload share it exactly
 };
 export type Batch = {
   key: string;
   workspaceId: string;
-  month: string | null; // set when there is no clue, so rows are shown month by month
+  month: string | null; // set when there is no clue at all, so rows are shown month by month
+  upload: string | null; // set when the only clue is that the rows were saved together
   accountId: string | null; // the likely account
-  reason: "same-name" | "named" | "bank-move" | null;
+  reason: "same-name" | "named" | "bank-move" | "same-upload" | null;
   rows: PlacedTx[]; // oldest first
   total: number;
 };
+
+const UPLOAD_FROM = 5; // fewer rows saved at once say little
+const HINTED = 0.3; // share of an upload's rows that must point to an account
+const AGREE = 0.9; // and how many of those must point to the same one
 
 // The same payee, whatever reference number the bank added.
 const payee = (d: string | null) => (d ?? "").toLowerCase().replace(/[\d*]+/g, "").replace(/\s+/g, " ").trim();
@@ -60,12 +66,36 @@ export function batchRows(transactions: PlacedTx[], accounts: HomeAccount[]): Ba
     return named.length === 1 ? { accountId: named[0]!, reason: "named" } : { accountId: null, reason: null };
   };
 
+  // One upload is usually one statement, so what most of its rows show holds for the rest.
+  const uploadOf = (t: PlacedTx) => `${t.workspace_id}|${t.created_at}`;
+  const guesses = new Map<string, ReturnType<typeof guess>>();
+  const uploads = new Map<string, { rows: number; hints: Map<string, number> }>();
+  for (const t of transactions) {
+    if (!t.account_id) guesses.set(t.id, guess(t));
+    if (!t.created_at) continue;
+    const u = uploads.get(uploadOf(t)) ?? { rows: 0, hints: new Map<string, number>() };
+    uploads.set(uploadOf(t), u);
+    u.rows += 1;
+    const id = t.account_id ?? guesses.get(t.id)!.accountId;
+    if (id) u.hints.set(id, (u.hints.get(id) ?? 0) + 1);
+  }
+  const fromUpload = (t: PlacedTx): Pick<Batch, "accountId" | "reason" | "upload"> => {
+    const none = { accountId: null, reason: null, upload: null };
+    const u = t.created_at ? uploads.get(uploadOf(t)) : undefined;
+    if (!u || u.rows < UPLOAD_FROM) return none;
+    const hinted = [...u.hints.values()].reduce((s, c) => s + c, 0);
+    const [top] = [...u.hints].sort((a, b) => b[1] - a[1]);
+    if (top && hinted >= u.rows * HINTED && top[1] >= hinted * AGREE) return { accountId: top[0], reason: "same-upload", upload: null };
+    return { ...none, upload: t.created_at! };
+  };
+
   const batches = new Map<string, Batch>();
   for (const t of transactions) {
     if (t.account_id) continue;
-    const g = guess(t);
-    const month = g.accountId ? null : t.occurred_at.slice(0, 7);
-    const key = [t.workspace_id, g.accountId ?? "", g.reason ?? "", month ?? ""].join("|");
+    const own = guesses.get(t.id)!;
+    const g = own.accountId ? { ...own, upload: null } : fromUpload(t);
+    const month = g.accountId || g.upload ? null : t.occurred_at.slice(0, 7);
+    const key = [t.workspace_id, g.accountId ?? "", g.reason ?? "", g.upload ?? "", month ?? ""].join("|");
     const b = batches.get(key) ?? { key, workspaceId: t.workspace_id, month, ...g, rows: [], total: 0 };
     b.rows.push(t);
     b.total += Number(t.amount);
@@ -76,6 +106,7 @@ export function batchRows(transactions: PlacedTx[], accounts: HomeAccount[]): Ba
   return [...batches.values()].sort(
     (a, b) =>
       Number(!a.accountId) - Number(!b.accountId) ||
+      Number(!a.upload) - Number(!b.upload) ||
       (b.month ?? "").localeCompare(a.month ?? "") ||
       b.rows.length - a.rows.length ||
       a.key.localeCompare(b.key)
