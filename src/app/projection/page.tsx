@@ -95,6 +95,24 @@ export default async function ProjectionPage({
     </div>
   );
 
+  // A restarted plan begins later than the records do. Say where the months before it are.
+  const start = config.start_month;
+  const earlier = monthly.some((m) => m.month < start) && (
+    <p className="text-xs text-ink-subtle mb-4">
+      This plan starts in{" "}
+      {new Date(`${start}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}. Earlier
+      months are on{" "}
+      <Link href={`/budget?ws=${active.id}`} className="underline hover:text-ink">
+        Budget
+      </Link>{" "}
+      and{" "}
+      <Link href={`/review?ws=${active.id}`} className="underline hover:text-ink">
+        Monthly review
+      </Link>
+      .
+    </p>
+  );
+
   // Marriage flow — separate, lighter projection page
   if (isMarriageConfig(config)) {
     const actuals = monthly.map((m) => ({
@@ -127,6 +145,7 @@ export default async function ProjectionPage({
           {headerStarting}
         </header>
         <main className="flex-1 px-6 py-8 max-w-7xl w-full mx-auto">
+          {earlier}
           <MarriageProjectionClient
             workspaceId={active.id}
             initialConfig={config}
@@ -210,6 +229,7 @@ export default async function ProjectionPage({
             Restart from today
           </Link>
         </p>
+        {earlier}
         <ProjectionPageClient
           workspaceId={active.id}
           initialConfig={config as ProjectionConfig}
