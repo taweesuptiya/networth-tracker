@@ -206,6 +206,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r103-debts (on r102, so the newest combined preview): checked every worth figure for before or after debts. Goals measured against net worth (dashboard, Goals, summary) and the Marriage milestone progress now count debts. Personal's plan note and Restart the plan say "before debts", and the Debt & Equity line says its figure is what is owed. The goals summary no longer says "short" for goals that aren't saved for monthly. Goals tried with made-up rows on the stand-in only, PASS.
 - r104-january (on r103, so the newest combined preview): ran every page as 2 January 2027. Monthly review's savings rate is now everything kept out of everything earned (it averaged monthly rates, so one month with almost no pay saved swamped it), and such a month has no rate of its own. The long-term plan is compared part-way through the year instead of with its year end, and a restart in the first half of a year begins that year. The budget line names its year, and an unchanged net worth says "No change". Checked in December and January, PASS.
 - Lesson: rerun with the January clock whenever a page compares with a month or year.
+- r105-top (on r104, so the newest combined preview): the top of the dashboard is tighter on a phone (one-line title and buttons, the month and moved money said once), so "What to fix next" and its first button are on the first screen. The price refresh details no longer open wider than a phone (styled only, not opened in a test). Desktop unchanged, PASS.
 
 ## Backlog
 
