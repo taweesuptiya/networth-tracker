@@ -250,6 +250,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Known: the plan's net worth on the dashboard and the target on Monthly review differ, because the budget was saved before the plan's tax rate changed. Restarting the plan lines them up.
 - Lesson: compare what the plan holds with what the records hold. A whole kind of asset can be missing without any figure looking wrong.
 - Rounds 86 to 123 went live on 28 Dec 2026 with the owner's OK (main 0e8aa65). To go back: 57bb2b6.
+- r124-subs (on main 0e8aa65): a card's records end at its last month with at least a quarter of the month before's rows, so a few emailed receipts no longer make subscriptions look stopped. One charge after a gap of over two months isn't a subscription. Monthly total recomputed separately, PASS.
+- The test copy was brought up to date with live on 28 Dec: 5 new rows, a personal loan, one gift, new prices.
+- Lesson: refresh the test copy at the start of a session. New rows of a new kind find bugs that old data can't.
 
 ## Backlog
 
