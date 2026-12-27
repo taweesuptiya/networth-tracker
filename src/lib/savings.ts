@@ -34,7 +34,7 @@ export type SavingsSummary = {
   recent: SavingsMonth[]; // the last months with records, across years, without an unfinished newest one
   outgoPerMonth: number; // spending plus loan paydown, over `recent`
   outgoUnsorted: number; // part of that spending with no category, all of `recent` together
-  outgoLow: number | null; // the same without rows that have no category, which may be card bills counted twice; null when they hardly matter
+  outgoLow: number | null; // the same without rows that have no category and may be card bills counted twice; null when they hardly matter
   outgoMonths: number;
   cash: number;
   coverMonths: number | null; // null when there is no outgo to measure against
@@ -67,14 +67,15 @@ export function summarizeSavings(input: {
   workspaces: { id: string; name: string }[];
   cash: number;
   today: string; // YYYY-MM-DD
+  real?: Set<string>; // rows with no category known to be real spending
 }): SavingsSummary {
-  const { transactions, workspaces, cash, today } = input;
+  const { transactions, workspaces, cash, today, real } = input;
   const thisMonth = today.slice(0, 7);
-  const rows = new Map<string, { earned: number; spent: number; loan: number; unsorted: number; count: number; seen: Set<string> }>();
+  const rows = new Map<string, { earned: number; spent: number; loan: number; unsorted: number; doubt: number; count: number; seen: Set<string> }>();
   for (const t of transactions) {
     const month = String(t.occurred_at).slice(0, 7);
     if (month >= thisMonth) continue;
-    const r = rows.get(month) ?? { earned: 0, spent: 0, loan: 0, unsorted: 0, count: 0, seen: new Set<string>() };
+    const r = rows.get(month) ?? { earned: 0, spent: 0, loan: 0, unsorted: 0, doubt: 0, count: 0, seen: new Set<string>() };
     rows.set(month, r);
     r.seen.add(t.workspace_id);
     r.count += 1;
@@ -83,13 +84,19 @@ export function summarizeSavings(input: {
     else if (t.tx_type === "reimbursement") r.spent -= amount;
     else if (t.tx_type === "auto" && t.direction === "debit") {
       r.spent += amount;
-      if (!t.category?.trim()) r.unsorted += amount;
+      if (!t.category?.trim()) {
+        r.unsorted += amount;
+        if (!real?.has(t.id)) r.doubt += amount;
+      }
     } else if (t.tx_type === "expense" && !t.target_workspace_id) {
       // Money sent to the other workspace is spent there, so it isn't counted here.
       const principal = Math.min(amount, Math.max(0, Number(t.principal_amount ?? 0)));
       r.spent += amount - principal;
       r.loan += principal;
-      if (!t.category?.trim()) r.unsorted += amount - principal;
+      if (!t.category?.trim()) {
+        r.unsorted += amount - principal;
+        if (!real?.has(t.id)) r.doubt += amount - principal;
+      }
     }
   }
 
@@ -117,7 +124,7 @@ export function summarizeSavings(input: {
   const late = older.length >= 3 && count(all[0]) < middle(older.map(count)) * LATE_BELOW;
   const recent = late ? older : all.slice(0, COVER_WINDOW);
   const outgoPerMonth = recent.length > 0 ? sum(recent, outgo) / recent.length : 0;
-  const unsortedPerMonth = recent.length > 0 ? unsorted(recent) / recent.length : 0;
+  const doubtPerMonth = recent.length > 0 ? recent.reduce((s, m) => s + rows.get(m.month)!.doubt, 0) / recent.length : 0;
   const earned = sum(months, (m) => m.earned);
   const kept = sum(months, (m) => m.kept);
   return {
@@ -131,7 +138,7 @@ export function summarizeSavings(input: {
     recent,
     outgoPerMonth,
     outgoUnsorted: unsorted(recent),
-    outgoLow: outgoPerMonth > 0 && unsortedPerMonth >= outgoPerMonth * UNSURE ? Math.max(0, outgoPerMonth - unsortedPerMonth) : null,
+    outgoLow: outgoPerMonth > 0 && doubtPerMonth >= outgoPerMonth * UNSURE ? Math.max(0, outgoPerMonth - doubtPerMonth) : null,
     outgoMonths: recent.length,
     cash,
     coverMonths: outgoPerMonth > 0 ? cash / outgoPerMonth : null,

@@ -6,7 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { PlaceRows } from "@/components/place-rows";
 import { batchRows, type Batch, type HomeAccount, type PlacedTx } from "@/lib/no-account";
 
-const REASON: Record<NonNullable<Batch["reason"]>, string> = {
+const REASON: Record<Exclude<Batch["reason"], "bill-total" | null>, string> = {
   "same-name": "The same name was on this account before",
   named: "The account's name is in the description",
   "bank-move": "Money moved by bank transfer, or a card bill paid from the bank",
@@ -50,7 +50,7 @@ export default async function NoAccountPage() {
   const transactions = await fetchAllRows<PlacedTx>((from, to) =>
     supabase
       .from("transactions")
-      .select("id, workspace_id, account_id, occurred_at, description, amount, tx_type, created_at")
+      .select("id, workspace_id, account_id, occurred_at, description, amount, tx_type, direction, created_at")
       .in("workspace_id", workspaces.map((w) => w.id))
       .order("occurred_at")
       .order("id")
@@ -85,7 +85,7 @@ export default async function NoAccountPage() {
               ? `Likely ${accountName(b.accountId)}, saved in ${nameOf(b.workspaceId)}`
               : `${groupTitle(b)}, saved in ${nameOf(b.workspaceId)}`,
             why: b.reason
-              ? `${REASON[b.reason]}. Untick any that don't belong.`
+              ? `${b.reason === "bill-total" ? `One upload. ${b.bill!.rows} of its rows add up to exactly ${b.bill!.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, the bill paid on ${day(b.bill!.paidOn)}` : REASON[b.reason]}. Untick any that don't belong.`
               : b.upload
                 ? "Saved together, so most are likely from one card. Find a few in your card apps, untick any from another card, then choose the account."
                 : "No clue in the description. Untick rows from other cards, then choose the account.",

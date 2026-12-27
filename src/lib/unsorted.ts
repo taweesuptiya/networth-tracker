@@ -107,6 +107,11 @@ const nearly = (a: number, b: number) => Math.abs(Number(a) - Number(b)) <= 1;
 const bankCode = (t: UnsortedTx) => /\(([A-Z]{4,}\d*)\)/.exec(t.description ?? "")?.[1] ?? null;
 const spends = (t: UnsortedTx) => t.tx_type === "expense" || (t.tx_type === "auto" && t.direction === "debit");
 
+// Bills confirmed by the card whose purchases aren't saved. They are the only
+// record of that spending, so they count as real, not as counted twice.
+export const onlyRecord = (transactions: UnsortedTx[]): Set<string> =>
+  new Set(summarizeUnsorted(transactions).rows.filter((r) => r.clue?.kind === "card-bill" && r.advice?.do === "wait").map((r) => r.tx.id));
+
 export function summarizeUnsorted(transactions: UnsortedTx[]): UnsortedSummary {
   const open = transactions.filter((t) => !t.category?.trim() && COUNTED.has(t.tx_type));
   const sorted = transactions.filter((t) => t.category?.trim());

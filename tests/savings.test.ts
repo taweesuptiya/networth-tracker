@@ -70,3 +70,10 @@ test("a lower outgo is given only when spending with no category matters", () =>
   assert.equal(run([...month("10", 5), ...month("11", 5)]).outgoLow, null);
   assert.equal(run([]).outgoLow, null);
 });
+
+test("spending known to be real stays in the lower outgo", () => {
+  const bill = tx("2026-11-02", "expense", 100, { category: null });
+  const rows = [tx("2026-11-01", "expense", 300), bill, tx("2026-11-03", "expense", 50, { category: null })];
+  const s = summarizeSavings({ transactions: rows, cash: 0, today: "2026-12-25", workspaces: [], real: new Set([bill.id]) });
+  assert.deepEqual([s.outgoPerMonth, s.outgoLow, s.unsortedSpending], [450, 400, 150]);
+});

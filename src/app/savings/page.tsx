@@ -5,7 +5,9 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
 import { valueInBase, type AssetRow } from "@/lib/money";
+import { loadRecords } from "@/lib/records-load";
 import { reviewYear, savingsFrom, summarizeSavings, type SavingsTx } from "@/lib/savings";
+import { onlyRecord } from "@/lib/unsorted";
 
 const full = (n: number | null) => {
   if (n == null) return "—";
@@ -57,7 +59,7 @@ export default async function SavingsPage() {
   const cash = ((assetRes.data ?? []) as (AssetRow & { workspace_id: string })[])
     .filter((a) => byId.has(a.workspace_id))
     .reduce((sum, a) => sum + valueInBase(a, currency, Number(byId.get(a.workspace_id)?.usd_to_thb ?? 32.33)), 0);
-  const s = summarizeSavings({ transactions, workspaces, cash, today });
+  const s = summarizeSavings({ transactions, workspaces, cash, today, real: onlyRecord((await loadRecords()).transactions) });
   const gaps = s.months.filter((m) => m.missing.length > 0);
 
   return (
@@ -115,7 +117,7 @@ export default async function SavingsPage() {
             sub={
               s.outgoMonths === 0
                 ? "No full month recorded yet"
-                : `${full(s.cash)} in cash, ${full(s.outgoPerMonth)} going out a month${s.outgoLow ? `. Up to ${(Math.max(0, s.cash) / s.outgoLow).toFixed(1)} if what has no category is card bills` : ""}`
+                : `${full(s.cash)} in cash, ${full(s.outgoPerMonth)} going out a month${s.outgoLow ? `. Up to ${(Math.max(0, s.cash) / s.outgoLow).toFixed(1)} if the unconfirmed payments with no category are card bills counted twice` : ""}`
             }
           />
         </section>

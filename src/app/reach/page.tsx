@@ -7,7 +7,9 @@ import { StatCard } from "@/components/page-parts";
 import { listBills, type BillDebt, type BillPayment } from "@/lib/bills";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { coverFrom, groupBySpeed, guessedLine, readAmount, type Speed } from "@/lib/reach";
+import { loadRecords } from "@/lib/records-load";
 import { savingsFrom, summarizeSavings, type SavingsTx } from "@/lib/savings";
+import { onlyRecord } from "@/lib/unsorted";
 
 const full = (n: number | null) => {
   if (n == null) return "—";
@@ -109,7 +111,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
     today,
   }).reduce((s, b) => s + b.overstated, 0);
   const cards = cardDebts.reduce((s, d) => s + Number(d.balance), 0) - paidAlready;
-  const { outgoPerMonth, outgoUnsorted, outgoLow } = summarizeSavings({ transactions, workspaces, cash, today });
+  const { outgoPerMonth, outgoUnsorted, outgoLow } = summarizeSavings({ transactions, workspaces, cash, today, real: onlyRecord((await loadRecords()).transactions) });
   const guess = guessedLine(tiers);
   const plan = need == null ? null : coverFrom(tiers, need);
 
@@ -161,7 +163,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
             )}
             {outgoUnsorted > 0 && (
               <li>
-                {`Spending of about ${full(outgoPerMonth)} ${currency} a month may be too high: some payments have no category and could be card bills.${outgoLow == null ? "" : ` Without them it is ${full(outgoLow)}.`} `}
+                {`Spending of about ${full(outgoPerMonth)} ${currency} a month may be too high: some payments have no category and could be card bills.${outgoLow == null ? "" : ` Without the unconfirmed ones it is ${full(outgoLow)}.`} `}
                 <Link href="/unsorted" className="underline">
                   Sort them
                 </Link>

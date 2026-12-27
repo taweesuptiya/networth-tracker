@@ -66,3 +66,18 @@ test("rows saved in one upload follow what the rest of it shows", () => {
   const away = tx("Tea", null, { created_at: "u1", workspace_id: "m" });
   assert.equal(batchRows([...known, ...statement, away], accounts).at(-1)!.accountId, null);
 });
+
+test("an upload whose days add up to a card's bill belongs to that card", () => {
+  const rows = ["01", "03", "05", "07", "09", "25"].map((d, i) =>
+    tx(`Shop number ${"abcdef"[i].repeat(5)}`, null, { created_at: "u9", occurred_at: `2026-07-${d}`, amount: 100.1 + i, direction: "debit" })
+  );
+  const bill = (amount: number, account: string, on = "2026-07-20") => tx("Thank you", account, { tx_type: "cc_payment_received", direction: "credit", amount, occurred_at: on });
+  const first = (...bills: PlacedTx[]) => batchRows([...known, ...bills, ...rows], accounts)[0];
+  const sum = 510.5; // the first five rows
+  const b = first(bill(sum, "red"));
+  assert.deepEqual([b.accountId, b.reason, b.rows.length, b.bill?.rows, b.bill?.amount], ["red", "bill-total", 6, 5, sum]);
+  assert.equal(first(bill(sum + 0.01, "red")).accountId, null);
+  assert.equal(first(bill(sum, "red", "2026-07-08")).accountId, null);
+  assert.equal(first(bill(sum, "red", "2026-09-20")).accountId, null);
+  assert.equal(first(bill(sum, "red"), bill(sum, "blue")).accountId, null);
+});
