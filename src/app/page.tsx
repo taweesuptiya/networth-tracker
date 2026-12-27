@@ -12,6 +12,7 @@ import { FxEditor } from "@/components/fx-editor";
 import { RefreshButton } from "@/components/refresh-button";
 import { AppShell } from "@/components/app-shell";
 import { TodoList, TodoListLoading } from "@/components/todo-list";
+import { PhoneFold } from "@/components/phone-fold";
 import { AtAGlance } from "@/components/at-a-glance";
 import { outOfDate } from "@/lib/marriage-plan";
 import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
@@ -265,7 +266,23 @@ export default async function Home({
     cash: cashByMonth(monthly),
   }).map((w) => (afterDebts ? { ...w, total: w.total - owedAt(w.month, owed, monthly) } : w));
   const planNow = rows.find((r) => r.month === currentMonthKey)?.total_networth;
-  const planDrifted = afterDebts && planNow != null && outOfDate(planNow, total - owed);
+  const planReal = afterDebts ? total - owed : total;
+  const planDrifted = planNow != null && outOfDate(planNow, planReal);
+
+  // The answers shown on a phone while the charts are folded.
+  const spentNow = monthly.find((m) => m.month === currentMonthKey)?.expense ?? 0;
+  const budgetNow = savedBudgets.find((b) => b.month === currentMonthKey)?.expense_budget ?? 0;
+  const spendingAnswer = `${fmt(spentNow)} spent this month${budgetNow > 0 ? ` of ${fmt(budgetNow)} budgeted` : ""}`;
+  const allocationAnswer = [...allocation]
+    .filter((a) => a.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .map((a) => `${a.type} ${Math.round((a.value / total) * 100)}%`)
+    .join(", ");
+  const firstSaved = [...investmentByMonth.keys()].sort()[0];
+  const historyAnswer =
+    firstSaved && firstSaved < currentMonthKey
+      ? `${fmt(investmentByMonth.get(firstSaved)!)} in ${new Date(`${firstSaved}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })}, ${fmt(total)} now`
+      : undefined;
 
   // Tax funds really bought this year (personal workspace only)
   const taxYear = Number(todayIso.slice(0, 4));
@@ -527,12 +544,13 @@ export default async function Home({
           <div className="lg:col-span-2">
             {planDrifted && (
               <p className="text-sm mb-3">
-                {`The plan below says ${fmt(planNow)} ${baseCurrency} after debts, and you own ${fmt(total - owed)}. `}
-                <Link href={`/projection?ws=${active.id}`} className="underline hover:text-ink">
-                  Bring it up to date
+                {`Your plan says ${fmt(planNow)} ${baseCurrency}${afterDebts ? " after debts" : ""} by the end of this month, and you own ${fmt(planReal)}. `}
+                <Link href={afterDebts ? `/projection?ws=${active.id}` : "/plan-restart"} className="underline hover:text-ink">
+                  {afterDebts ? "Bring it up to date" : "Restart it from today"}
                 </Link>
               </p>
             )}
+            <PhoneFold title="Net worth and spending charts" answer={spendingAnswer}>
             <DashboardCharts
               chartTitle={afterDebts ? "Net worth after debts, planned and actual" : undefined}
               rows={chartRows}
@@ -540,8 +558,10 @@ export default async function Home({
               savedBudgets={savedBudgets}
               actualNetworth={actualNetworth}
             />
+            </PhoneFold>
           </div>
           <div className="space-y-5">
+            <PhoneFold title="Allocation" answer={allocationAnswer}>
             <div className="card-surface rounded-2xl p-5">
               <div className="flex items-baseline justify-between mb-2">
                 <h2 className="display italic text-lg leading-none">Allocation</h2>
@@ -551,6 +571,7 @@ export default async function Home({
               </div>
               <AllocationChart data={allocation} baseCurrency={baseCurrency} />
             </div>
+            </PhoneFold>
             <div className="card-surface rounded-2xl p-5">
               <CashflowCalendar
                 items={projectedItems}
@@ -564,6 +585,7 @@ export default async function Home({
         {/* PORTFOLIO HISTORY AND GOALS + TAX FUNDS AND MILESTONES */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
           <div className={(hasAside ? "lg:col-span-2" : "lg:col-span-3") + " space-y-5"}>
+            <PhoneFold title="Portfolio history" answer={historyAnswer}>
             <div className="card-surface rounded-2xl p-5">
               <div className="flex items-baseline justify-between mb-4">
                 <h2 className="display italic text-xl leading-none">Portfolio History</h2>
@@ -579,6 +601,7 @@ export default async function Home({
                 usdToThb={usdToThb}
               />
             </div>
+            </PhoneFold>
             <div className="card-surface rounded-2xl p-5">
               <GoalTracker
                 workspaceId={active.id}
@@ -690,7 +713,7 @@ export default async function Home({
                 );
               })}
             </div>
-            {upcomingMilestones.some((m) => m.month < currentMonthKey) && (
+            {!planDrifted && upcomingMilestones.some((m) => m.month < currentMonthKey) && (
               <p className="text-xs text-ink-subtle mt-3">
                 Your projection has drifted from what you own.{" "}
                 <Link
