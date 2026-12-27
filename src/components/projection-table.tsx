@@ -288,7 +288,7 @@ export function ProjectionTable({
               highlight
             />
             <Row
-              label="↳ Total (actual, as on the dashboard)"
+              label="↳ Total (actual before debts, as on the dashboard)"
               values={visible.map((r) => actualWorthByMonth[r.month] ?? 0)}
               muted
             />

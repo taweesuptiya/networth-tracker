@@ -215,6 +215,15 @@ export default async function Home({
     investmentByMonth.set(m, (investmentByMonth.get(m) ?? 0) + converted);
   }
 
+  // Same total as Debt & Equity: every active debt's balance.
+  const { data: debtRows, error: debtRowsError } = await supabase
+    .from("debts")
+    .select("balance")
+    .eq("workspace_id", active.id)
+    .eq("is_active", true);
+  if (debtRowsError) throw new Error(`Could not load your debts: ${debtRowsError.message}`);
+  const owed = (debtRows ?? []).reduce((s, d) => s + Number(d.balance), 0);
+
   // Daily net worth snapshots (09:00 job): the last one of each month is that
   // month's real total. Used where no per-asset monthly snapshot exists, before
   // falling back to the cash-flow estimate.
@@ -409,7 +418,16 @@ export default async function Home({
               <p className="metric" style={fitText(fmt(total), "3.75rem")}>
                 {fmt(total)}
               </p>
-              <p className="text-xs text-ink-subtle mt-2 font-mono">{baseCurrency}</p>
+              <p className="text-xs text-ink-subtle mt-2 font-mono">
+                {baseCurrency}
+                {owed > 0 && " before debts"}
+              </p>
+              {owed > 0 && (
+                <Link href={`/debt?ws=${active.id}`} className="block text-sm mt-1 hover:underline">
+                  <span className="font-mono">{fmt(total - owed)}</span> after{" "}
+                  <span className="font-mono">{fmt(owed)}</span> of debts
+                </Link>
+              )}
             </div>
             <div className="flex items-end justify-between gap-3 mt-2 pt-3 border-t border-ink/10">
               <div>

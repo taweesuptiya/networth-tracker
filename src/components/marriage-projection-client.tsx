@@ -310,13 +310,15 @@ function MarriageProjectionTable({
   actuals,
   savedBudgets,
   workspaceId,
-  startingSavings,
+  actualWorthByMonth,
+  actualSavingByMonth,
 }: {
   rows: MarriageMonthRow[];
   actuals: ActualMonth[];
   savedBudgets: SavedBudgetMarriage[];
   workspaceId: string;
-  startingSavings: number;
+  actualWorthByMonth: Record<string, number>;
+  actualSavingByMonth: Record<string, number>;
 }) {
   const [showAll, setShowAll] = useState(false);
   const [expandExpenses, setExpandExpenses] = useState(false);
@@ -325,18 +327,6 @@ function MarriageProjectionTable({
 
   const actualMap = new Map(actuals.map((a) => [a.month, a]));
   const budgetMap = new Map(savedBudgets.map((b) => [b.month, b]));
-
-  // Running actual savings balance: start from the configured starting balance
-  // and accumulate real income − expense each month (mirrors personal's actualSavingByMonth)
-  const actualSavingByMonth = new Map<string, number>();
-  let runningSaving = startingSavings;
-  for (const r of rows) {
-    const a = actualMap.get(r.month);
-    if (a) {
-      runningSaving += (a.net ?? a.income - a.expense);
-      actualSavingByMonth.set(r.month, runningSaving);
-    }
-  }
 
   // Collect all expense category labels
   const allCategories = new Set<string>();
@@ -491,7 +481,7 @@ function MarriageProjectionTable({
               muted
             />
             <Row
-              label="↳ Actual (Income − Expense)"
+              label="↳ Actual (in − out, moved money included)"
               values={visible.map((r) => {
                 const a = actualMap.get(r.month);
                 return a ? (a.net ?? a.income - a.expense) : 0;
@@ -509,8 +499,8 @@ function MarriageProjectionTable({
             {/* Savings */}
             <Row label="Savings (forecast)" values={visible.map((r) => r.saving_balance)} />
             <Row
-              label="↳ Savings (actual, from income−expense)"
-              values={visible.map((r) => actualSavingByMonth.get(r.month) ?? 0)}
+              label="↳ Savings (actual, worked back from today’s cash)"
+              values={visible.map((r) => actualSavingByMonth[r.month] ?? 0)}
               muted
             />
 
@@ -527,12 +517,8 @@ function MarriageProjectionTable({
               highlight
             />
             <Row
-              label="↳ Total networth (actual savings + forecast equity)"
-              values={visible.map((r) => {
-                const actualSaving = actualSavingByMonth.get(r.month);
-                if (actualSaving == null) return 0;
-                return actualSaving + r.equity;
-              })}
+              label="↳ Total (actual before debts, as on the dashboard)"
+              values={visible.map((r) => actualWorthByMonth[r.month] ?? 0)}
               muted
             />
             <Row
@@ -554,7 +540,7 @@ function MarriageProjectionTable({
                 <Row label="  Savings (forecast)" values={visible.map((r) => r.saving_balance)} muted />
                 <Row
                   label="  Savings (actual)"
-                  values={visible.map((r) => actualSavingByMonth.get(r.month) ?? 0)}
+                  values={visible.map((r) => actualSavingByMonth[r.month] ?? 0)}
                   muted
                 />
                 <Row label="  Condo equity (forecast)" values={visible.map((r) => r.equity)} muted />
@@ -574,11 +560,16 @@ export function MarriageProjectionClient({
   initialConfig,
   actuals,
   savedBudgets: initialBudgets,
+  actualWorthByMonth,
+  actualSavingByMonth,
 }: {
   workspaceId: string;
   initialConfig: MarriageProjectionConfig | null;
   actuals: ActualMonth[];
   savedBudgets: SavedBudgetMarriage[];
+  /** Really held at each month end, worked back from today where no balance is saved */
+  actualWorthByMonth: Record<string, number>;
+  actualSavingByMonth: Record<string, number>;
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<MarriageProjectionConfig>(
@@ -890,7 +881,8 @@ export function MarriageProjectionClient({
         actuals={actuals}
         savedBudgets={budgets}
         workspaceId={workspaceId}
-        startingSavings={cfg.starting.savings}
+        actualWorthByMonth={actualWorthByMonth}
+        actualSavingByMonth={actualSavingByMonth}
       />
     </>
   );

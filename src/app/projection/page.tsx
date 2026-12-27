@@ -89,7 +89,7 @@ export default async function ProjectionPage({
 
   const headerStarting = (
     <div className="text-xs text-zinc-500">
-      Net worth now:{" "}
+      Net worth now, before debts:{" "}
       {Math.round(netWorthNow).toLocaleString("en-US", {
         maximumFractionDigits: 0,
       })}{" "}
@@ -114,6 +114,63 @@ export default async function ProjectionPage({
       .
     </p>
   );
+
+  const { data: massRows, error: massRowsError } = await supabase
+    .from("monthly_asset_snapshots")
+    .select("month, value, asset_id, currency")
+    .eq("workspace_id", active.id);
+  if (massRowsError) throw new Error(`Could not load your monthly values: ${massRowsError.message}`);
+  const { data: assetMeta, error: assetMetaError } = await supabase
+    .from("assets")
+    .select("id, name, type")
+    .eq("workspace_id", active.id);
+  if (assetMetaError) throw new Error(`Could not load your holdings: ${assetMetaError.message}`);
+  // What was really held at each month end, the same way the dashboard works it out.
+  const cashIds = new Set((assetMeta ?? []).filter((a) => a.type === "Cash").map((a) => a.id as string));
+  const totals = new Map<string, number>();
+  const cash = new Map<string, number>();
+  for (const r of fillSnapshotGaps(
+    (massRows ?? []).map((r) => ({
+      month: String(r.month),
+      asset_id: String(r.asset_id),
+      value: Number(r.value),
+      currency: String(r.currency ?? active.base_currency),
+    }))
+  ).rows) {
+    const m = r.month.slice(0, 7);
+    const value = convertCurrency(r.value, r.currency, active.base_currency, usdToThb);
+    totals.set(m, (totals.get(m) ?? 0) + value);
+    if (cashIds.has(r.asset_id)) cash.set(m, (cash.get(m) ?? 0) + value);
+  }
+  const dailySnaps = await fetchAllRows((from, to) =>
+    supabase
+      .from("networth_snapshots")
+      .select("recorded_at, total_value, currency")
+      .eq("workspace_id", active.id)
+      .order("recorded_at")
+      .order("id")
+      .range(from, to)
+  );
+  // Ordered by time, so the last of each month wins.
+  const dailyByMonth = new Map(
+    dailySnaps.map((d) => [
+      String(d.recorded_at).slice(0, 7),
+      convertCurrency(Number(d.total_value), String(d.currency), active.base_currency, usdToThb),
+    ])
+  );
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  // Personal buys funds out of its cash, so cash flow can't stand in for a missing cash balance there.
+  const worthByMonth = (saved: Map<string, number>, now: number, daily: Map<string, number>, walkBack: boolean) =>
+    Object.fromEntries(
+      actualWorth({
+        months: [...new Set([...monthly.map((m) => m.month), ...saved.keys(), today.slice(0, 7)])],
+        current: today.slice(0, 7),
+        today: now,
+        saved,
+        daily,
+        net: walkBack ? new Map(monthly.map((m) => [m.month, m.net])) : new Map(),
+      }).map((w) => [w.month, w.total])
+    );
 
   // Marriage flow — separate, lighter projection page
   if (isMarriageConfig(config)) {
@@ -153,6 +210,8 @@ export default async function ProjectionPage({
             initialConfig={config}
             actuals={actuals}
             savedBudgets={savedBudgets}
+            actualWorthByMonth={worthByMonth(totals, netWorthNow, dailyByMonth, true)}
+            actualSavingByMonth={worthByMonth(cash, actualSavingsBalance, new Map(), true)}
           />
         </main>
       </AppShell>
@@ -160,16 +219,6 @@ export default async function ProjectionPage({
   }
 
   // Personal flow — existing rich projection
-  const { data: massRows, error: massRowsError } = await supabase
-    .from("monthly_asset_snapshots")
-    .select("month, value, asset_id, currency")
-    .eq("workspace_id", active.id);
-  if (massRowsError) throw new Error(`Could not load your monthly values: ${massRowsError.message}`);
-  const { data: assetMeta, error: assetMetaError } = await supabase
-    .from("assets")
-    .select("id, name, type")
-    .eq("workspace_id", active.id);
-  if (assetMetaError) throw new Error(`Could not load your holdings: ${assetMetaError.message}`);
   const assetNameById = new Map((assetMeta ?? []).map((a) => [a.id as string, a.name as string]));
   const assetMonthValues = new Map<string, Map<string, number>>();
   for (const r of massRows ?? []) {
@@ -189,53 +238,6 @@ export default async function ProjectionPage({
     );
     inner.set(m, (inner.get(m) ?? 0) + value);
   }
-
-  // What was really held at each month end, the same way the dashboard works it out.
-  const cashIds = new Set((assetMeta ?? []).filter((a) => a.type === "Cash").map((a) => a.id as string));
-  const totals = new Map<string, number>();
-  const cash = new Map<string, number>();
-  for (const r of fillSnapshotGaps(
-    (massRows ?? []).map((r) => ({
-      month: String(r.month),
-      asset_id: String(r.asset_id),
-      value: Number(r.value),
-      currency: String(r.currency ?? active.base_currency),
-    }))
-  ).rows) {
-    const m = r.month.slice(0, 7);
-    const value = convertCurrency(r.value, r.currency, active.base_currency, usdToThb);
-    totals.set(m, (totals.get(m) ?? 0) + value);
-    if (cashIds.has(r.asset_id)) cash.set(m, (cash.get(m) ?? 0) + value);
-  }
-  const dailySnaps = await fetchAllRows((from, to) =>
-    supabase
-      .from("networth_snapshots")
-      .select("recorded_at, total_value, currency")
-      .eq("workspace_id", active.id)
-      .order("recorded_at")
-      .order("id")
-      .range(from, to)
-  );
-  // Ordered by time, so the last of each month wins.
-  const dailyByMonth = new Map(
-    dailySnaps.map((d) => [
-      String(d.recorded_at).slice(0, 7),
-      convertCurrency(Number(d.total_value), String(d.currency), active.base_currency, usdToThb),
-    ])
-  );
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-  // Cash has no daily total, and cash flow can't stand in for its balance.
-  const worthByMonth = (saved: Map<string, number>, now: number, daily: Map<string, number>) =>
-    Object.fromEntries(
-      actualWorth({
-        months: [...new Set([...monthly.map((m) => m.month), ...saved.keys(), today.slice(0, 7)])],
-        current: today.slice(0, 7),
-        today: now,
-        saved,
-        daily,
-        net: saved === totals ? new Map(monthly.map((m) => [m.month, m.net])) : new Map(),
-      }).map((w) => [w.month, w.total])
-    );
 
   const savedBudgets: SavedBudget[] = (budgetRows ?? []).map((b) => ({
     month: String(b.month).slice(0, 7),
@@ -284,8 +286,8 @@ export default async function ProjectionPage({
           initialConfig={config as ProjectionConfig}
           actuals={actuals}
           savedBudgets={savedBudgets}
-          actualWorthByMonth={worthByMonth(totals, netWorthNow, dailyByMonth)}
-          actualSavingByMonth={worthByMonth(cash, actualSavingsBalance, new Map())}
+          actualWorthByMonth={worthByMonth(totals, netWorthNow, dailyByMonth, true)}
+          actualSavingByMonth={worthByMonth(cash, actualSavingsBalance, new Map(), false)}
           assetMonthValues={Object.fromEntries(
             Array.from(assetMonthValues.entries()).map(([name, inner]) => [
               name,
