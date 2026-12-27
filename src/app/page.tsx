@@ -401,7 +401,7 @@ export default async function Home({
             {dateString}
           </span>
           <span className="text-[11px] uppercase tracking-[0.2em] text-ink-faint font-mono">
-            № 01 · Dashboard
+            Dashboard
           </span>
         </div>
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">

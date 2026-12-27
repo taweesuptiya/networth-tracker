@@ -286,7 +286,7 @@ export default async function ReviewPage({
       <header className="px-4 pt-6 pb-4 md:px-10 md:pt-10 md:pb-6 border-b">
         <div className="flex items-baseline gap-4 mb-2">
           <span className="text-[11px] uppercase tracking-[0.2em] text-ink-faint font-mono">
-            № 06 · Monthly Review
+            Monthly Review
           </span>
         </div>
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">

@@ -10,7 +10,7 @@ export default function NotFound() {
           Dashboard
         </Link>
         <Link href="/pages" className="underline">
-          All pages
+          Find a tool
         </Link>
       </p>
     </main>

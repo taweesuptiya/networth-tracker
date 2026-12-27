@@ -1,39 +1,46 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 export const ONBOARDING_KEY = "ledger_onboarded_v1";
 
+// One step per item in the menu, in the same order.
 const steps = [
   {
     num: "01",
-    tag: "Welcome",
-    title: "Your personal ledger.",
-    body: "Ledger tracks your net worth, monthly spending, and financial future — all in one place. This quick tour will walk you through everything in under a minute.",
+    tag: "Dashboard",
+    href: "/",
+    title: "Start here.",
+    body: "The dashboard shows what you are worth, what to fix next, and the key answers from the other pages. Most days it is all you need.",
   },
   {
     num: "02",
-    tag: "Dashboard",
-    title: "See where you stand.",
-    body: "The dashboard shows your total net worth across all assets — stocks, cash, property, crypto — converted to your base currency. The chart tracks how it moves over time.",
+    tag: "Own & owe",
+    href: "/own",
+    title: "What you have, less your debts.",
+    body: "Investments, cash, the home, loans and bills. Each line gives the answer, and a button when something needs you.",
   },
   {
     num: "03",
-    tag: "Upload & Transactions",
-    title: "Import your bank statements.",
-    body: "Upload PDF statements from your bank. Ledger reads the transactions automatically and links them to the right account. You can also browse, search, and filter every transaction.",
+    tag: "Money in & out",
+    href: "/money",
+    title: "Where the money goes.",
+    body: "Income, spending, subscriptions, work costs and the household. Open a line to see the detail behind it.",
   },
   {
     num: "04",
-    tag: "Accounts & Rules",
-    title: "Manage assets and categories.",
-    body: "Add your assets and set their price source (Yahoo Finance, Finnomena, or manual). Create rules to auto-categorise transactions so your monthly review is always clean.",
+    tag: "Plan ahead",
+    href: "/ahead",
+    title: "What comes next.",
+    body: "Cash for the coming weeks, budget, savings, goals and the long-term projection.",
   },
   {
     num: "05",
-    tag: "Review & Projection",
-    title: "Review the past, plan the future.",
-    body: "Monthly review connects each month's spending to your asset balance change. Projection forecasts your net worth based on your savings rate — so you can see when you hit your goals.",
+    tag: "Records",
+    href: "/records",
+    title: "Keep it right.",
+    body: "Upload bank and card statements, look up a transaction, and answer the questions the tracker isn't sure about. Can't find something? Use Find a tool in the menu.",
   },
 ];
 
@@ -93,12 +100,16 @@ export function OnboardingModal({
           <p className="text-sm text-ink-subtle leading-relaxed min-h-[72px]">
             {current.body}
           </p>
+          <Link href={current.href} onClick={handleClose} className="text-sm underline hover:text-ink inline-block mt-3">
+            Open {current.tag}
+          </Link>
 
           {/* Dot indicators */}
           <div className="flex gap-1.5 mt-6 mb-8">
             {steps.map((_, i) => (
               <button
                 key={i}
+                aria-label={`Step ${i + 1}: ${steps[i].tag}`}
                 onClick={() => setStep(i)}
                 className={
                   "h-1 rounded-full transition-all duration-300 " +

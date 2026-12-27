@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { BriefLines, type Row } from "@/components/brief-lines";
@@ -7,6 +8,12 @@ import { byNeed } from "@/lib/brief";
 import { loadLines } from "@/lib/brief-load";
 import { PAGE_GROUPS, type PageGroup } from "@/lib/pages";
 import { createClient } from "@/lib/supabase/server";
+
+// Used often enough to stay at the top of Records.
+const EVERYDAY = [
+  { href: "/statements", label: "Upload a statement" },
+  { href: "/transactions", label: "Find a transaction" },
+];
 
 // One of the four main pages: the answer to every question in its group, what
 // needs doing first, then the tools that have nothing to report by themselves.
@@ -22,6 +29,19 @@ export async function MainPage({ href }: { href: string }) {
     <AppShell userEmail={user.email ?? null}>
       <header className="px-4 pt-6 pb-4 md:px-10 md:pt-10 md:pb-6 border-b">
         <h1 className="display text-4xl md:text-5xl leading-[1.05]">{group.name}</h1>
+        {href === "/records" && (
+          <nav aria-label="Everyday tools" className="flex flex-wrap gap-2 mt-4">
+            {EVERYDAY.map((t) => (
+              <Link
+                key={t.href}
+                href={t.href}
+                className="px-3 py-1.5 rounded-lg text-sm border border-zinc-300 dark:border-zinc-700 hover:text-ink whitespace-nowrap"
+              >
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+        )}
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-5xl w-full mx-auto">
         {href === "/records" && (
