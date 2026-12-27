@@ -176,6 +176,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r82-why-changed (on r81, so the newest combined preview): `/why-changed` splits each month's change in what you own into prices, holdings bought, cash and typed values, and names holdings whose price can't be followed, PASS. All 11 months equal separate SQL; one-month workspaces say so.
 - r83-catch-up (on r82, so the newest combined preview, r80 to r83): Upload and the dashboard list point out unlocked statements that were never checked against the records, with one button that looks back far enough to reach them all, PASS. The count and oldest date equal SQL. The button was not pressed: it runs the real import.
 - Lesson: a preview address label can't pass 63 characters, so `rN-<slug>` must be 14 characters or fewer. r74, r75, r79 and r82-why-changed were too long; r82 is also pushed as `r82-why`.
+- r84-links (on r83, so the newest combined preview, r80 to r84): a transfer whose other side can't be saved is put on "Needs a look", in uploads and in the daily import, PASS by tests, build and reading. Not run against a real import.
 
 ## Backlog
 
@@ -187,6 +188,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 
 ## Needs the owner (data or schema)
 
+- One May transfer to the shared workspace has no matching deposit there.
 - Charges saved in both workspaces in one early month.
 - Large uncategorized rows in the shared workspace, and one month there with no records.
 - Work bonuses filed as paybacks.
