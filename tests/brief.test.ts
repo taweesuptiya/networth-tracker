@@ -19,7 +19,7 @@ const calm: Facts = {
   work: { open: 0, recent: 0, days: 90 },
   places: { name: "A Shop", total: 10 },
   people: { paid: 10, received: 5, year: 2026 },
-  savings: { year: "2026", kept: 10, rate: 12.4 },
+  savings: { year: "2026", kept: 10, rate: 12.4, unsorted: 0 },
   cash: { lowest: 100, on: "5 May", belowZero: false, perMonth: 300, from: null },
   budget: { months: 3, year: "2026", left: 10, over: 0 },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
@@ -112,4 +112,10 @@ test("work costs point at the recent ones first", () => {
   assert.equal(work(100, 40), "Work costs with no matching payback. 40 is from the last 90 days, so check that first.");
   assert.equal(work(100, 0), "Work costs with no matching payback.");
   assert.equal(work(0, 0), "Every work cost has a payback.");
+});
+
+test("what was kept says when unsorted spending could change it", () => {
+  const kept = (unsorted: number) => line({ savings: { year: "2026", kept: 100, rate: 10, unsorted } }, "/savings").say;
+  assert.equal(kept(60), "Kept in 2026, 10% of what you earned. 60 of spending has no category, so it may be more.");
+  assert.equal(kept(10), "Kept in 2026, 10% of what you earned.");
 });

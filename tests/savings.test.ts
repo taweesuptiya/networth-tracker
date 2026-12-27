@@ -63,3 +63,10 @@ test("early in a year the average reaches back, and skips an unfinished newest m
 test("records load from the year on show, or further back when it is new", () => {
   assert.deepEqual(["2026-12-27", "2027-01-03", "2027-02-14"].map(savingsFrom), ["2026-01-01", "2026-01-01", "2026-05-01"]);
 });
+
+test("a lower outgo is given only when spending with no category matters", () => {
+  const month = (m: string, bills: number) => [tx(`2026-${m}-01`, "expense", 300), tx(`2026-${m}-02`, "expense", bills, { category: null })];
+  assert.deepEqual([run([...month("10", 100), ...month("11", 100)]).outgoPerMonth, run([...month("10", 100), ...month("11", 100)]).outgoLow], [400, 300]);
+  assert.equal(run([...month("10", 5), ...month("11", 5)]).outgoLow, null);
+  assert.equal(run([]).outgoLow, null);
+});

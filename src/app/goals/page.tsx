@@ -74,6 +74,8 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
     recent.length > 0 ? recent.reduce((s, m) => s + m.kept - m.loanPaidDown, 0) / recent.length : null;
   const gaps = recent.filter((m) => m.missing.length > 0).length;
   const spare = kept == null ? null : kept - plan.perMonth;
+  // What would be left if the spending with no category were all card bills.
+  const best = spare == null || savings.outgoLow == null ? null : spare + savings.outgoPerMonth - savings.outgoLow;
   const accounts = assets
     .filter((a) => a.type === "Cash")
     .map((a) => ({ id: a.id, label: `${a.name} (${byId.get(a.workspace_id)?.name})` }));
@@ -126,7 +128,9 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
                 ? "Needs a full month of records"
                 : plan.goals.length === 0
                   ? spare < 0
-                    ? "More goes out than comes in, before saving for anything"
+                    ? best != null && best >= 0
+                      ? `Perhaps ${full(best)} left over instead, see the note below`
+                      : "More goes out than comes in, before saving for anything"
                     : "Before saving for any goal"
                   : spare < 0
                     ? "At this pace the goals won't all be reached in time"
@@ -137,7 +141,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
 
         {savings.unsortedSpending > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
-            {`${full(savings.unsortedSpending)} ${currency} of spending in ${reviewYear(today)} has no category, so what you keep may be off. `}
+            {`${full(savings.unsortedSpending)} ${currency} of spending in ${reviewYear(today)} has no category, so what you keep may be off. ${best == null ? "" : `If it is all card bills, counted twice, you ${best < 0 ? `are ${full(-best)} short` : `have ${full(best)} left over`} each month. `}`}
             <Link href="/unsorted" className="underline hover:text-ink">
               Sort it
             </Link>
@@ -200,7 +204,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
           <section className="card-surface rounded-2xl p-5 mb-6">
             <h2 className="font-medium mb-1">Start a safety fund</h2>
             <p className="text-sm text-ink-subtle mb-4">
-              {`${SAFETY_MONTHS} months of what you usually pay out, at ${full(savings.outgoPerMonth)} ${currency} a month. You have ${full(cash)} ${currency} in cash now. Change the amount or date to suit you.`}
+              {`${SAFETY_MONTHS} months of what you usually pay out, at ${full(savings.outgoPerMonth)} ${currency} a month${savings.outgoLow == null ? "" : `, or ${full(savings.outgoLow)} if the spending with no category is all card bills`}. You have ${full(cash)} ${currency} in cash now. Change the amount or date to suit you.`}
             </p>
             <SaveGoal
               name="Safety fund"

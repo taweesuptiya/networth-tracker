@@ -34,6 +34,7 @@ export type SavingsSummary = {
   recent: SavingsMonth[]; // the last months with records, across years, without an unfinished newest one
   outgoPerMonth: number; // spending plus loan paydown, over `recent`
   outgoUnsorted: number; // part of that spending with no category, all of `recent` together
+  outgoLow: number | null; // the same without rows that have no category, which may be card bills counted twice; null when they hardly matter
   outgoMonths: number;
   cash: number;
   coverMonths: number | null; // null when there is no outgo to measure against
@@ -41,6 +42,7 @@ export type SavingsSummary = {
 
 export const COVER_WINDOW = 6;
 const LATE_BELOW = 0.6;
+const UNSURE = 0.05; // unsorted spending below this share of the outgo is not worth a second figure
 const rateOf = (kept: number, earned: number) => (earned > 0 ? (kept / earned) * 100 : null);
 
 // The year of the last full month: in January there is none yet this year, so
@@ -115,6 +117,7 @@ export function summarizeSavings(input: {
   const late = older.length >= 3 && count(all[0]) < middle(older.map(count)) * LATE_BELOW;
   const recent = late ? older : all.slice(0, COVER_WINDOW);
   const outgoPerMonth = recent.length > 0 ? sum(recent, outgo) / recent.length : 0;
+  const unsortedPerMonth = recent.length > 0 ? unsorted(recent) / recent.length : 0;
   const earned = sum(months, (m) => m.earned);
   const kept = sum(months, (m) => m.kept);
   return {
@@ -128,6 +131,7 @@ export function summarizeSavings(input: {
     recent,
     outgoPerMonth,
     outgoUnsorted: unsorted(recent),
+    outgoLow: outgoPerMonth > 0 && unsortedPerMonth >= outgoPerMonth * UNSURE ? Math.max(0, outgoPerMonth - unsortedPerMonth) : null,
     outgoMonths: recent.length,
     cash,
     coverMonths: outgoPerMonth > 0 ? cash / outgoPerMonth : null,

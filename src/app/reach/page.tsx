@@ -109,7 +109,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
     today,
   }).reduce((s, b) => s + b.overstated, 0);
   const cards = cardDebts.reduce((s, d) => s + Number(d.balance), 0) - paidAlready;
-  const { outgoPerMonth, outgoUnsorted } = summarizeSavings({ transactions, workspaces, cash, today });
+  const { outgoPerMonth, outgoUnsorted, outgoLow } = summarizeSavings({ transactions, workspaces, cash, today });
   const guess = guessedLine(tiers);
   const plan = need == null ? null : coverFrom(tiers, need);
 
@@ -161,7 +161,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
             )}
             {outgoUnsorted > 0 && (
               <li>
-                {`Spending of about ${full(outgoPerMonth)} ${currency} a month may be too high: some payments have no category and could be card bills. `}
+                {`Spending of about ${full(outgoPerMonth)} ${currency} a month may be too high: some payments have no category and could be card bills.${outgoLow == null ? "" : ` Without them it is ${full(outgoLow)}.`} `}
                 <Link href="/unsorted" className="underline">
                   Sort them
                 </Link>

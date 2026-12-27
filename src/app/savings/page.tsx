@@ -115,7 +115,7 @@ export default async function SavingsPage() {
             sub={
               s.outgoMonths === 0
                 ? "No full month recorded yet"
-                : `${full(s.cash)} in cash, ${full(s.outgoPerMonth)} going out a month`
+                : `${full(s.cash)} in cash, ${full(s.outgoPerMonth)} going out a month${s.outgoLow ? `. Up to ${(Math.max(0, s.cash) / s.outgoLow).toFixed(1)} if what has no category is card bills` : ""}`
             }
           />
         </section>

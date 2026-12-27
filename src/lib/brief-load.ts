@@ -257,7 +257,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     },
     places: top ? { name: top.name, total: top.total } : null,
     people: { paid: people.paid, received: people.received, year: taxYear },
-    savings: { year, kept: savings.kept, rate: savings.rate },
+    savings: { year, kept: savings.kept, rate: savings.rate, unsorted: savings.unsortedSpending },
     cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual, from: asOf < today ? day(asOf) : null },
     budget: { months: budget.months.length, year: budget.months[0]?.slice(0, 4) ?? "", left: budget.left, over: budget.overCount },
     budgetAhead: { budget: Number(ahead[0]?.expense_budget ?? 0), spent: plan.average, ahead: ahead.length },
