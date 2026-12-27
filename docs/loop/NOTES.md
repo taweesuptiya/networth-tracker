@@ -237,6 +237,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r118-next (on r117, so the newest combined preview): a shop name alone no longer splits an upload between two cards, and No account says how many more rows get a likely account once the suggested groups are placed. Every suggestion pressed in turn on the copy, PASS.
 - Lesson: simulate accepting every suggestion to the end. Wrong ones show up in the second step, not the first.
 - Idea: match an upload together with rows already on a card to that card's bill, and show how far apart they are.
+- r119-units (on r118, so the newest combined preview): Check your balances takes a fund's units, fetches its price and lets it update by itself, with Undo. Units more than 20% away from the saved value are refused. Tried on the copy with wrong and right units, PASS.
+- Lesson: a value typed in by hand should offer the way to stop typing it.
 
 ## Backlog
 
