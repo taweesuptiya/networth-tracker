@@ -257,6 +257,9 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Small, not fixed: the dashboard's upcoming list uses a 90-day window that rolls over at 7am Thai time, not midnight (`ninetyDaysAgo` in src/app/page.tsx). Proved by rerunning one build with the clock moved.
 - r126-date (on r125-owe): on Lent and borrowed, a personal loan can get a repayment date and amount, with Undo. The forecast counts it once (bank loans still repeat monthly), Bills due lists it, and a recorded payment comes off the planned part first. First try FAILED: recording a payment put the old balance back. Fixed, PASS on the second.
 - Lesson: spreading a helper's result over a row can carry old fields along. Return only the named fields, and press the old buttons again after touching their action, not just the new ones.
+- r127-steady (on r126-date): Spending, and its line on the dashboard and Money in & out, compare the months before one that isn't all saved, with a link to count it anyway. `settledDay()` in late-month.ts, two months at most. Checked with the clock at 2 January against separate sums, PASS. Today nothing changes.
+- Lesson: a warning beside a wrong headline is weaker than a right headline.
+- Still diluted by a late month, warned only: Budget plan's averages, Budget's year total, Savings' year rate.
 
 ## Backlog
 
