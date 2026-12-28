@@ -262,6 +262,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Still diluted by a late month, warned only: Budget plan's averages, Budget's year total, Savings' year rate.
 - r128-budget (on r127-steady): Budget, Budget ahead and Savings leave a month that isn't all saved out of their totals, with the same "Count it anyway" link (?late=1). Savings still lists the month. Dashboard lines say "2026 before December". Shared pieces: `lateChoice`, `yearCounted`, `loadSpendingDays`. Checked today, 2 January and 10 February, PASS. Today nothing changes.
 - Year in full still counts a late month, with its warning.
+- r129-ruled (on r128-budget): a payment worded like a card bill no longer waits for a statement when most cards already show other payments within 35 days on both sides. It becomes a question that names the cards ruled out and what is left. One row moved, PASS.
+- Lesson: "wait for X" needs a check that X hasn't already arrived.
 
 ## Backlog
 
