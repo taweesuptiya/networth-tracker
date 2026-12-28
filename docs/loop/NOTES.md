@@ -269,6 +269,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Late months are now handled on every page that averages or compares months.
 - r132-mile (on r131-rate): dashboard Milestones no longer date targets from a drifted plan. Personal uses the restarted plan (loadRestart) over 5 years; Marriage moves its plan to what is owned. The first target out of reach shows as Later. New src/lib/milestones.ts. Dates recomputed separately, PASS.
 - Lesson: never leave a command that can read stdin with an empty file list (`cat $(...)`); it hangs.
+- r133-whatif (on r132-mile): What if starts every line from what is owned when the long-term plan is out of date (`gap` in runPlan); the saved plan is unchanged. This can change a "money runs out" answer, not just totals. Nine futures recomputed separately, PASS.
+- Idea: What if and EOL show only future money; a "today's prices" row (discounted by the plan's living-cost growth) would make the later ages readable.
 
 ## Backlog
 
