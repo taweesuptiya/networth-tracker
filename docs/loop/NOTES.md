@@ -255,6 +255,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: refresh the test copy at the start of a session. New rows of a new kind find bugs that old data can't.
 - r125-owe (on r124-subs): Cash ahead, How far money reaches and the dashboard summary name money owed to people with no due date, since no forecast can place it. Only those lines changed, PASS.
 - Small, not fixed: the dashboard's upcoming list uses a 90-day window that rolls over at 7am Thai time, not midnight (`ninetyDaysAgo` in src/app/page.tsx). Proved by rerunning one build with the clock moved.
+- r126-date (on r125-owe): on Lent and borrowed, a personal loan can get a repayment date and amount, with Undo. The forecast counts it once (bank loans still repeat monthly), Bills due lists it, and a recorded payment comes off the planned part first. First try FAILED: recording a payment put the old balance back. Fixed, PASS on the second.
+- Lesson: spreading a helper's result over a row can carry old fields along. Return only the named fields, and press the old buttons again after touching their action, not just the new ones.
 
 ## Backlog
 
