@@ -253,6 +253,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r124-subs (on main 0e8aa65): a card's records end at its last month with at least a quarter of the month before's rows, so a few emailed receipts no longer make subscriptions look stopped. One charge after a gap of over two months isn't a subscription. Monthly total recomputed separately, PASS.
 - The test copy was brought up to date with live on 28 Dec: 5 new rows, a personal loan, one gift, new prices.
 - Lesson: refresh the test copy at the start of a session. New rows of a new kind find bugs that old data can't.
+- r125-owe (on r124-subs): Cash ahead, How far money reaches and the dashboard summary name money owed to people with no due date, since no forecast can place it. Only those lines changed, PASS.
+- Small, not fixed: the dashboard's upcoming list uses a 90-day window that rolls over at 7am Thai time, not midnight (`ninetyDaysAgo` in src/app/page.tsx). Proved by rerunning one build with the clock moved.
 
 ## Backlog
 
