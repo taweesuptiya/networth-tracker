@@ -287,6 +287,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: check next year's figures before telling someone to add a budget; it may already be there.
 - r142-may (on r141-plan): the household savings total leaves out a month where one workspace has nothing saved but has records before and after (`gaps` in savings.ts). The month stays in the table. The year turned from kept to short. Recomputed from the live data, PASS.
 - Lesson: a month that looks far better than the rest is usually missing something; check it before it goes in a headline.
+- 28 Dec 2026: rounds 124 to 142 are live (main 77bf5a4; the version before is 0e8aa65). The loop is stopped at the owner's request after round 142; start again only when asked.
 
 ## Backlog
 
