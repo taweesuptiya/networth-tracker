@@ -73,21 +73,31 @@ export function applyChange(
 }
 
 // The return applies only from next year, so the years already past stay the same.
+// gap: what is really owned less what the plan expects by now. The years ahead
+// then start from the real figure; pass the plan through applyChange first, which
+// fixes each year's living costs.
 export function runPlan(
   plan: EolConfig,
   change: Change,
   thisYear: number,
-  calculate: (config: EolConfig) => EolCalcRow[]
+  calculate: (config: EolConfig) => EolCalcRow[],
+  gap = 0
 ): EolCalcRow[] {
-  if (change.ret == null) return calculate(plan);
+  if (change.ret == null && gap === 0) return calculate(plan);
   const past = calculate({ ...plan, rows: plan.rows.filter((r) => r.year <= thisYear) });
-  const last = past[past.length - 1];
+  const end = past[past.length - 1];
+  const last = end && { ...end, netWorth: end.netWorth + gap };
+  if (last) past[past.length - 1] = last;
   const later = plan.rows.filter((r) => r.year > thisYear);
   if (later.length === 0) return past;
   const future = calculate({
     ...plan,
     startNW: last ? last.netWorth : plan.startNW,
-    returnRate: change.ret,
+    // What is left of any loan in the plan after this year's payment.
+    startLiabilities: last
+      ? Math.max(0, last.liabBalance - Math.max(0, Math.min(last.liabBalance, plan.annualLiabPayment) - last.liabInterest))
+      : plan.startLiabilities,
+    returnRate: change.ret ?? plan.returnRate,
     rows: later,
   });
   return [...past, ...future];

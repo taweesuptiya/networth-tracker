@@ -66,3 +66,22 @@ test("outcome finds when returns cover costs for good, and when money runs out",
   const poor = runPlan(applyChange(plan(), change, 2026, null), change, 2026, calc);
   assert.equal(outcome(poor, [], 0, 2026).brokeAge, 28);
 });
+
+test("a plan far from what is owned starts the years ahead from the real figure", () => {
+  const from = (p: EolConfig, c: Partial<Change>, gap: number) => {
+    const change = { ...NO_CHANGE, ...c };
+    return runPlan(applyChange(p, change, 2026, null), change, 2026, calc, gap).map((r) => Math.round(r.netWorth));
+  };
+  // Only this year moves by the gap; living costs keep rising from the plan's first year.
+  assert.deepEqual(from(plan(), {}, -2000), [1600, 200, 800, 1400, 2000]);
+  assert.deepEqual(from(plan(), { stop: 27 }, -2000), [1600, 200, -400, -1000, -1600]);
+  assert.deepEqual(from(plan({ colGrowthRate: 5 }), {}, -2000).map((n, i) => n - Math.round(calc(plan({ colGrowthRate: 5 }))[i].netWorth)), [0, -2000, -2000, -2000, -2000]);
+  // Less owned earns less from then on.
+  const p = plan({ returnRate: 10 });
+  assert.deepEqual(from(p, {}, -1000).map((n, i) => Math.round(n - calc(p)[i].netWorth)).slice(1, 4), [-1000, -1100, -1210]);
+  // A loan in the plan carries on from where it was.
+  const owing = plan({ startLiabilities: 1000, annualLiabPayment: 200, liabRate: 0 });
+  const change = { ...NO_CHANGE };
+  const rows = runPlan(applyChange(owing, change, 2026, null), change, 2026, calc, -100);
+  assert.deepEqual(rows.map((r) => r.liabBalance), calc(owing).map((r) => r.liabBalance));
+});

@@ -9,7 +9,7 @@ import { calculateEol, plannedBy, sharePriceFx, type EolConfig } from "@/lib/eol
 import { outOfDate } from "@/lib/marriage-plan";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { firstPaymentMonth, payoff, paymentFor } from "@/lib/payoff";
-import { KEYS, applyChange, isChanged, outcome, parseChange, runPlan, type Change } from "@/lib/what-if";
+import { KEYS, NO_CHANGE, applyChange, isChanged, outcome, parseChange, runPlan, type Change } from "@/lib/what-if";
 
 const CHART_TO_AGE = 60;
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -134,8 +134,16 @@ export default async function WhatIfPage({
   };
 
   const changes = { a: parseChange(params, "a"), b: parseChange(params, "b") };
-  const run = (c: Change) => runPlan(applyChange(plan, c, thisYear, loanChange(c.rate)), c, thisYear, calculate);
-  const base = calculate(plan);
+  const assets = (assetRes.data ?? []) as Asset[];
+  const owed = (owedRes.data ?? []).filter((d) => d.workspace_id === owner.id).reduce((s, d) => s + Number(d.balance), 0);
+  const worthNow = assets
+    .filter((a) => a.workspace_id === owner.id)
+    .reduce((s, a) => s + valueInBase(a, currency, usdToThb), -owed);
+  // A plan far from what is owned would answer every question from the wrong start.
+  const planned = plannedBy(calculate(plan), plan.startNW, today);
+  const gap = planned != null && outOfDate(planned, worthNow) ? worthNow - planned : 0;
+  const run = (c: Change) => runPlan(applyChange(plan, c, thisYear, loanChange(c.rate)), c, thisYear, calculate, gap);
+  const base = run(NO_CHANGE);
   const futures = [
     { key: "plan" as const, name: "Your plan", change: null as Change | null, rows: base },
     ...(["a", "b"] as const)
@@ -156,12 +164,6 @@ export default async function WhatIfPage({
     .filter((r) => r.year >= thisYear && r.age <= Math.max(CHART_TO_AGE, ageNow + 10))
     .map((r) => ({ year: r.year, age: r.age, plan: r.netWorth, a: at("a", r.year), b: at("b", r.year) }));
 
-  const assets = (assetRes.data ?? []) as Asset[];
-  const owed = (owedRes.data ?? []).filter((d) => d.workspace_id === owner.id).reduce((s, d) => s + Number(d.balance), 0);
-  const worthNow = assets
-    .filter((a) => a.workspace_id === owner.id)
-    .reduce((s, a) => s + valueInBase(a, currency, usdToThb), -owed);
-  const planned = plannedBy(base, plan.startNW, today);
   const home = loan ? assets.find((a) => a.id === loan.secured_asset_id) : undefined;
   const homeValue = home ? valueInBase(home, currency, usdToThb) : 0;
   const drop = Math.min(100, Math.max(0, Number(params.drop) || 0));
@@ -177,9 +179,9 @@ export default async function WhatIfPage({
           Edit the plan
         </Link>
       </p>
-      {planned != null && outOfDate(planned, worthNow) && (
+      {planned != null && gap !== 0 && (
         <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
-          {`Your plan expects ${millions(planned)} ${currency} by now, but ${owner.name} is worth ${millions(worthNow)} today${owed > 0 ? ", after debts" : ""}. Every line below starts from the plan's figure, so compare the lines with each other rather than trusting the totals. `}
+          {`Your plan expects ${millions(planned)} ${currency} by now, but ${owner.name} is worth ${millions(worthNow)} today${owed > 0 ? ", after debts" : ""}. So every line below starts from what you own, with pay and costs as planned. Your saved plan still has the old figure. `}
           <Link href={`/eol?ws=${owner.id}`} className="underline hover:text-ink">
             Start the plan from today
           </Link>
