@@ -279,6 +279,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: check why a figure moved before "correcting" a plan to it. Forcing the lower pay into the long-term plan would have been wrong; its pay before the fund matches the records.
 - r138-fund (on r137-pay): Restart the plan used to drop provident fund payments. It now keeps them once the fund is among the assets, on top of take-home pay, and asks for the fund first when none is saved (`fundPerMonth`, `fund` in plan-restart.ts). Checked with a test fund in the local copy only, recomputed separately, PASS.
 - Lesson: before a page tells people to press a button, check what that button does with what they were just told.
+- r139-order (on r138-fund): the dashboard says to add a provident fund before restarting the plan, and Milestones say what leaving it out changes (`firstSooner` in milestones.ts, `nextWithFund` in plan-restart-load.ts). Dates recomputed separately, PASS.
+- Lesson: text built inside a template literal is easy to break by nesting; build the sentence in its own variable first.
 
 ## Backlog
 
