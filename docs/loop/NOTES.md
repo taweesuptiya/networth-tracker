@@ -275,6 +275,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Idea: the same check for pay (the plan's pay is before tax, records are after tax).
 - r135-life (on r134-real): What if now has an answer line on the dashboard and Plan ahead (`life` in brief.ts): whether Personal's money lasts, from what is owned now at real spending, with the plan's pay rises and with half of them. Matches the What if page, PASS.
 - r136-head (on r135-life): a line on the dashboard and Plan ahead says where net worth is in 12 months, at budget and at real spending (`heading` in brief.ts). It opens Restart the plan while the saved plan has drifted, and Projection otherwise. Recomputed separately, checked today and 2 Jan, PASS.
+- r137-pay (on r136-head): when pay falls by the same amount the plan puts into a provident fund, the app says there probably is one (`pensionSign` in balances.ts): the to-do item gets an amount, Income stops calling it lower pay, and the net worth line says the fund is left out. Checked today and 2 Jan, PASS.
+- Lesson: check why a figure moved before "correcting" a plan to it. Forcing the lower pay into the long-term plan would have been wrong; its pay before the fund matches the records.
 
 ## Backlog
 
