@@ -21,7 +21,7 @@ import { monthsKept } from "@/lib/month-kept";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
 import { settledDay } from "@/lib/late-month";
-import { YEARS_AHEAD, milestones, movedToToday } from "@/lib/milestones";
+import { YEARS_AHEAD, firstSooner, milestones, movedToToday } from "@/lib/milestones";
 import { loadRestart } from "@/lib/plan-restart-load";
 import { loadSpendingDays } from "@/lib/late-month-load";
 import { DashboardCharts } from "@/components/dashboard-charts";
@@ -308,6 +308,8 @@ export default async function Home({
     nwSteps,
     planReal
   );
+  const noFund = fresh && restart?.nextWithFund ? restart : null;
+  const withFund = noFund?.nextWithFund && firstSooner(upcomingMilestones, project({ ...noFund.nextWithFund, months: YEARS_AHEAD * 12 }));
   const raise = fresh ? fresh.income.salary_annual_raise_pct * 100 : 0;
   const milestoneNote = fresh
     ? `From what you own today, with your usual pay${raise > 0 ? `, a ${fmt(raise)}% raise each January` : ""} and your saved budget. Spending more than the budget pushes these back.`
@@ -577,6 +579,15 @@ export default async function Home({
             {planDrifted && (
               <p className="text-sm mb-3">
                 {`Your plan says ${fmt(planNow)} ${baseCurrency}${afterDebts ? " after debts" : ""} by the end of this month, and you own ${fmt(planReal)}${afterDebts || owed <= 0 ? "" : " before debts"}. `}
+                {noFund && (
+                  <>
+                    If you have a provident fund,{" "}
+                    <Link href="/balances" className="underline hover:text-ink">
+                      add it first
+                    </Link>
+                    .{" "}
+                  </>
+                )}
                 <Link href={afterDebts ? `/projection?ws=${active.id}` : "/plan-restart"} className="underline hover:text-ink">
                   {afterDebts ? "Bring it up to date" : "Restart it from today"}
                 </Link>
@@ -745,6 +756,14 @@ export default async function Home({
               })}
             </div>
             {milestoneNote && <p className="text-xs text-ink-subtle mt-3">{milestoneNote}</p>}
+            {withFund && (
+              <p className="text-xs text-ink-subtle mt-2">
+                {`This leaves out the ${fmt(noFund?.fundMissing ?? 0)} a month your saved plan puts into a provident fund. If you have one, ${fmt(withFund.amount)} comes by ${new Date(`${withFund.month}-01`).toLocaleDateString("en-GB", { month: "short", year: "numeric" })} instead. `}
+                <Link href="/balances" className="underline hover:text-ink">
+                  Add its balance
+                </Link>
+              </p>
+            )}
             {!planDrifted && upcomingMilestones.some((m) => m.month !== null && m.month < currentMonthKey) && (
               <p className="text-xs text-ink-subtle mt-3">
                 Your projection has drifted from what you own.{" "}

@@ -161,4 +161,5 @@ test("where net worth is heading is said at budget and at real spending", () => 
   const old = line({ heading: at({ asNow: 900, drifted: true }) }, "/plan-restart");
   assert.deepEqual([old.tone, old.action], ["act", "Restart it"]);
   assert.match(old.say, /Your saved plan is out of date\.$/);
+  assert.match(line({ heading: at({ noFund: true, drifted: true }) }, "/plan-restart").say, /probably have, so add that before you restart\. Your saved/);
 });

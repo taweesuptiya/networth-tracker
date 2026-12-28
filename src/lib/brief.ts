@@ -253,10 +253,11 @@ export function buildLines(f: Facts): Line[] {
   if (f.heading) {
     const { now, month, onBudget, asNow, drifted, noFund } = f.heading;
     const falls = Math.min(onBudget, asNow ?? onBudget) < now;
+    const fund = noFund ? ` This leaves out the provident fund you probably have${drifted ? ", so add that before you restart" : ""}.` : "";
     add({
       // A plan that has drifted is no answer until it is restarted.
       href: drifted ? "/plan-restart" : "/projection",
-      say: `${f.personal} is worth ${full(now)} before debts. By ${month} it heads for ${full(onBudget)} if you keep to your budget${asNow == null ? "" : `, or ${full(asNow)} if you spend as you do now`}.${noFund ? " This leaves out the provident fund you probably have." : ""}${drifted ? " Your saved plan is out of date." : ""}`,
+      say: `${f.personal} is worth ${full(now)} before debts. By ${month} it heads for ${full(onBudget)} if you keep to your budget${asNow == null ? "" : `, or ${full(asNow)} if you spend as you do now`}.${fund}${drifted ? " Your saved plan is out of date." : ""}`,
       value: asNow ?? onBudget,
       tone: drifted ? "act" : falls ? "watch" : "ok",
       action: drifted ? "Restart it" : undefined,

@@ -27,3 +27,12 @@ export function movedToToday(rows: PlanRow[], thisMonth: string, owned: number):
     .filter((r) => r.month >= thisMonth)
     .map((r) => ({ month: r.month, total_networth: r.total_networth - now.total_networth + owned }));
 }
+
+// The first target that other rows reach in an earlier month, or null.
+export function firstSooner(shown: Milestone[], rows: PlanRow[]): { amount: number; month: string } | null {
+  for (const m of shown) {
+    const month = rows.find((r) => r.total_networth >= m.amount)?.month;
+    if (month && (m.month === null || month < m.month)) return { amount: m.amount, month };
+  }
+  return null;
+}

@@ -72,7 +72,9 @@ export async function loadRestart(supabase: Client, asked: { pay: number | null;
   // Counted only once the fund is among the assets: until then it may not be real.
   const planned = fundPerMonth(old);
   const fund = starting.pvd > 0 ? planned : 0;
-  const next = restartPlan(old, { month: startMonth(today), starting, pay, invest, lines, fund });
+  const from = { month: startMonth(today), starting, pay, invest, lines };
+  const next = restartPlan(old, { ...from, fund });
+  const fundMissing = starting.pvd <= 0 && planned > 0 ? planned : null;
   const oldRows = project(old);
   const rows = project(next);
   const budgets: BudgetTotals[] = (budgetRes.data ?? []).map((b) => ({
@@ -96,7 +98,9 @@ export async function loadRestart(supabase: Client, asked: { pay: number | null;
     pastPay,
     usualInvest,
     fund,
-    fundMissing: starting.pvd <= 0 && planned > 0 ? planned : null,
+    fundMissing,
+    // The same plan with those payments, to show what leaving them out changes.
+    nextWithFund: fundMissing == null ? null : restartPlan(old, { ...from, fund: fundMissing }),
     hasBudget: lines.length > 0,
     budgets: moveBudgets(budgets, rows),
   };
