@@ -62,3 +62,10 @@ export function withValue(a: Pick<OwedAsset, "units" | "price_per_unit" | "manua
     ? { manual_value: value, price_per_unit: a.price_per_unit }
     : { manual_value: null, price_per_unit: value / units };
 }
+
+// What you owe people with no date to pay it back. No forecast can place it, so
+// the cash pages name it instead.
+export const undatedDebt = (debts: { debt_type: string; balance: number; next_due_date: string | null }[]): number =>
+  debts
+    .filter((d) => ["personal_loan", "other"].includes(d.debt_type) && !d.next_due_date)
+    .reduce((s, d) => s + Number(d.balance), 0);

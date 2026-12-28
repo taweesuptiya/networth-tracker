@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { StatCard } from "@/components/page-parts";
 import { listBills, type BillDebt, type BillPayment } from "@/lib/bills";
 import { valueInBase, type AssetRow } from "@/lib/money";
+import { undatedDebt } from "@/lib/owed";
 import { coverFrom, groupBySpeed, guessedLine, readAmount, type Speed } from "@/lib/reach";
 import { loadRecords } from "@/lib/records-load";
 import { savingsFrom, summarizeSavings, type SavingsTx } from "@/lib/savings";
@@ -93,6 +94,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
   const cash = total("now");
   const quick = cash + total("days");
   // Card bills already paid still count in a balance saved before the payment.
+  const undated = undatedDebt(debts);
   const cardDebts = debts.filter((d) => d.debt_type === "credit_card");
   const since = cardDebts.map((d) => d.balance_as_of).filter((d): d is string => !!d).sort()[0] ?? "2000-01-01";
   const paymentRes = await supabase
@@ -150,6 +152,14 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
                 {`${guess.name} is saved as one typed line of ${full(guess.value)} ${currency}. This page assumes all of it sells within days. If part is in tax funds or fixed deposits, less is within reach. `}
                 <Link href="/balances" className="underline">
                   Check that balance
+                </Link>
+              </li>
+            )}
+            {undated >= 1 && (
+              <li>
+                {`You also owe people ${full(undated)} ${currency} with no date to pay it back. It isn't taken off here. `}
+                <Link href="/owed" className="underline">
+                  See what you owe
                 </Link>
               </li>
             )}

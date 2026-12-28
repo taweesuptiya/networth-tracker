@@ -17,7 +17,7 @@ import { reviewYear, sharedWorkspace, summarizeHousehold } from "@/lib/household
 import { summarizeIncome } from "@/lib/income";
 import { summarizeInvestments, type Holding } from "@/lib/investments";
 import { convertCurrency, valueInBase } from "@/lib/money";
-import { isOwedToYou, maybeLoans } from "@/lib/owed";
+import { isOwedToYou, maybeLoans, undatedDebt } from "@/lib/owed";
 import { parsePerson, summarizePeople } from "@/lib/people";
 import { summarizePlaces } from "@/lib/places";
 import { groupBySpeed, guessedLine } from "@/lib/reach";
@@ -255,7 +255,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     places: top ? { name: top.name, total: top.total } : null,
     people: { paid: people.paid, received: people.received, year: taxYear },
     savings: { year, kept: savings.kept, rate: savings.rate, unsorted: savings.unsortedSpending },
-    cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual, from: asOf < today ? day(asOf) : null },
+    cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual, from: asOf < today ? day(asOf) : null, undated: undatedDebt(debts.filter((d) => d.is_active)) },
     budget: { months: budget.months.length, year: budget.months[0]?.slice(0, 4) ?? "", left: budget.left, over: budget.overCount },
     budgetAhead: { budget: Number(ahead[0]?.expense_budget ?? 0), spent: plan.average, ahead: ahead.length },
     bigCosts: { perMonth: setAside(big.costs, big.months).perMonth, count: big.costs.length },

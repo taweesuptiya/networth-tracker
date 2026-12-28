@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOwedToYou, leftAfter, maybeLoans, withValue, type OwedTx } from "../src/lib/owed.ts";
+import { undatedDebt, isOwedToYou, leftAfter, maybeLoans, withValue, type OwedTx } from "../src/lib/owed.ts";
 
 const tx = (id: string, o: Partial<OwedTx>): OwedTx => ({
   id,
@@ -47,4 +47,9 @@ test("payments reduce what is left and never go below zero", () => {
 test("keeps an asset the way it was entered", () => {
   assert.deepEqual(withValue({ units: 2, price_per_unit: 50, manual_value: null }, 60), { manual_value: null, price_per_unit: 30 });
   assert.deepEqual(withValue({ units: null, price_per_unit: null, manual_value: 100 }, 60), { manual_value: 60, price_per_unit: null });
+});
+
+test("only debts to people with no due date are undated", () => {
+  const d = (debt_type: string, next_due_date: string | null = null) => ({ debt_type, balance: 10, next_due_date });
+  assert.equal(undatedDebt([d("personal_loan"), d("other"), d("personal_loan", "2027-01-01"), d("credit_card"), d("home_loan")]), 20);
 });

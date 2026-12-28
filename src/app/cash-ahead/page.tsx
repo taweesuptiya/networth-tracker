@@ -22,6 +22,7 @@ import {
   type FlowTx,
 } from "@/lib/cash-ahead";
 import { valueInBase, type AssetRow } from "@/lib/money";
+import { undatedDebt } from "@/lib/owed";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const date = (iso: string) =>
@@ -87,6 +88,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
     loanPayments: (paymentRes.data ?? []) as LoanPayment[],
     today,
   });
+  const undated = undatedDebt((debtRes.data ?? []) as BillDebt[]);
   const events = expectedEvents({ transactions, bills, today, asOf, until });
   // Pay due before the balance was saved is already in it.
   const latePay = regularPay(transactions, today).filter((x) => x.missing && payDate(x.missing, x) > asOf);
@@ -118,6 +120,14 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
                 {`Update your ${date(asOf)} balance`}
               </Link>
             )}
+          </p>
+        )}
+        {undated >= 1 && (
+          <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
+            {`You owe people ${full(undated)} ${currency} with no date to pay it back, so it isn't in this forecast.${undated > p.lowest.balance ? " It is more than the lowest point below." : ""} `}
+            <Link href="/owed" className="underline">
+              See what you owe
+            </Link>
           </p>
         )}
         {latePay.map((x) => (
