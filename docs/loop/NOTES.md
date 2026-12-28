@@ -271,6 +271,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: never leave a command that can read stdin with an empty file list (`cat $(...)`); it hangs.
 - r133-whatif (on r132-mile): What if starts every line from what is owned when the long-term plan is out of date (`gap` in runPlan); the saved plan is unchanged. This can change a "money runs out" answer, not just totals. Nine futures recomputed separately, PASS.
 - Idea: What if and EOL show only future money; a "today's prices" row (discounted by the plan's living-cost growth) would make the later ages readable.
+- r134-real (on r133-whatif): What if says when real spending is over 10% from the plan's living costs, with a link that runs the plan on real spending (`costGap` in what-if.ts, `loadRealSpending`, same figure as Budget ahead). Three futures recomputed separately, PASS.
+- Idea: the same check for pay (the plan's pay is before tax, records are after tax).
 
 ## Backlog
 
