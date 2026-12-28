@@ -18,8 +18,10 @@ export type Clue =
   // The card's own statement shows this bill being paid. saved: how much of
   // that card's spending from the weeks before is on record.
   | { kind: "card-bill"; paidOn: string; accountId: string | null; saved: number }
-  // Worded like bills paid before, but no card statement confirms it.
-  | { kind: "maybe-card-bill" }
+  // Worded like bills paid before, but no card statement confirms it. ruledOut:
+  // cards whose statements show other payments before and after, but not this
+  // one. left: cards it could still be.
+  | { kind: "maybe-card-bill"; ruledOut: string[]; left: string[] }
   // Same wording and amount as rows that do have a category.
   | { kind: "same-as-before"; category: string; times: number }
   // Money in that matches something paid for a few days either side.
@@ -43,6 +45,8 @@ export const CARD_BILL_WITHIN_DAYS = 5;
 export const CARD_BILL_FROM = 10_000;
 // A bill paid today covers purchases from about the last two months.
 const CARD_PURCHASE_DAYS = 60;
+// Bills come monthly, so payments this close on both sides leave no gap to hide in.
+const BILL_GAP_DAYS = 35;
 // Below this share, the bill is the better record of what was spent.
 export const PURCHASES_SAVED = 0.8;
 export const PAYBACK_WITHIN_DAYS = 3;
@@ -90,7 +94,8 @@ export function adviseOn(tx: UnsortedTx, clue: Clue): Advice {
         ? { do: "file", txType: "cc_payment", category: CARD_BILL_CATEGORY, sure: true }
         : { do: "wait" };
     case "maybe-card-bill":
-      return { do: "wait" };
+      // Once most cards are ruled out, no upload is likely to settle it.
+      return clue.ruledOut.length > clue.left.length ? null : { do: "wait" };
     case "same-as-before":
       return { do: "file", txType: asIs, category: clue.category, sure: clue.times >= 2 };
     case "payback":
@@ -98,6 +103,14 @@ export function adviseOn(tx: UnsortedTx, clue: Clue): Advice {
     case "same-code":
       return { do: "file", txType: asIs, category: clue.category, sure: false };
   }
+}
+
+// Why a bill-like payment is worth looking up now, or null when a statement may
+// still settle it.
+export function lookUpReason({ clue, advice }: Pick<UnsortedRow, "clue" | "advice">, name: (accountId: string) => string): string | null {
+  if (clue?.kind !== "maybe-card-bill" || advice) return null;
+  const either = (ids: string[]) => new Intl.ListFormat("en-GB", { type: "disjunction" }).format(ids.map(name).sort());
+  return `Look this one up in your bank app. It's worded like a card bill, but it isn't on ${either(clue.ruledOut)}: their statements show other payments around then. It may have gone to ${clue.left.length > 0 ? `${either(clue.left)}, or to ` : ""}a person.`;
 }
 
 const dayNumber = (iso: string) => Math.floor(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) / 86_400_000);
@@ -118,6 +131,9 @@ export function summarizeUnsorted(transactions: UnsortedTx[]): UnsortedSummary {
   const billsPaid = transactions.filter((t) => t.tx_type === "cc_payment");
   const cardSide = transactions.filter((t) => t.tx_type === "cc_payment_received");
   const usedCardSide = new Set<string>();
+  const paidDays = new Map<string, number[]>();
+  for (const c of cardSide)
+    if (c.account_id) paidDays.set(c.account_id, [...(paidDays.get(c.account_id) ?? []), dayNumber(c.occurred_at)]);
   const usedPurchases = new Set<string>();
 
   const clueFor = (t: UnsortedTx): Clue => {
@@ -150,8 +166,17 @@ export function summarizeUnsorted(transactions: UnsortedTx[]): UnsortedSummary {
     );
     const categories = new Set(before.map((s) => s.category!.trim()));
     if (categories.size === 1) return { kind: "same-as-before", category: [...categories][0], times: before.length };
-    if (spends(t) && Number(t.amount) >= CARD_BILL_FROM && billsPaid.some((b) => wording(b).startsWith(text)))
-      return { kind: "maybe-card-bill" };
+    if (spends(t) && Number(t.amount) >= CARD_BILL_FROM && billsPaid.some((b) => wording(b).startsWith(text))) {
+      const day = dayNumber(t.occurred_at);
+      const covered = (days: number[]) =>
+        days.some((d) => d <= day && day - d <= BILL_GAP_DAYS) && days.some((d) => d > day && d - day <= BILL_GAP_DAYS);
+      const cards = [...paidDays];
+      return {
+        kind: "maybe-card-bill",
+        ruledOut: cards.filter(([, days]) => covered(days)).map(([id]) => id),
+        left: cards.filter(([, days]) => !covered(days)).map(([id]) => id),
+      };
+    }
     if (t.direction === "credit") {
       const bought = sorted.find(
         (p) =>

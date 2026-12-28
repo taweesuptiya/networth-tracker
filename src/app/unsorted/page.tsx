@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { UnsortedList, type SortRow } from "@/components/unsorted-list";
-import { summarizeUnsorted, type Clue, type UnsortedRow, type UnsortedTx } from "@/lib/unsorted";
+import { lookUpReason, summarizeUnsorted, type Clue, type UnsortedRow, type UnsortedTx } from "@/lib/unsorted";
 
 const full = (n: number | null) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -82,6 +82,7 @@ export default async function UnsortedPage() {
     const m = used.get(t.workspace_id) ?? new Map<string, number>();
     used.set(t.workspace_id, m.set(c, (m.get(c) ?? 0) + 1));
   }
+  const accountLabel = (id: string) => accountName.get(id) ?? "another card";
   const rows: SortRow[] = s.rows.map((r) => {
     const { tx, clue, advice } = r;
     const isBill = clue?.kind === "card-bill" || clue?.kind === "maybe-card-bill";
@@ -100,7 +101,7 @@ export default async function UnsortedPage() {
       suggestion:
         advice?.do === "file" ? { txType: advice.txType, category: advice.category, sure: advice.sure } : null,
       wait: advice?.do === "wait",
-      why: whyText(r, card ?? "that card"),
+      why: lookUpReason(r, accountLabel) ?? whyText(r, card ?? "that card"),
       link: isBill && advice?.do === "wait" ? { href: "/coverage", label: "See which statements are missing" } : null,
     };
   });

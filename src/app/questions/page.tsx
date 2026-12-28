@@ -5,7 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { ReviewQueue, type QueueItem } from "@/components/review-queue";
 import { buildQuestions, type FlaggedTx, type Question } from "@/lib/review-queue";
-import { summarizeUnsorted, type UnsortedTx } from "@/lib/unsorted";
+import { lookUpReason, summarizeUnsorted, type UnsortedTx } from "@/lib/unsorted";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const date = (iso: string) =>
@@ -65,7 +65,12 @@ export default async function ReviewQueuePage() {
       .order("id")
       .range(from, to)
   );
-  const advice = new Map(summarizeUnsorted(transactions).rows.map((r) => [r.tx.id, r.advice]));
+  const accountRes = await supabase.from("accounts").select("id, name");
+  if (accountRes.error) throw new Error(`Could not load the review queue: ${accountRes.error.message}`);
+  const accountName = new Map((accountRes.data ?? []).map((a) => [a.id as string, a.name as string]));
+  const unsorted = summarizeUnsorted(transactions).rows;
+  const advice = new Map(unsorted.map((r) => [r.tx.id, r.advice]));
+  const lookUp = new Map(unsorted.map((r) => [r.tx.id, lookUpReason(r, (id) => accountName.get(id) ?? "another card")]));
   const questions = buildQuestions(transactions, (id) => advice.get(id) ?? null);
 
   // Categories already used in each workspace, most used first.
@@ -91,7 +96,7 @@ export default async function ReviewQueuePage() {
       total: full(q.total),
       rows: q.rows.map((r) => ({ id: r.id, date: date(r.occurred_at) })),
       suggestion: q.suggestion && { txType: q.suggestion.txType, category: q.suggestion.category },
-      why: why(q),
+      why: lookUp.get(first.id) ?? why(q),
       wait: q.wait,
       canKeep: q.canKeep,
       linked: q.linked,

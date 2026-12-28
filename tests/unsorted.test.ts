@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filingError, summarizeUnsorted, type UnsortedTx } from "../src/lib/unsorted.ts";
+import { filingError, lookUpReason, summarizeUnsorted, type UnsortedTx } from "../src/lib/unsorted.ts";
 
 let n = 0;
 const tx = (tx_type: string, amount: number, o: Partial<UnsortedTx> = {}): UnsortedTx => ({ id: `t${String(++n).padStart(3, "0")}`, workspace_id: "m", occurred_at: "2026-09-29", description: "Transfer out (X)", amount, tx_type, direction: ["income", "reimbursement", "cc_payment_received"].includes(tx_type) ? "credit" : "debit", category: null, ...o });
@@ -79,4 +79,20 @@ test("a filing needs a type that fits the money's direction, and a category", ()
   assert.ok(filingError("debit", "auto", "Dining"));
   assert.ok(filingError("debit", "expense", "  "));
   assert.ok(filingError("debit", "expense", "x".repeat(61)));
+});
+
+test("a maybe stops waiting once most cards show other payments either side", () => {
+  const bill = tx("cc_payment", 41812, { description: "Transfer out (X) 024-1", category: "Credit Card Payment" });
+  const paid = (account_id: string, occurred_at: string, amount = 500) => tx("cc_payment_received", amount, { account_id, occurred_at, category: "Credit Card Payment" });
+  const row = (cards: UnsortedTx[]) => summarizeUnsorted([bill, tx("expense", 79200, { occurred_at: "2026-08-31" }), ...cards]).rows[0];
+  const both = (id: string) => [paid(id, "2026-08-28"), paid(id, "2026-09-29")];
+  const most = row([...both("a"), ...both("b"), paid("c", "2026-09-20")]);
+  assert.deepEqual([most.clue, most.advice], [{ kind: "maybe-card-bill", ruledOut: ["a", "b"], left: ["c"] }, null]);
+  assert.match(lookUpReason(most, (id) => `Card ${id}`)!, /isn't on Card a or Card b: .* gone to Card c, or to a person\.$/);
+  assert.equal(lookUpReason(row([]), String), null);
+  // Half the cards, a side with no payment, or a gap too long to rule out: still wait.
+  assert.deepEqual(row([...both("a"), paid("c", "2026-09-20")]).advice, { do: "wait" });
+  assert.deepEqual(row([paid("a", "2026-08-28")]).advice, { do: "wait" });
+  assert.deepEqual(row([paid("a", "2026-04-02"), paid("a", "2026-09-29")]).advice, { do: "wait" });
+  assert.deepEqual(row([]).advice, { do: "wait" });
 });
