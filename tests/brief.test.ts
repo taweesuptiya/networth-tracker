@@ -101,10 +101,10 @@ test("lines about one workspace name it, and a guess is called one", () => {
 
 test("a shortfall says when unsorted costs could shrink it", () => {
   const home = (left: number, unsorted: number) => line({ household: { name: "Shared", year: "2026", left, recorded: 4, unsorted } }, "/household");
-  assert.equal(home(-100, 40).say, "Shared is short for 2026, over 4 months. 40 of its costs have no category, so it may be less.");
+  assert.equal(home(-100, 40).say, "Shared is short for 2026, over 4 full months. 40 of its costs have no category, so it may be less.");
   assert.equal(home(-100, 40).action, "See what to do");
-  assert.equal(home(-100, 10).say, "Shared is short for 2026, over 4 months.");
-  assert.deepEqual([home(5, 40).say, home(5, 40).action], ["Shared is ahead for 2026, over 4 months.", undefined]);
+  assert.equal(home(-100, 10).say, "Shared is short for 2026, over 4 full months.");
+  assert.deepEqual([home(5, 40).say, home(5, 40).action], ["Shared is ahead for 2026, over 4 full months.", undefined]);
 });
 
 test("work costs point at the recent ones first", () => {

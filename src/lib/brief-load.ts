@@ -123,6 +123,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     )
   )!;
   const household = summarizeHousehold({
+    leaveOut: settledDay(transactions.filter((t) => t.tx_type === "expense" && t.workspace_id === shared.id), today).leftOut,
     transactions: between(`${year}-01-01`, `${year}-12-31`).filter((t) => t.workspace_id === shared.id),
     otherName: "You",
     today,
@@ -249,7 +250,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     balances: { due: typed.filter((a) => a.due).length, of: typed.length },
     income: { pay: income.change?.now ?? null, before: income.change?.before ?? null, doubts: income.doubts.length },
     spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD, before: settled.leftOut.length > 0 ? label(settled.leftOut[settled.leftOut.length - 1]) : null },
-    household: { name: shared.name, year, left: household.left, recorded: household.months.filter((x) => !x.empty).length, unsorted: household.noCategoryCosts },
+    household: { name: shared.name, year, left: household.settled.left, recorded: household.settled.months, unsorted: household.settled.noCategoryCosts },
     subscriptions: { perMonth: subscriptions.perMonth, repeating: subscriptions.repeating, repeats: subscriptions.repeats.length },
     work: {
       open: work.openCostTotal,

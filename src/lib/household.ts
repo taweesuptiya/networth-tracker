@@ -35,6 +35,9 @@ export type HouseholdSummary = {
   // Payments with no name whose amount only one named person has ever sent.
   likely: { name: string; payments: number; total: number }[];
   months: HouseholdMonth[]; // newest first
+  // Full months with records only: a month still running, or not all saved, has
+  // costs before the money that pays them, so it can't say what a month needs.
+  settled: { months: number; left: number; noCategoryCosts: number };
 };
 
 // In January the year has barely begun, so look back at the one just finished.
@@ -55,8 +58,10 @@ export function summarizeHousehold(input: {
   transactions: HouseholdTx[]; // rows of the shared workspace
   otherName: string; // what to call money from the owner's other workspaces
   today: string;
+  leaveOut?: string[]; // months not all saved yet
 }): HouseholdSummary {
-  const { transactions, otherName, today } = input;
+  const { transactions, otherName, today, leaveOut = [] } = input;
+  const full = (month: string) => month < today.slice(0, 7) && !leaveOut.includes(month);
   const year = reviewYear(today);
   const sources = new Map<string, { payments: number; paidIn: number; sentBack: number }>();
   const months = new Map<string, HouseholdMonth>();
@@ -78,6 +83,7 @@ export function summarizeHousehold(input: {
   const nameless: number[] = [];
   let cardBills = 0;
   let noCategoryCosts = 0;
+  let settledNoCategory = 0;
 
   for (const t of transactions) {
     const month = months.get(String(t.occurred_at).slice(0, 7));
@@ -105,7 +111,10 @@ export function summarizeHousehold(input: {
     } else if (t.tx_type === "reimbursement") month.costs -= amount;
     else if (t.tx_type === "expense" || (t.tx_type === "auto" && t.direction === "debit")) {
       month.costs += amount;
-      if (!t.category?.trim()) noCategoryCosts += amount;
+      if (!t.category?.trim()) {
+        noCategoryCosts += amount;
+        if (full(month.month)) settledNoCategory += amount;
+      }
     } else if (t.tx_type === "cc_payment") cardBills += amount;
   }
 
@@ -121,6 +130,7 @@ export function summarizeHousehold(input: {
 
   const list = [...months.values()].map((m) => ({ ...m, left: m.paidIn + m.other - m.costs })).reverse();
   const sum = (pick: (m: HouseholdMonth) => number) => list.reduce((s, m) => s + pick(m), 0);
+  const settled = list.filter((m) => !m.empty && full(m.month));
   const paidIn = sum((m) => m.paidIn);
   return {
     sources: [...sources]
@@ -137,5 +147,6 @@ export function summarizeHousehold(input: {
     cardBills,
     likely: [...likely.values()],
     months: list,
+    settled: { months: settled.length, left: settled.reduce((s, m) => s + m.left, 0), noCategoryCosts: settledNoCategory },
   };
 }

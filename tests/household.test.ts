@@ -71,3 +71,15 @@ test("the shared workspace is the one sent to most", () => {
   assert.equal(sharedWorkspace(["a", "b", "b", null], ["a", "b"]), "b");
   assert.equal(sharedWorkspace([], ["a", "b"]), "a");
 });
+
+test("what a month needs is judged on full months that are all saved", () => {
+  const rows = [
+    own(100, "2026-01-01"), tx({ amount: 130, occurred_at: "2026-01-05" }),
+    own(100, "2026-02-01"), tx({ amount: 90, occurred_at: "2026-02-05", category: null }),
+    tx({ amount: 500, occurred_at: "2026-03-05", category: null }),
+  ];
+  const s = run(rows);
+  assert.deepEqual([s.left, s.settled], [-520, { months: 2, left: -20, noCategoryCosts: 90 }]);
+  const late = summarizeHousehold({ transactions: rows, otherName: "Mine", today: "2026-03-15", leaveOut: ["2026-02"] });
+  assert.deepEqual(late.settled, { months: 1, left: -30, noCategoryCosts: 0 });
+});

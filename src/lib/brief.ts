@@ -147,7 +147,7 @@ export function buildLines(f: Facts): Line[] {
   const unsure = h.left < 0 && h.unsorted >= -h.left * UNSURE;
   add({
     href: "/household",
-    say: h.recorded === 0 ? `Nothing recorded in ${h.name} for ${h.year}.` : `${h.name} is ${h.left < 0 ? "short" : "ahead"} for ${h.year}, over ${count(h.recorded, "month")}.${unsure ? ` ${full(h.unsorted)} of its costs have no category, so it may be less.` : ""}`,
+    say: h.recorded === 0 ? `No full month saved in ${h.name} for ${h.year} yet.` : `${h.name} is ${h.left < 0 ? "short" : "ahead"} for ${h.year}, over ${count(h.recorded, "full month")}.${unsure ? ` ${full(h.unsorted)} of its costs have no category, so it may be less.` : ""}`,
     value: h.recorded === 0 ? null : h.left,
     tone: h.left < 0 ? "watch" : "ok",
     action: h.left < 0 ? "See what to do" : undefined,

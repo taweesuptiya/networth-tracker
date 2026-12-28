@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
+import { settledDay } from "@/lib/late-month";
+import { loadSpendingDays } from "@/lib/late-month-load";
 import { StatCard, Table, ViewLink } from "@/components/page-parts";
 import { NO_NAME, reviewYear, sharedWorkspace, summarizeHousehold, type HouseholdTx } from "@/lib/household";
 
@@ -55,14 +57,17 @@ export default async function HouseholdPage({ searchParams }: { searchParams: Pr
       .order("id")
       .range(from, to)
   );
+  const { leftOut } = settledDay(await loadSpendingDays(supabase, [active.id], today), today);
   const s = summarizeHousehold({
     transactions,
+    leaveOut: leftOut,
     otherName: others.length === 1 ? `You, from ${others[0].name}` : "You, from your other workspaces",
     today,
   });
   const currency = active.base_currency;
   const recorded = s.months.filter((m) => !m.empty).length;
-  const gap = recorded > 0 ? -s.left / recorded : 0;
+  const gap = s.settled.months > 0 ? -s.settled.left / s.settled.months : 0;
+  const overFull = `${s.settled.months} full ${s.settled.months === 1 ? "month" : "months"}`;
   const nameless = s.sources.find((x) => x.name === NO_NAME);
   const empty = s.months.filter((m) => m.empty).map((m) => month(m.month));
 
@@ -108,7 +113,11 @@ export default async function HouseholdPage({ searchParams }: { searchParams: Pr
             value={full(Math.abs(s.left))}
             unit={currency}
             negative={s.left < 0}
-            sub={`Over ${recorded} ${recorded === 1 ? "month" : "months"} with records`}
+            sub={
+              s.settled.months > 0 && s.settled.months < recorded
+                ? `${s.settled.left < 0 ? "Short" : "Left over"} ${full(Math.abs(s.settled.left))} over ${overFull}. The rest is from ${recorded - s.settled.months === 1 ? "a month" : "months"} not finished or not all saved`
+                : `Over ${recorded} ${recorded === 1 ? "month" : "months"} with records`
+            }
           />
         </section>
 
@@ -117,13 +126,16 @@ export default async function HouseholdPage({ searchParams }: { searchParams: Pr
           <ul className="list-disc pl-5 space-y-2">
             {recorded === 0 ? (
               <li>Nothing is recorded in {active.name} for {year} yet, so there is nothing to compare.</li>
-            ) : s.left < 0 ? (
+            ) : s.settled.months === 0 ? (
+              <li>No full month is saved for {year} yet, so it is too early to say if you pay in enough.</li>
+            ) : gap > 0 ? (
               <li>
-                Paying in about {full(Math.ceil(gap / 100) * 100)} {currency} more a month between you would have covered
-                the costs.
+                {`Paying in about ${full(Math.ceil(gap / 100) * 100)} ${currency} more a month between you would have covered the costs, over ${overFull}.`}
+                {s.settled.noCategoryCosts >= -s.settled.left &&
+                  ` Sort the costs with no category first: ${full(s.settled.noCategoryCosts)} of them is in those months, and if ${full(-s.settled.left)} turns out to be card bills counted twice, you already pay in enough.`}
               </li>
             ) : (
-              <li>What was paid in covered the costs.</li>
+              <li>{`What was paid in covered the costs, over ${overFull}.`}</li>
             )}
             {nameless && (
               <li>
