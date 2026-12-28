@@ -21,6 +21,8 @@ import { monthsKept } from "@/lib/month-kept";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
 import { settledDay } from "@/lib/late-month";
+import { YEARS_AHEAD, milestones, movedToToday } from "@/lib/milestones";
+import { loadRestart } from "@/lib/plan-restart-load";
 import { loadSpendingDays } from "@/lib/late-month-load";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import type { SavedBudget } from "@/components/projection-table";
@@ -297,21 +299,21 @@ export default async function Home({
     baseCurrency === "USD"
       ? [100_000, 250_000, 500_000, 1_000_000, 2_000_000, 5_000_000]
       : [1_000_000, 3_000_000, 5_000_000, 10_000_000, 15_000_000, 20_000_000, 30_000_000];
-  const milestoneReachMonth = new Map<number, string>();
-  let prevNw = 0;
-  for (const r of rows) {
-    for (const tgt of nwSteps) {
-      if (!milestoneReachMonth.has(tgt) && r.total_networth >= tgt && prevNw < tgt) {
-        milestoneReachMonth.set(tgt, r.month);
-      }
-    }
-    prevNw = r.total_networth;
-  }
-  const upcomingMilestones = nwSteps
-    .filter((tgt) => tgt > (afterDebts ? total - owed : total))
-    .map((tgt) => ({ amount: tgt, month: milestoneReachMonth.get(tgt) ?? null }))
-    .filter((m) => m.month !== null)
-    .slice(0, 4) as { amount: number; month: string }[];
+  // A drifted plan would date these from money that isn't there, so they start
+  // from what is owned now instead.
+  const restart = planDrifted && !afterDebts ? await loadRestart(supabase, { pay: null, invest: null }) : null;
+  const fresh = restart && restart.workspaceId === active.id ? restart.next : null;
+  const upcomingMilestones = milestones(
+    fresh ? project({ ...fresh, months: YEARS_AHEAD * 12 }) : planDrifted ? movedToToday(rows, currentMonthKey, planReal) : rows,
+    nwSteps,
+    planReal
+  );
+  const raise = fresh ? fresh.income.salary_annual_raise_pct * 100 : 0;
+  const milestoneNote = fresh
+    ? `From what you own today, with your usual pay${raise > 0 ? `, a ${fmt(raise)}% raise each January` : ""} and your saved budget. Spending more than the budget pushes these back.`
+    : planDrifted
+      ? "From what you own today, growing as your saved plan does."
+      : null;
 
   // Change since last month's snapshot. Only shown when that snapshot covers
   // every holding; a partial one would look like a huge jump.
@@ -701,20 +703,19 @@ export default async function Home({
             <div className="flex items-baseline justify-between mb-3">
               <h2 className="display italic text-xl leading-none">Milestones</h2>
               <span className="text-[10px] uppercase tracking-[0.2em] text-ink-faint">
-                based on projection
+                {planDrifted ? "from today" : "based on projection"}
               </span>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 gap-4">
               {upcomingMilestones.map(({ amount, month }) => {
-                const [y, mo] = month.split("-").map(Number);
+                const [y, mo] = (month ?? currentMonthKey).split("-").map(Number);
                 const monthsAway =
                   (y - Number(todayIso.slice(0, 4))) * 12 +
                   (mo - Number(todayIso.slice(5, 7)));
                 const pct = Math.min(100, Math.max(0, (planReal / amount) * 100));
-                const label = new Date(month + "-01").toLocaleDateString("en-GB", {
-                  month: "short",
-                  year: "numeric",
-                });
+                const label = month
+                  ? new Date(month + "-01").toLocaleDateString("en-GB", { month: "short", year: "numeric" })
+                  : "Later";
                 return (
                   <div key={amount} className="card-surface rounded-2xl p-4">
                     <p className="text-[10px] uppercase tracking-wider text-ink-faint mb-1">
@@ -728,7 +729,7 @@ export default async function Home({
                     </p>
                     <p className="metric text-2xl">{label}</p>
                     <p className="text-xs text-ink-faint mt-0.5 font-mono">
-                      {monthsAway > 0 ? `${monthsAway} mo away` : monthsAway === 0 ? "this month" : "planned, not reached"}
+                      {month === null ? (fresh ? `more than ${YEARS_AHEAD} years away` : "after your plan ends") : monthsAway > 0 ? `${monthsAway} mo away` : monthsAway === 0 ? "this month" : "planned, not reached"}
                     </p>
                     <div className="h-1 rounded-full bg-paper-darker mt-3 overflow-hidden">
                       <div
@@ -743,7 +744,8 @@ export default async function Home({
                 );
               })}
             </div>
-            {!planDrifted && upcomingMilestones.some((m) => m.month < currentMonthKey) && (
+            {milestoneNote && <p className="text-xs text-ink-subtle mt-3">{milestoneNote}</p>}
+            {!planDrifted && upcomingMilestones.some((m) => m.month !== null && m.month < currentMonthKey) && (
               <p className="text-xs text-ink-subtle mt-3">
                 Your projection has drifted from what you own.{" "}
                 <Link
