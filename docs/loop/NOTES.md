@@ -265,7 +265,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r129-ruled (on r128-budget): a payment worded like a card bill no longer waits for a statement when most cards already show other payments within 35 days on both sides. It becomes a question that names the cards ruled out and what is left. One row moved, PASS.
 - Lesson: "wait for X" needs a check that X hasn't already arrived.
 - r130-house (on r129-ruled): Household's "pay in more a month" advice, and its dashboard line, are judged on full months that are all saved (`settled` in household.ts). The running month's costs come before the money that pays them. The advice says when uncategorised costs could close the gap. Totals still show every month. Recomputed separately, PASS.
-- Still counts a late month with a warning only: Year in full, Monthly review.
+- r131-rate (on r130-house): Year in full's "A month" column averages finished, fully saved months (`fullMonths` in year.ts); the year's totals keep every month. Monthly review's savings rate and the dashboard's average kept (goals) leave out an unsaved month (`leaveOut` in month-kept.ts). Recomputed separately, checked today and 2 Jan, PASS.
+- Late months are now handled on every page that averages or compares months.
 
 ## Backlog
 
