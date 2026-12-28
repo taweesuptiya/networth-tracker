@@ -102,9 +102,13 @@ export function moveBudgets(
   return moved;
 }
 
+// What a plan pays into a provident fund each month, your part and your employer's.
+export const fundPerMonth = (c: ProjectionConfig) =>
+  Math.round(c.income.salary_monthly * (Number(c.deductions.provident_pct ?? 0) + Number(c.deductions.employer_match_pct ?? 0)));
+
 export function restartPlan(
   old: ProjectionConfig,
-  now: { month: string; starting: ProjectionConfig["starting"]; pay: number | null; invest: number; lines: { label: string; amount: number }[] }
+  now: { month: string; starting: ProjectionConfig["starting"]; pay: number | null; invest: number; lines: { label: string; amount: number }[]; fund?: number }
 ): ProjectionConfig {
   // Payments planned for months already gone don't belong in the new plan.
   const ahead = (list: { month: string; amount: number }[] | undefined) => (list ?? []).filter((s) => s.month >= now.month);
@@ -127,7 +131,15 @@ export function restartPlan(
     deductions:
       now.pay == null
         ? { ...old.deductions, rmf_esg_monthly: now.invest }
-        : { ...old.deductions, rmf_esg_monthly: now.invest, sso_monthly: 0, provident_pct: 0, employer_match_pct: 0, withholding_tax_pct: 0 },
+        : {
+            ...old.deductions,
+            rmf_esg_monthly: now.invest,
+            sso_monthly: 0,
+            provident_pct: 0,
+            withholding_tax_pct: 0,
+            // The fund is paid before pay arrives, so all of it is added on top.
+            employer_match_pct: now.pay > 0 ? (now.fund ?? 0) / now.pay : 0,
+          },
     expenses,
   };
 }

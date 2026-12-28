@@ -78,6 +78,14 @@ export default async function PlanRestartPage({
             sub={oldEnd ? `The old plan says ${full(oldEnd.total_networth)}` : "The old plan stops before then"}
           />
         </section>
+        {plan.fundMissing != null && (
+          <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
+            {`Your old plan pays ${full(plan.fundMissing)} ${currency} a month into a provident fund, but no fund is saved, so the new plan leaves it out. If you have one, add its balance before you restart. `}
+            <Link href="/balances" className="underline hover:text-ink">
+              Add it
+            </Link>
+          </p>
+        )}
         {low && (
           <p role="status" className="card-surface rounded-2xl p-4 mb-6 text-sm">
             {`On this plan your savings run out in ${month(low.month)}. Each month ${full(first.expenses)} is budgeted and ${full(invest)} invested, from ${full(pay)} of pay.`}
@@ -110,12 +118,13 @@ export default async function PlanRestartPage({
               line("Funds", was?.ssf_rmf_balance, next.starting.ssf_rmf),
               line("Pay a month, after tax", was && was.net_pay + was.rmf_esg, pay),
               line("Invested a month", was?.rmf_esg, first.rmf_esg),
+              line("Into the provident fund a month", was && was.provident + was.employer, first.provident + first.employer),
               line("Spending a month", was?.expenses, first.expenses),
               line("Left over a month", was?.net_cash_save, first.net_cash_save),
             ]}
           />
           <p className="text-xs text-ink-subtle mt-2">
-            {`${plan.hasBudget ? "Spending comes from your saved budget." : "No budget is saved ahead, so spending stays as the old plan had it."} Growth rates and the ${full(old.income.salary_annual_raise_pct * 100)}% raise each January stay the same; the first raise is a year after the start. New provident fund money isn't counted, because it never reaches your account.`}
+            {`${plan.hasBudget ? "Spending comes from your saved budget." : "No budget is saved ahead, so spending stays as the old plan had it."} Growth rates and the ${full(old.income.salary_annual_raise_pct * 100)}% raise each January stay the same; the first raise is a year after the start.${plan.fund > 0 ? " Money going into your provident fund is counted on top of your take-home pay, your part and your employer's together, as in the old plan." : ""}`}
           </p>
         </section>
         <p className="text-sm text-ink-subtle mb-3">

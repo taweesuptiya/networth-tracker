@@ -3,6 +3,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { isMarriageConfig, project, type MarriageProjectionConfig, type ProjectionConfig } from "@/lib/projection";
 import {
+  fundPerMonth,
   groupHoldings,
   investedPerMonth,
   lastKnownPay,
@@ -68,7 +69,10 @@ export async function loadRestart(supabase: Client, asked: { pay: number | null;
   const pay = asked.pay ?? pastPay;
   const invest = asked.invest ?? usualInvest;
   const lines = (budgetRes.data?.[0]?.expense_lines ?? []) as { label: string; amount: number }[];
-  const next = restartPlan(old, { month: startMonth(today), starting, pay, invest, lines });
+  // Counted only once the fund is among the assets: until then it may not be real.
+  const planned = fundPerMonth(old);
+  const fund = starting.pvd > 0 ? planned : 0;
+  const next = restartPlan(old, { month: startMonth(today), starting, pay, invest, lines, fund });
   const oldRows = project(old);
   const rows = project(next);
   const budgets: BudgetTotals[] = (budgetRes.data ?? []).map((b) => ({
@@ -91,6 +95,8 @@ export async function loadRestart(supabase: Client, asked: { pay: number | null;
     usualPay,
     pastPay,
     usualInvest,
+    fund,
+    fundMissing: starting.pvd <= 0 && planned > 0 ? planned : null,
     hasBudget: lines.length > 0,
     budgets: moveBudgets(budgets, rows),
   };

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupHoldings, investedPerMonth, lastKnownPay, moveBudgets, restartPlan, startMonth, takeHomePay } from "../src/lib/plan-restart.ts";
+import { fundPerMonth, groupHoldings, investedPerMonth, lastKnownPay, moveBudgets, restartPlan, startMonth, takeHomePay } from "../src/lib/plan-restart.ts";
 import type { ProjectionConfig } from "../src/lib/projection.ts";
 
 const old: ProjectionConfig = {
@@ -79,4 +79,13 @@ test("the last known pay fills in when recent months are missing", () => {
   assert.equal(takeHomePay(rows, "2027-02-14"), null);
   assert.equal(lastKnownPay(rows, "2027-02-14"), 80);
   assert.equal(lastKnownPay(rows.slice(2), "2027-02-14"), null);
+});
+
+test("a provident fund that is saved keeps being paid into, on top of take-home pay", () => {
+  assert.equal(fundPerMonth(old), 30);
+  const now = { month: "2027-01", starting: old.starting, pay: 80, invest: 0, lines: [] };
+  const kept = restartPlan(old, { ...now, fund: 30 });
+  assert.equal(fundPerMonth(kept), 30);
+  assert.equal(kept.deductions.provident_pct, 0); // take-home pay already has it taken off
+  assert.equal(fundPerMonth(restartPlan(old, now)), 0);
 });
