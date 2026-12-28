@@ -5,7 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
-import { LOOK_BACK_MONTHS, MOST_LEFT_OUT, settledDay } from "@/lib/late-month";
+import { LOOK_BACK_MONTHS, MOST_LEFT_OUT, lateChoice, settledDay } from "@/lib/late-month";
 import { LARGE_PAYMENT, fullMonths, lateStarts, summarizeSpending, type Period, type SpendTx } from "@/lib/spending";
 import { normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
@@ -31,8 +31,6 @@ const month = (ym: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
-const longMonth = (ym: string) =>
-  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
 const range = (p: Period) =>
   p.months.length === 1 ? month(p.months[0]) : `${month(p.months[0])} to ${month(p.months[p.months.length - 1])}`;
 
@@ -113,8 +111,6 @@ export default async function SpendingPage({
   const change = s.nowPerMonth - s.beforePerMonth;
   const link = (ws: string | undefined, m: number, counted = countLate) =>
     `/spending?${new URLSearchParams({ ...(ws ? { ws } : {}), months: String(m), ...(counted ? { late: "1" } : {}) })}`;
-  const lateNames = [...settled.leftOut].reverse().map(longMonth).join(" and ");
-  const them = settled.leftOut.length > 1 ? "them" : "it";
 
   return (
     <AppShell userEmail={user.email ?? null}>
@@ -146,11 +142,7 @@ export default async function SpendingPage({
         <LateMonthNote
           today={today}
           workspaceId={active?.id}
-          then={
-            countLate
-              ? { text: "It is counted here, so spending looks lower than it was.", href: link(active?.id, months, false), label: `Leave ${them} out` }
-              : { text: `So this page leaves ${lateNames} out.`, href: link(active?.id, months, true), label: `Count ${them} anyway` }
-          }
+          then={lateChoice(settled.leftOut, countLate, (c) => link(active?.id, months, c))}
         />
         <p className="text-sm text-ink-subtle mb-4">
           {range(s.current)} compared with {range(s.previous)}. Full months only, after money paid back.

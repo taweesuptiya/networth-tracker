@@ -60,3 +60,11 @@ test("January looks back at the year just finished", () => {
   const r = run(budgets, [s("2026-12", { Dining: 60 })], "2027-01-02");
   assert.deepEqual([r.months, r.budget, r.spent, r.monthBudget], [["2026-12"], 100, 60, 7]);
 });
+
+test("a month not all saved is left out, its budget too", () => {
+  const budgets = [b("2026-01", { Dining: 100 }), b("2026-02", { Dining: 100 })];
+  const spending = [s("2026-01", { Dining: 150 }), s("2026-02", { Dining: 5 })];
+  const r = summarizeBudget({ budgets, spending, recordedMonths: new Set(["2026-01", "2026-02"]), today: "2026-03-10", leaveOut: ["2026-02"] });
+  assert.deepEqual([r.months, r.budget, r.spent, r.left], [["2026-01"], 100, 150, -50]);
+  assert.equal(run(budgets, spending).left, 45);
+});

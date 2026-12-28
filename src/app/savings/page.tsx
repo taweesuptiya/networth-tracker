@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { loadRecords } from "@/lib/records-load";
+import { lateChoice, settledDay } from "@/lib/late-month";
 import { reviewYear, savingsFrom, summarizeSavings, type SavingsTx } from "@/lib/savings";
 import { onlyRecord } from "@/lib/unsorted";
 
@@ -22,7 +23,7 @@ type Workspace = { id: string; name: string; base_currency: string; usd_to_thb: 
 
 // Read-only: this page never writes. Money moves between the workspaces all
 // year, so only the household as a whole has a savings rate that means much.
-export default async function SavingsPage() {
+export default async function SavingsPage({ searchParams }: { searchParams: Promise<{ late?: string }> }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -59,7 +60,10 @@ export default async function SavingsPage() {
   const cash = ((assetRes.data ?? []) as (AssetRow & { workspace_id: string })[])
     .filter((a) => byId.has(a.workspace_id))
     .reduce((sum, a) => sum + valueInBase(a, currency, Number(byId.get(a.workspace_id)?.usd_to_thb ?? 32.33)), 0);
-  const s = summarizeSavings({ transactions, workspaces, cash, today, real: onlyRecord((await loadRecords()).transactions) });
+  const countLate = (await searchParams).late === "1";
+  const { leftOut } = settledDay(transactions.filter((t) => t.tx_type === "expense"), today);
+  const leaveOut = countLate ? [] : leftOut;
+  const s = summarizeSavings({ transactions, workspaces, cash, today, leaveOut, real: onlyRecord((await loadRecords()).transactions) });
   const gaps = s.months.filter((m) => m.missing.length > 0);
 
   return (
@@ -69,7 +73,7 @@ export default async function SavingsPage() {
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
-        <LateMonthNote today={today} />
+        <LateMonthNote today={today} then={lateChoice(leftOut, countLate, (c) => (c ? "/savings?late=1" : "/savings"))} />
         <p className="text-sm text-ink-subtle mb-4">
           <Link href="/income" className="underline hover:text-ink">
             See where our income comes from
@@ -131,11 +135,11 @@ export default async function SavingsPage() {
             rows={s.months.map((m) => ({
               key: m.month,
               cells: [
-                m.missing.length > 0 ? `${month(m.month)} (part missing)` : month(m.month),
+                leaveOut.includes(m.month) ? `${month(m.month)} (not all saved)` : m.missing.length > 0 ? `${month(m.month)} (part missing)` : month(m.month),
                 full(m.earned),
                 full(m.spent),
                 full(m.kept),
-                percent(m.rate),
+                leaveOut.includes(m.month) ? "—" : percent(m.rate),
                 full(m.loanPaidDown),
                 full(m.kept - m.loanPaidDown),
               ],

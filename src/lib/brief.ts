@@ -29,7 +29,7 @@ export type Facts = {
   work: { open: number; recent: number; days: number }; // recent: from the last so many days, so likely still claimable
   places: { name: string; total: number } | null;
   people: { paid: number; received: number; year: number };
-  savings: { year: string; kept: number; rate: number | null; unsorted: number }; // unsorted: spending with no category
+  savings: { year: string; months: number; kept: number; rate: number | null; unsorted: number }; // unsorted: spending with no category
   cash: { lowest: number; on: string; belowZero: boolean; perMonth: number; from: string | null; undated: number }; // perMonth: usual spending; undated: owed to people with no date; from: the day of an old balance
   budget: { months: number; year: string; left: number; over: number };
   budgetAhead: { budget: number; spent: number; ahead: number };
@@ -194,8 +194,8 @@ export function buildLines(f: Facts): Line[] {
   });
   add({
     href: "/savings",
-    say: `Kept in ${f.savings.year}${f.savings.rate == null ? "" : `, ${Math.round(f.savings.rate)}% of what you earned`}.${f.savings.unsorted > 0 && f.savings.unsorted >= Math.abs(f.savings.kept) * UNSURE ? ` ${full(f.savings.unsorted)} of spending has no category, so it may be more.` : ""}`,
-    value: f.savings.kept,
+    say: f.savings.months === 0 ? `Nothing to count for ${f.savings.year} yet.` : `Kept in ${f.savings.year}${f.savings.rate == null ? "" : `, ${Math.round(f.savings.rate)}% of what you earned`}.${f.savings.unsorted > 0 && f.savings.unsorted >= Math.abs(f.savings.kept) * UNSURE ? ` ${full(f.savings.unsorted)} of spending has no category, so it may be more.` : ""}`,
+    value: f.savings.months === 0 ? null : f.savings.kept,
     tone: f.savings.kept < 0 ? "watch" : "ok",
   });
   add({

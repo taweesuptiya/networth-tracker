@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lateMonths, settledDay } from "../src/lib/late-month.ts";
+import { lateChoice, lateMonths, settledDay, yearCounted } from "../src/lib/late-month.ts";
 
 const rows = (month: string, n: number, workspace_id = "a") =>
   Array.from({ length: n }, () => ({ workspace_id, occurred_at: `${month}-10` }));
@@ -27,4 +27,17 @@ test("full months are compared from before the late ones, two at most", () => {
   // In February, with December and January both late.
   assert.deepEqual(settledDay([...usual, ...rows("2026-12", 2)], "2027-02-03"), { day: "2026-12-01", leftOut: ["2027-01", "2026-12"] });
   assert.equal(settledDay([...rows("2026-07", 9), ...rows("2026-08", 9)], "2027-02-03").leftOut.length <= 2, true);
+});
+
+test("the note names what is left out and links to the other choice", () => {
+  const href = (c: boolean) => (c ? "/x?late=1" : "/x");
+  assert.deepEqual(lateChoice(["2026-12"], false, href), { text: "So the totals here leave December out.", href: "/x?late=1", label: "Count it anyway" });
+  assert.match(lateChoice(["2027-01", "2026-12"], false, href).text, /December and January/);
+  assert.deepEqual([lateChoice(["2026-12"], true, href).href, lateChoice(["2026-12"], true, href).label], ["/x", "Leave it out"]);
+});
+
+test("a year says where its count stops", () => {
+  assert.equal(yearCounted("2026", []), "2026");
+  assert.equal(yearCounted("2026", ["2026-12", "2026-11"]), "2026 before November");
+  assert.equal(yearCounted("2026", ["2027-01"]), "2026");
 });

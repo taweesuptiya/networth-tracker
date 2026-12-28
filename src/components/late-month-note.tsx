@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { LOOK_BACK_MONTHS, lateMonths, monthsBefore, type MonthTx } from "@/lib/late-month";
+import { lateMonths, monthsBefore } from "@/lib/late-month";
+import { loadSpendingDays } from "@/lib/late-month-load";
 import { createClient } from "@/lib/supabase/server";
-import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 // Says when the newest full month is probably not all saved yet. Without a
 // workspace it checks them all. `year` hides it on pages showing another year.
@@ -22,18 +22,8 @@ export async function LateMonthNote({
   const workspaceRes = await supabase.from("workspaces").select("id, name").order("name");
   const names = new Map(((workspaceRes.data ?? []) as { id: string; name: string }[]).map((w) => [w.id, w.name]));
   const ids = workspaceId ? [workspaceId] : [...names.keys()];
-  const rows = await fetchAllRows<MonthTx>((from, to) =>
-    supabase
-      .from("transactions")
-      .select("workspace_id, occurred_at")
-      .in("workspace_id", ids)
-      .eq("tx_type", "expense")
-      .gte("occurred_at", `${monthsBefore(today, LOOK_BACK_MONTHS)}-01`)
-      .lt("occurred_at", `${today.slice(0, 7)}-01`)
-      .order("occurred_at")
-      .order("id")
-      .range(from, to)
-  ).catch(() => []); // The page itself reports a failed read.
+  // The page itself reports a failed read.
+  const rows = await loadSpendingDays(supabase, ids, today).catch(() => []);
   const late = lateMonths(rows, today);
   if (late.length === 0) return null;
   const month = new Date(`${late[0].month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });

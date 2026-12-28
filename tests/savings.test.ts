@@ -77,3 +77,9 @@ test("spending known to be real stays in the lower outgo", () => {
   const s = summarizeSavings({ transactions: rows, cash: 0, today: "2026-12-25", workspaces: [], real: new Set([bill.id]) });
   assert.deepEqual([s.outgoPerMonth, s.outgoLow, s.unsortedSpending], [450, 400, 150]);
 });
+
+test("a month not all saved is listed but kept out of the year's totals", () => {
+  const rows = [tx("2026-10-01", "income", 100), tx("2026-10-02", "expense", 40), tx("2026-11-02", "expense", 70, { category: null })];
+  const s = summarizeSavings({ transactions: rows, cash: 0, today: "2026-12-25", workspaces: [], leaveOut: ["2026-11"] });
+  assert.deepEqual([s.months.length, s.counted, s.earned, s.spent, s.kept, s.rate, s.unsortedSpending], [2, 1, 100, 40, 60, 60, 0]);
+});

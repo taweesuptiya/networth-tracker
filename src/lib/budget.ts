@@ -45,12 +45,13 @@ export function summarizeBudget(input: {
   spending: SpendMonth[];
   recordedMonths: Set<string>; // months with any transaction at all
   today: string; // YYYY-MM-DD
+  leaveOut?: string[]; // months not all saved yet
 }): BudgetSummary {
-  const { budgets, spending, recordedMonths, today } = input;
+  const { budgets, spending, recordedMonths, today, leaveOut = [] } = input;
   const currentMonth = today.slice(0, 7);
   const past = budgets
     .map((b) => b.month)
-    .filter((m) => m.slice(0, 4) === reviewYear(today) && m < currentMonth)
+    .filter((m) => m.slice(0, 4) === reviewYear(today) && m < currentMonth && !leaveOut.includes(m))
     .sort();
   const months = past.filter((m) => recordedMonths.has(m));
 

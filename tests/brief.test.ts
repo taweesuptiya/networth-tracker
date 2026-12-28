@@ -19,7 +19,7 @@ const calm: Facts = {
   work: { open: 0, recent: 0, days: 90 },
   places: { name: "A Shop", total: 10 },
   people: { paid: 10, received: 5, year: 2026 },
-  savings: { year: "2026", kept: 10, rate: 12.4, unsorted: 0 },
+  savings: { year: "2026", months: 3, kept: 10, rate: 12.4, unsorted: 0 },
   cash: { lowest: 100, on: "5 May", belowZero: false, perMonth: 300, from: null, undated: 0 },
   budget: { months: 3, year: "2026", left: 10, over: 0 },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
@@ -115,7 +115,7 @@ test("work costs point at the recent ones first", () => {
 });
 
 test("what was kept says when unsorted spending could change it", () => {
-  const kept = (unsorted: number) => line({ savings: { year: "2026", kept: 100, rate: 10, unsorted } }, "/savings").say;
+  const kept = (unsorted: number) => line({ savings: { year: "2026", months: 3, kept: 100, rate: 10, unsorted } }, "/savings").say;
   assert.equal(kept(60), "Kept in 2026, 10% of what you earned. 60 of spending has no category, so it may be more.");
   assert.equal(kept(10), "Kept in 2026, 10% of what you earned.");
 });
@@ -130,4 +130,9 @@ test("a month that isn't all saved is named as left out", () => {
   const say = (before: string | null) => line({ spending: { perMonth: 120, change: 20, months: 3, before } }, "/spending").say;
   assert.equal(say(null), "A month, over the last 3. 20 more than before.");
   assert.equal(say("December"), "A month, over the 3 months before December, which isn't all saved yet. 20 more than before.");
+});
+
+test("a year with no month to count yet shows no savings figure", () => {
+  const l = line({ savings: { year: "2027 before January", months: 0, kept: 0, rate: null, unsorted: 0 } }, "/savings");
+  assert.deepEqual([l.say, l.value], ["Nothing to count for 2027 before January yet.", null]);
 });

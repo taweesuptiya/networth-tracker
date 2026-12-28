@@ -25,6 +25,7 @@ export type SavingsMonth = {
 };
 export type SavingsSummary = {
   months: SavingsMonth[]; // this year's full months, newest first
+  counted: number; // how many of them are in the totals
   earned: number;
   spent: number;
   unsortedSpending: number; // part of spent that has no category
@@ -68,8 +69,9 @@ export function summarizeSavings(input: {
   cash: number;
   today: string; // YYYY-MM-DD
   real?: Set<string>; // rows with no category known to be real spending
+  leaveOut?: string[]; // months not all saved yet: listed, but not in the year's totals
 }): SavingsSummary {
-  const { transactions, workspaces, cash, today, real } = input;
+  const { transactions, workspaces, cash, today, real, leaveOut = [] } = input;
   const thisMonth = today.slice(0, 7);
   const rows = new Map<string, { earned: number; spent: number; loan: number; unsorted: number; doubt: number; count: number; seen: Set<string> }>();
   for (const t of transactions) {
@@ -115,6 +117,7 @@ export function summarizeSavings(input: {
 
   const sum = (list: SavingsMonth[], pick: (m: SavingsMonth) => number) => list.reduce((s, m) => s + pick(m), 0);
   const months = all.filter((m) => m.month.slice(0, 4) === reviewYear(today));
+  const counted = months.filter((m) => !leaveOut.includes(m.month));
   const count = (m: SavingsMonth) => rows.get(m.month)!.count;
   const outgo = (m: SavingsMonth) => m.spent + m.loanPaidDown;
   const unsorted = (list: SavingsMonth[]) => list.reduce((s, m) => s + rows.get(m.month)!.unsorted, 0);
@@ -125,14 +128,15 @@ export function summarizeSavings(input: {
   const recent = late ? older : all.slice(0, COVER_WINDOW);
   const outgoPerMonth = recent.length > 0 ? sum(recent, outgo) / recent.length : 0;
   const doubtPerMonth = recent.length > 0 ? recent.reduce((s, m) => s + rows.get(m.month)!.doubt, 0) / recent.length : 0;
-  const earned = sum(months, (m) => m.earned);
-  const kept = sum(months, (m) => m.kept);
+  const earned = sum(counted, (m) => m.earned);
+  const kept = sum(counted, (m) => m.kept);
   return {
     months,
+    counted: counted.length,
     earned,
-    spent: sum(months, (m) => m.spent),
-    unsortedSpending: unsorted(months),
-    loanPaidDown: sum(months, (m) => m.loanPaidDown),
+    spent: sum(counted, (m) => m.spent),
+    unsortedSpending: unsorted(counted),
+    loanPaidDown: sum(counted, (m) => m.loanPaidDown),
     kept,
     rate: rateOf(kept, earned),
     recent,

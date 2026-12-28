@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
 import { BudgetPlanList } from "@/components/budget-plan-list";
 import { StatCard, ViewLink } from "@/components/page-parts";
+import { lateChoice, settledDay } from "@/lib/late-month";
 import { HISTORY_MONTHS, fullMonths, planRows, type PlanMonth } from "@/lib/budget-plan";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
@@ -23,7 +24,7 @@ type Tx = {
 };
 
 // The budget changes only when a button is pressed.
-export default async function BudgetPlanPage({ searchParams }: { searchParams: Promise<{ ws?: string }> }) {
+export default async function BudgetPlanPage({ searchParams }: { searchParams: Promise<{ ws?: string; late?: string }> }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,7 +35,7 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
   if (workspaceRes.error) throw new Error(`Could not load your budget: ${workspaceRes.error.message}`);
   const workspaces = (workspaceRes.data ?? []) as { id: string; name: string; base_currency: string }[];
   if (workspaces.length === 0) redirect("/");
-  const ws = (await searchParams).ws;
+  const { ws, late } = await searchParams;
   const active =
     workspaces.find((w) => w.id === ws) ?? workspaces.find((w) => w.name.toLowerCase() === "personal") ?? workspaces[0];
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
@@ -72,7 +73,15 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
       .filter((t) => t.category?.trim())
       .map((t) => ({ ...t, category: normalizeCategory(t.category, aliases), principal_amount: null }))
   );
-  const { rows, months, average } = planRows({ ahead, spent, recorded: fullMonths(transactions.map((t) => t.occurred_at)) });
+  const { leftOut } = settledDay(
+    transactions.filter((t) => t.tx_type === "expense").map((t) => ({ workspace_id: active.id, occurred_at: t.occurred_at })),
+    today
+  );
+  const { rows, months, average } = planRows({
+    ahead,
+    spent,
+    recorded: fullMonths(transactions.map((t) => t.occurred_at)).filter((m) => late === "1" || !leftOut.includes(m)),
+  });
   const budget = ahead.length > 0 ? Number(ahead[0].expense_budget) : 0;
   const span = (list: string[]) => (list.length === 1 ? month(list[0]) : `${month(list[0])} to ${month(list[list.length - 1])}`);
 
@@ -87,7 +96,11 @@ export default async function BudgetPlanPage({ searchParams }: { searchParams: P
         </nav>
       </header>
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-3xl w-full mx-auto">
-        <LateMonthNote today={today} workspaceId={active.id} />
+        <LateMonthNote
+          today={today}
+          workspaceId={active.id}
+          then={lateChoice(leftOut, late === "1", (c) => `/budget-plan?ws=${active.id}${c ? "&late=1" : ""}`)}
+        />
         {ahead.length === 0 || months.length === 0 ? (
           <p className="card-surface rounded-2xl p-5 text-sm text-ink-subtle">
             {ahead.length === 0 ? "No budget is saved for the months ahead. " : "No full month of records to compare with yet. "}

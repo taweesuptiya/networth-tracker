@@ -23,7 +23,7 @@ import { summarizePlaces } from "@/lib/places";
 import { groupBySpeed, guessedLine } from "@/lib/reach";
 import { savingsFrom, summarizeSavings } from "@/lib/savings";
 import { findSavedTwice } from "@/lib/saved-twice";
-import { settledDay } from "@/lib/late-month";
+import { settledDay, yearCounted } from "@/lib/late-month";
 import { summarizeSpending } from "@/lib/spending";
 import { recordedDays, summarizeSubscriptions, yearStart } from "@/lib/subscriptions";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
@@ -105,7 +105,8 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   const open = bills.filter((b) => b.status !== "paid");
   const next = open.filter((b) => b.days >= 0).sort((a, b) => a.days - b.days)[0];
   const cash = assets.filter((a) => a.type === "Cash").reduce((s, a) => s + inBase(a), 0);
-  const savings = summarizeSavings({ transactions: between(savingsFrom(today), today), workspaces, cash, today });
+  const settled = settledDay(transactions.filter((t) => t.tx_type === "expense"), today);
+  const savings = summarizeSavings({ transactions: between(savingsFrom(today), today), workspaces, cash, today, leaveOut: settled.leftOut });
   const tiers = groupBySpeed(
     assets.map((a) => ({ id: a.id, name: a.name, type: a.type, value: inBase(a), loan: 0, typed: a.manual_value != null }))
   );
@@ -113,7 +114,6 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   const typed = toCheck(assets, today);
 
   // Spending
-  const settled = settledDay(transactions.filter((t) => t.tx_type === "expense"), today);
   const spending = summarizeSpending({ transactions, aliases, today: settled.day, months: SPEND_PERIOD, household: true, normalize: normalizeCategory });
   const income = summarizeIncome(transactions, today);
   const shared = byId.get(
@@ -172,6 +172,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
       }))
     );
   const thisYear = mineTx.filter((t) => t.occurred_at >= `${year}-01-01` && t.occurred_at <= today);
+  const late = settledDay(mineTx.filter((t) => t.tx_type === "expense"), today).leftOut;
   const budget = summarizeBudget({
     budgets: budgets
       .filter((b) => b.month <= today)
@@ -182,6 +183,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     spending: byMonth(thisYear),
     recordedMonths: new Set(thisYear.map((t) => t.occurred_at.slice(0, 7))),
     today,
+    leaveOut: late,
   });
   const ahead = budgets.filter((b) => b.month > today).map((b) => ({ ...b, month: String(b.month).slice(0, 7) }));
   const from = new Date(Date.UTC(y, m - 1 - HISTORY_MONTHS, 1)).toISOString().slice(0, 10);
@@ -189,7 +191,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   const plan = planRows({
     ahead,
     spent: byMonth(history.filter((t) => t.category?.trim())),
-    recorded: planMonths(history.map((t) => t.occurred_at)),
+    recorded: planMonths(history.map((t) => t.occurred_at)).filter((m) => !late.includes(m)),
   });
   const pastYear = between(yearBefore(today), today);
   const twice = findSavedTwice(pastYear.filter((t) => t.tx_type === "expense"));
@@ -256,9 +258,9 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     },
     places: top ? { name: top.name, total: top.total } : null,
     people: { paid: people.paid, received: people.received, year: taxYear },
-    savings: { year, kept: savings.kept, rate: savings.rate, unsorted: savings.unsortedSpending },
+    savings: { year: yearCounted(year, settled.leftOut), months: savings.counted, kept: savings.kept, rate: savings.rate, unsorted: savings.unsortedSpending },
     cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual, from: asOf < today ? day(asOf) : null, undated: undatedDebt(debts.filter((d) => d.is_active)) },
-    budget: { months: budget.months.length, year: budget.months[0]?.slice(0, 4) ?? "", left: budget.left, over: budget.overCount },
+    budget: { months: budget.months.length, year: yearCounted(budget.months[0]?.slice(0, 4) ?? year, late), left: budget.left, over: budget.overCount },
     budgetAhead: { budget: Number(ahead[0]?.expense_budget ?? 0), spent: plan.average, ahead: ahead.length },
     bigCosts: { perMonth: setAside(big.costs, big.months).perMonth, count: big.costs.length },
     goals: { count: goalPlan.goals.length, byWorth: goalPlan.worth.length, perMonth: goalPlan.perMonth, spare: kept == null ? null : kept - goalPlan.perMonth },

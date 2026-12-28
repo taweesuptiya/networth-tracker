@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
+import { lateChoice, settledDay } from "@/lib/late-month";
+import { loadSpendingDays } from "@/lib/late-month-load";
 import { reviewYear, summarizeBudget, type BudgetRow } from "@/lib/budget";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
@@ -29,7 +31,7 @@ type TxRow = {
 export default async function BudgetPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ws?: string }>;
+  searchParams: Promise<{ ws?: string; late?: string }>;
 }) {
   const supabase = await createClient();
   const {
@@ -53,7 +55,7 @@ export default async function BudgetPage({
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const year = reviewYear(today);
 
-  const [budgetRes, aliasRes, txs] = await Promise.all([
+  const [budgetRes, aliasRes, spendingDays, txs] = await Promise.all([
     supabase
       .from("monthly_budgets")
       .select("month, expense_lines")
@@ -61,6 +63,7 @@ export default async function BudgetPage({
       .gte("month", `${year}-01-01`)
       .lte("month", today),
     supabase.from("category_aliases").select("alias, category").eq("workspace_id", active.id),
+    loadSpendingDays(supabase, [active.id], today),
     fetchAllRows<TxRow>((from, to) =>
       supabase
         .from("transactions")
@@ -88,6 +91,8 @@ export default async function BudgetPage({
       principal_amount: null,
     }))
   );
+  const countLate = params.late === "1";
+  const { leftOut } = settledDay(spendingDays, today);
   const s = summarizeBudget({
     budgets: (budgetRes.data ?? []).map((b) => ({
       month: String(b.month).slice(0, 7),
@@ -99,6 +104,7 @@ export default async function BudgetPage({
     spending,
     recordedMonths: new Set(txs.map((t) => String(t.occurred_at).slice(0, 7))),
     today,
+    leaveOut: countLate ? [] : leftOut,
   });
 
   const last = s.months[s.months.length - 1];
@@ -134,7 +140,11 @@ export default async function BudgetPage({
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
-        <LateMonthNote today={today} workspaceId={active.id} />
+        <LateMonthNote
+          today={today}
+          workspaceId={active.id}
+          then={lateChoice(leftOut, countLate, (c) => `/budget?ws=${active.id}${c ? "&late=1" : ""}`)}
+        />
         <p className="text-sm text-ink-subtle mb-4">
           {period
             ? `Full months only: ${period}, after money paid back. Loan payments count in full, as the budget has them, so totals can be higher than on Monthly review.`

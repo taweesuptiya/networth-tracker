@@ -51,3 +51,21 @@ export function settledDay(spending: MonthTx[], today: string): { day: string; l
   }
   return { day, leftOut };
 }
+
+const longMonth = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+
+// What the note says on a page that can leave late months out, with the link
+// that switches. `href` takes whether the late months should be counted.
+export function lateChoice(leftOut: string[], counted: boolean, href: (counted: boolean) => string) {
+  const them = leftOut.length > 1 ? "them" : "it";
+  return counted
+    ? { text: "It is counted here, so the totals are off until its statements are in.", href: href(false), label: `Leave ${them} out` }
+    : { text: `So the totals here leave ${[...leftOut].reverse().map(longMonth).join(" and ")} out.`, href: href(true), label: `Count ${them} anyway` };
+}
+
+// "2026", or "2026 before December" when its last months are left out.
+export function yearCounted(year: string, leftOut: string[]): string {
+  const oldest = leftOut.filter((m) => m.startsWith(year)).sort()[0];
+  return oldest ? `${year} before ${longMonth(oldest)}` : year;
+}
