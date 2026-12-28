@@ -26,6 +26,7 @@ export type SavingsMonth = {
 export type SavingsSummary = {
   months: SavingsMonth[]; // this year's full months, newest first
   counted: number; // how many of them are in the totals
+  gaps: string[]; // months of this year where a workspace has nothing saved, though it does before and after: listed, not in the totals
   earned: number;
   spent: number;
   unsortedSpending: number; // part of spent that has no category
@@ -117,7 +118,15 @@ export function summarizeSavings(input: {
 
   const sum = (list: SavingsMonth[], pick: (m: SavingsMonth) => number) => list.reduce((s, m) => s + pick(m), 0);
   const months = all.filter((m) => m.month.slice(0, 4) === reviewYear(today));
-  const counted = months.filter((m) => !leaveOut.includes(m.month));
+  // Half a household says nothing about what it kept. Before a workspace's first
+  // record and after its last there is no telling, so those months still count.
+  const isGap = (m: SavingsMonth) =>
+    workspaces.some((w) => {
+      const has = all.filter((x) => rows.get(x.month)!.seen.has(w.id)).map((x) => x.month);
+      return !has.includes(m.month) && has.some((x) => x < m.month) && has.some((x) => x > m.month);
+    });
+  const gaps = months.filter(isGap).map((m) => m.month);
+  const counted = months.filter((m) => !leaveOut.includes(m.month) && !gaps.includes(m.month));
   const count = (m: SavingsMonth) => rows.get(m.month)!.count;
   const outgo = (m: SavingsMonth) => m.spent + m.loanPaidDown;
   const unsorted = (list: SavingsMonth[]) => list.reduce((s, m) => s + rows.get(m.month)!.unsorted, 0);
@@ -133,6 +142,7 @@ export function summarizeSavings(input: {
   return {
     months,
     counted: counted.length,
+    gaps,
     earned,
     spent: sum(counted, (m) => m.spent),
     unsortedSpending: unsorted(counted),

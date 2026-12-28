@@ -32,7 +32,7 @@ export type Facts = {
   work: { open: number; recent: number; days: number }; // recent: from the last so many days, so likely still claimable
   places: { name: string; total: number } | null;
   people: { paid: number; received: number; year: number };
-  savings: { year: string; months: number; kept: number; rate: number | null; unsorted: number }; // unsorted: spending with no category
+  savings: { year: string; months: number; kept: number; rate: number | null; unsorted: number; gaps: string[] }; // unsorted: spending with no category; gaps: months left out, by name
   cash: { lowest: number; on: string; belowZero: boolean; perMonth: number; from: string | null; undated: number }; // perMonth: usual spending; undated: owed to people with no date; from: the day of an old balance
   // What put it over, the biggest budgeted and the biggest with no budget.
   budget: { months: number; year: string; left: number; over: number; unplanned: number; most: { name: string; spent: number } | null; worst: { name: string; by: number } | null };
@@ -204,7 +204,7 @@ export function buildLines(f: Facts): Line[] {
   });
   add({
     href: "/savings",
-    say: f.savings.months === 0 ? `Nothing to count for ${f.savings.year} yet.` : `Kept in ${f.savings.year}${f.savings.rate == null ? "" : `, ${Math.round(f.savings.rate)}% of what you earned`}.${f.savings.unsorted > 0 && f.savings.unsorted >= Math.abs(f.savings.kept) * UNSURE ? ` ${full(f.savings.unsorted)} of spending has no category, so it may be more.` : ""}`,
+    say: f.savings.months === 0 ? `Nothing to count for ${f.savings.year} yet.` : `${f.savings.kept < 0 ? `Short in ${f.savings.year}: you spent more than you earned` : `Kept in ${f.savings.year}${f.savings.rate == null ? "" : `, ${Math.round(f.savings.rate)}% of what you earned`}`}.${f.savings.gaps.length > 0 ? ` Leaves out ${f.savings.gaps.join(" and ")}, as records are missing.` : ""}${f.savings.unsorted > 0 && f.savings.unsorted >= Math.abs(f.savings.kept) * UNSURE ? ` ${full(f.savings.unsorted)} of spending has no category, so it may be ${f.savings.kept < 0 ? "less" : "more"}.` : ""}`,
     value: f.savings.months === 0 ? null : f.savings.kept,
     tone: f.savings.kept < 0 ? "watch" : "ok",
   });

@@ -313,7 +313,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     },
     places: top ? { name: top.name, total: top.total } : null,
     people: { paid: people.paid, received: people.received, year: taxYear },
-    savings: { year: yearCounted(year, settled.leftOut), months: savings.counted, kept: savings.kept, rate: savings.rate, unsorted: savings.unsortedSpending },
+    savings: { year: yearCounted(year, settled.leftOut), months: savings.counted, kept: savings.kept, rate: savings.rate, unsorted: savings.unsortedSpending, gaps: savings.gaps.map((m) => label(m).split(" ")[0]) },
     cash: { lowest: flow.lowest.balance, on: day(flow.lowest.date), belowZero: flow.belowZero != null, perMonth: usual, from: asOf < today ? day(asOf) : null, undated: undatedDebt(debts.filter((d) => d.is_active)) },
     budget: { months: budget.months.length, year: yearCounted(budget.months[0]?.slice(0, 4) ?? year, late), left: budget.left, over: budget.overCount, unplanned: budget.unplanned,
       most: budget.unbudgeted[0]?.spent > 0 ? { name: budget.unbudgeted[0].category, spent: budget.unbudgeted[0].spent } : null,

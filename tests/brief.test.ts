@@ -19,7 +19,7 @@ const calm: Facts = {
   work: { open: 0, recent: 0, days: 90 },
   places: { name: "A Shop", total: 10 },
   people: { paid: 10, received: 5, year: 2026 },
-  savings: { year: "2026", months: 3, kept: 10, rate: 12.4, unsorted: 0 },
+  savings: { year: "2026", months: 3, kept: 10, rate: 12.4, unsorted: 0, gaps: [] },
   cash: { lowest: 100, on: "5 May", belowZero: false, perMonth: 300, from: null, undated: 0 },
   budget: { months: 3, year: "2026", left: 10, over: 0, unplanned: 0, most: null, worst: null },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
@@ -117,7 +117,7 @@ test("work costs point at the recent ones first", () => {
 });
 
 test("what was kept says when unsorted spending could change it", () => {
-  const kept = (unsorted: number) => line({ savings: { year: "2026", months: 3, kept: 100, rate: 10, unsorted } }, "/savings").say;
+  const kept = (unsorted: number) => line({ savings: { year: "2026", months: 3, kept: 100, rate: 10, unsorted, gaps: [] } }, "/savings").say;
   assert.equal(kept(60), "Kept in 2026, 10% of what you earned. 60 of spending has no category, so it may be more.");
   assert.equal(kept(10), "Kept in 2026, 10% of what you earned.");
 });
@@ -135,7 +135,7 @@ test("a month that isn't all saved is named as left out", () => {
 });
 
 test("a year with no month to count yet shows no savings figure", () => {
-  const l = line({ savings: { year: "2027 before January", months: 0, kept: 0, rate: null, unsorted: 0 } }, "/savings");
+  const l = line({ savings: { year: "2027 before January", months: 0, kept: 0, rate: null, unsorted: 0, gaps: [] } }, "/savings");
   assert.deepEqual([l.say, l.value], ["Nothing to count for 2027 before January yet.", null]);
 });
 
@@ -171,4 +171,10 @@ test("being over budget says how much had no budget, and what broke its own", ()
   assert.equal(at({ worst }), "Personal is over budget for 2026. Dining is 20 over its own.");
   assert.equal(at({}), "Personal is over budget for 2026. 2 categories over.");
   assert.equal(at({ left: 5, unplanned: 40, most, worst }), "Personal is under budget for 2026. 2 categories over.");
+});
+
+test("a year that fell short says so, and names the months left out", () => {
+  const l = line({ savings: { year: "2026", months: 9, kept: -100, rate: -2, unsorted: 60, gaps: ["May"] } }, "/savings");
+  assert.equal(l.say, "Short in 2026: you spent more than you earned. Leaves out May, as records are missing. 60 of spending has no category, so it may be less.");
+  assert.deepEqual([l.value, l.tone], [-100, "watch"]);
 });

@@ -83,3 +83,9 @@ test("a month not all saved is listed but kept out of the year's totals", () => 
   const s = summarizeSavings({ transactions: rows, cash: 0, today: "2026-12-25", workspaces: [], leaveOut: ["2026-11"] });
   assert.deepEqual([s.months.length, s.counted, s.earned, s.spent, s.kept, s.rate, s.unsortedSpending], [2, 1, 100, 40, 60, 60, 0]);
 });
+
+test("a month with nothing from one workspace, between months that have it, is not in the totals", () => {
+  const both = (month: string, earned: number) => [tx(`${month}-01`, "income", earned), tx(`${month}-02`, "expense", 10, { workspace_id: "m" })];
+  const s = run([...both("2026-04", 100), tx("2026-05-01", "income", 5000), ...both("2026-06", 100), tx("2026-07-01", "income", 100)]);
+  assert.deepEqual([s.gaps, s.counted, s.kept, s.months.length], [["2026-05"], 3, 280, 4]); // July may just be the last one so far
+});

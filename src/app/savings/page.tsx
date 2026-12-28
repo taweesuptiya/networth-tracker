@@ -92,8 +92,13 @@ export default async function SavingsPage({ searchParams }: { searchParams: Prom
         </p>
         {gaps.length > 0 && (
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm text-ink-subtle">
-            {gaps.map((m) => `${m.missing.join(" and ")} has no records for ${month(m.month)}`).join(". ")}. What was
-            kept there looks higher or lower than it really was.
+            {gaps
+              .map((m) => `${m.missing.join(" and ")} has no records for ${month(m.month)}${s.gaps.includes(m.month) ? ", so that month is left out of the totals" : ", so what was kept then looks higher or lower than it was"}`)
+              .join(". ")}
+            {". "}
+            <Link href="/coverage" className="underline hover:text-ink">
+              See which statements are missing
+            </Link>
           </p>
         )}
 
@@ -135,11 +140,11 @@ export default async function SavingsPage({ searchParams }: { searchParams: Prom
             rows={s.months.map((m) => ({
               key: m.month,
               cells: [
-                leaveOut.includes(m.month) ? `${month(m.month)} (not all saved)` : m.missing.length > 0 ? `${month(m.month)} (part missing)` : month(m.month),
+                leaveOut.includes(m.month) ? `${month(m.month)} (not all saved)` : s.gaps.includes(m.month) ? `${month(m.month)} (part missing, not counted)` : m.missing.length > 0 ? `${month(m.month)} (part missing)` : month(m.month),
                 full(m.earned),
                 full(m.spent),
                 full(m.kept),
-                leaveOut.includes(m.month) ? "—" : percent(m.rate),
+                leaveOut.includes(m.month) || s.gaps.includes(m.month) ? "—" : percent(m.rate),
                 full(m.loanPaidDown),
                 full(m.kept - m.loanPaidDown),
               ],
