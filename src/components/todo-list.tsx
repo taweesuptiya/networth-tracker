@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { loadRecords } from "@/lib/records-load";
 import { summarizeCoverage, type CoverageAccount } from "@/lib/coverage";
-import { missingPension, toCheck } from "@/lib/balances";
+import { missingPension, pensionSign, toCheck } from "@/lib/balances";
 import { cashDate, expectedEvents, monthEnd, nextMonth, project, usualSpending } from "@/lib/cash-ahead";
 import { summarizeIncome } from "@/lib/income";
 import { valueInBase } from "@/lib/money";
@@ -67,7 +67,9 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
       accounts
     )
   ).filter((i) => !i.now && !filingError(i.direction, i.txType, i.category));
-  const doubts = summarizeIncome(transactions, today).doubts;
+  const income = summarizeIncome(transactions, today);
+  const doubts = income.doubts;
+  const pension = missingPension(planRes.data ?? [], assets);
   const until = monthEnd(nextMonth(today.slice(0, 7)));
   const cash = assets
     .filter((a) => a.type === "Cash")
@@ -101,7 +103,7 @@ async function findTodos(): Promise<{ todos: Todo[]; currency: string }> {
         quietMonths: coverage.empty - coverage.maybeSaved.empty,
       },
       leftOver: files ? files.waiting + files.refused : 0,
-      pension: missingPension(planRes.data ?? [], assets)?.monthly ?? null,
+      pension: pension && { monthly: pension.monthly, sign: pensionSign(planRes.data ?? [], assets, income) },
       oldValues: toCheck(assets, today)
         .filter((a) => a.due)
         .map((a) => a.name),

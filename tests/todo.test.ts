@@ -124,3 +124,11 @@ test("urgent fixes go by the days left, not the amount", () => {
   assert.deepEqual(t.map((x) => [x.id, x.days]), [["paid-bills", -8], ["tax-funds", 3], ["bills", 7], ["cash", 20], ["twice", undefined]]);
   assert.deepEqual([-1, 0, 1, 3].map(timeLeft), ["may be late", "today", "1 day left", "3 days left"]);
 });
+
+test("a provident fund is asked about, with an amount once pay points to one", () => {
+  const ask = (sign: { own: number; since: string; payments: number } | null) => buildTodos({ ...none, pension: { monthly: 300, sign } })[0];
+  assert.equal(ask(null).amount, null);
+  const t = ask({ own: 150, since: "2026-09", payments: 3 });
+  assert.equal(t.amount, 450);
+  assert.match(t.why, /fell by 150 a month in September 2026, .* so far is about 450,/);
+});

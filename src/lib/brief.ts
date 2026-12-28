@@ -42,7 +42,7 @@ export type Facts = {
   // Where net worth is in about a year, before debts. drifted: the saved plan is
   // far from what is owned, so these come from one started today. asNow: the same
   // at real spending; null when that is close to the plan's.
-  heading: { now: number; month: string; onBudget: number; asNow: number | null; drifted: boolean } | null;
+  heading: { now: number; month: string; onBudget: number; asNow: number | null; drifted: boolean; noFund: boolean } | null; // noFund: leaves out a provident fund there probably is
   // The long-term plan from what is owned now, at real spending. Null: no plan saved.
   life: { endAge: number; real: boolean; planned: LifeAnswer; slower: LifeAnswer | null } | null; // slower: pay rises half as big
   categories: { twice: number };
@@ -251,12 +251,12 @@ export function buildLines(f: Facts): Line[] {
   });
 
   if (f.heading) {
-    const { now, month, onBudget, asNow, drifted } = f.heading;
+    const { now, month, onBudget, asNow, drifted, noFund } = f.heading;
     const falls = Math.min(onBudget, asNow ?? onBudget) < now;
     add({
       // A plan that has drifted is no answer until it is restarted.
       href: drifted ? "/plan-restart" : "/projection",
-      say: `${f.personal} is worth ${full(now)} before debts. By ${month} it heads for ${full(onBudget)} if you keep to your budget${asNow == null ? "" : `, or ${full(asNow)} if you spend as you do now`}.${drifted ? " Your saved plan is out of date." : ""}`,
+      say: `${f.personal} is worth ${full(now)} before debts. By ${month} it heads for ${full(onBudget)} if you keep to your budget${asNow == null ? "" : `, or ${full(asNow)} if you spend as you do now`}.${noFund ? " This leaves out the provident fund you probably have." : ""}${drifted ? " Your saved plan is out of date." : ""}`,
       value: asNow ?? onBudget,
       tone: drifted ? "act" : falls ? "watch" : "ok",
       action: drifted ? "Restart it" : undefined,

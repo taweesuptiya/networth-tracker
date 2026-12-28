@@ -72,6 +72,25 @@ export function missingPension(
   return null;
 }
 
+// Pay that fell by the same amount the plan puts into a provident fund has
+// probably not fallen: the money now goes into the fund. Only while none is saved.
+export type PensionSign = { own: number; since: string; payments: number };
+const SAME_SHARE = 0.02;
+export function pensionSign(
+  plans: { workspace_id: string; config: unknown }[],
+  assets: { workspace_id: string; type: string; name: string }[],
+  pay: { change: { now: number; before: number; since: string } | null; months: { month: string; pay: number }[] }
+): PensionSign | null {
+  const missing = missingPension(plans, assets);
+  const change = pay.change;
+  if (!missing || !change) return null;
+  const c = plans.find((p) => p.workspace_id === missing.workspaceId && (p.config as PlanConfig | null)?.kind !== "marriage")?.config as PlanConfig;
+  const own = Number(c.income?.salary_monthly ?? 0) * Number(c.deductions?.provident_pct ?? 0);
+  const fell = change.before - change.now;
+  if (!(own > 0) || Math.abs(fell - own) > own * SAME_SHARE) return null;
+  return { own: Math.round(fell), since: change.since, payments: pay.months.filter((m) => m.month >= change.since && m.pay > 0).length };
+}
+
 // A fund with a code but no units: once the units are known, its price can
 // update by itself.
 export const needsUnits = (a: HandAsset) =>

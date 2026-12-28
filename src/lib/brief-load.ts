@@ -4,7 +4,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { loadRecords } from "@/lib/records-load";
 import { loadTaxFunds } from "@/lib/tax-funds-load";
 import { daysToYearEnd, buildLines, type Line } from "@/lib/brief";
-import { toCheck } from "@/lib/balances";
+import { pensionSign, toCheck } from "@/lib/balances";
 import { DEFAULT_SIZE, findBigCosts, setAside, yearBefore } from "@/lib/big-costs";
 import { summarizeBudget } from "@/lib/budget";
 import { fullMonths as planMonths, HISTORY_MONTHS, planRows, type PlanMonth } from "@/lib/budget-plan";
@@ -266,7 +266,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     // Cash earns nothing in the plan, so extra spending comes straight off it.
     const extra = plan.average > 0 ? rows.reduce((s, r) => s + plan.average - r.expenses, 0) : 0;
     const far = Math.abs(extra) > rows.reduce((s, r) => s + r.expenses, 0) * SPENDS_OTHERWISE;
-    return { now, month: label(end.month), onBudget: end.total_networth, asNow: far ? end.total_networth - extra : null, drifted };
+    return { now, month: label(end.month), onBudget: end.total_networth, asNow: far ? end.total_networth - extra : null, drifted, noFund: pensionSign([{ workspace_id: personal.id, config: restart.old }], assets, income) != null };
   };
 
   const lines = buildLines({

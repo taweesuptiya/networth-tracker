@@ -21,7 +21,9 @@ export type Findings = {
   noAccount: { rows: number; months: number }; // months: gaps these rows may fill
   statements: { cardMonths: number; quietMonths: number }; // without the gaps those rows may fill
   leftOver: number; // statements unlocked from Gmail but never checked against the records
-  pension: number | null; // a month, paid into a provident fund by the plan but missing from the assets
+  // A provident fund the plan pays into (monthly) but the assets don't have.
+  // sign: pay fell by the plan's own share, so there probably is one.
+  pension: { monthly: number; sign: { own: number; since: string; payments: number } | null } | null;
   oldValues: string[]; // names of holdings whose value was typed in long ago
   loans: { payments: number; total: number }; // money in that may be a loan
   income: { payments: number; total: number }; // counted as income, but may be a refund or payback
@@ -44,6 +46,9 @@ const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const list = (names: string[]) =>
   names.length <= 3 ? names.join(names.length === 2 ? " and " : ", ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+
+const longMonth = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export function buildTodos(f: Findings): Todo[] {
   const todos: Todo[] = [];
@@ -158,8 +163,10 @@ export function buildTodos(f: Findings): Todo[] {
     todos.push({
       id: "pension",
       title: "Add your provident fund",
-      why: `Your plan pays ${full(f.pension)} a month into one, but none is saved in your assets. If you have one, your net worth is too low by its whole balance.`,
-      amount: null,
+      why: f.pension.sign
+        ? `Your pay fell by ${full(f.pension.sign.own)} a month in ${longMonth(f.pension.sign.since)}, the same as your plan puts into one, so you probably have it. Your part so far is about ${full(f.pension.sign.own * f.pension.sign.payments)}, plus anything your employer adds. None of it is in your net worth.`
+        : `Your plan pays ${full(f.pension.monthly)} a month into one, but none is saved in your assets. If you have one, your net worth is too low by its whole balance.`,
+      amount: f.pension.sign ? f.pension.sign.own * f.pension.sign.payments : null,
       urgent: false,
       href: "/balances",
       action: "Add it",

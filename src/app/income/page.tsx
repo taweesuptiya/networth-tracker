@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { RefileList, type RefileItem } from "@/components/refile-list";
 import { ASK_FROM, NO_CATEGORY, summarizeIncome, type Doubt, type IncomeTx } from "@/lib/income";
 import { splitPay } from "@/lib/work-costs";
+import { pensionSign } from "@/lib/balances";
 
 const full = (n: number | null) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -101,6 +102,12 @@ export default async function IncomePage() {
   ];
   const top = s.sources[0];
   const c = s.change;
+  // Only worded differently when these load, so a failed read changes nothing else.
+  const [planRes, assetRes] = await Promise.all([
+    supabase.from("projections").select("workspace_id, config"),
+    supabase.from("assets").select("workspace_id, type, name"),
+  ]);
+  const fund = planRes.error || assetRes.error ? null : pensionSign(planRes.data ?? [], assetRes.data ?? [], s);
 
   return (
     <AppShell userEmail={user.email ?? null}>
@@ -148,9 +155,9 @@ export default async function IncomePage() {
           <ul className="card-surface rounded-2xl p-4 mb-6 text-sm space-y-2">
             {c && (
               <li>
-                {`Pay went from about ${full(c.before)} to ${full(c.now)} a month in ${monthName(c.since)}. If that will last, your plan should use it. `}
-                <Link href="/plan-restart" className="underline">
-                  Restart the plan with it
+                {`Pay went from about ${full(c.before)} to ${full(c.now)} a month in ${monthName(c.since)}. ${fund ? `The drop is the same as your plan puts into a provident fund, so it is probably money saved, not lower pay. The fund isn't in your net worth yet. ` : "If that will last, your plan should use it. "}`}
+                <Link href={fund ? "/balances" : "/plan-restart"} className="underline">
+                  {fund ? "Add its balance" : "Restart the plan with it"}
                 </Link>
               </li>
             )}

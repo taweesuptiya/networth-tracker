@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { missingPension, movedSince, needsUnits, toCheck, unitsProblem, withWorth, worth, type HandAsset } from "../src/lib/balances.ts";
+import { missingPension, movedSince, needsUnits, pensionSign, toCheck, unitsProblem, withWorth, worth, type HandAsset } from "../src/lib/balances.ts";
 
 const a = (id: string, o: Partial<HandAsset> = {}): HandAsset => ({
   id,
@@ -72,4 +72,14 @@ test("a plan that pays into a provident fund asks for it until one is saved", ()
   assert.equal(missingPension(plan({ kind: "marriage" }), []), null);
   assert.equal(missingPension(plan({ deductions: { provident_pct: 0 } }), []), null);
   assert.equal(missingPension([{ workspace_id: "p", config: null }], []), null);
+});
+
+test("pay that fell by the plan's fund share points to a provident fund", () => {
+  const plans = [{ workspace_id: "p", config: { income: { salary_monthly: 1000 }, deductions: { provident_pct: 0.15, employer_match_pct: 0.15 } } }];
+  const pay = (now: number) => ({ change: { before: 900, now, since: "2026-09" }, months: [{ month: "2026-08", pay: 900 }, { month: "2026-09", pay: now }, { month: "2026-10", pay: now }, { month: "2026-11", pay: 0 }] });
+  assert.deepEqual(pensionSign(plans, [], pay(750)), { own: 150, since: "2026-09", payments: 2 });
+  assert.equal(pensionSign(plans, [], pay(700)), null); // another amount
+  assert.equal(pensionSign(plans, [], pay(1050)), null); // a rise
+  assert.equal(pensionSign(plans, [], { ...pay(750), change: null }), null);
+  assert.equal(pensionSign(plans, [a("Provident fund", { type: "Fund" })], pay(750)), null);
 });
