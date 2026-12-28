@@ -274,6 +274,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r134-real (on r133-whatif): What if says when real spending is over 10% from the plan's living costs, with a link that runs the plan on real spending (`costGap` in what-if.ts, `loadRealSpending`, same figure as Budget ahead). Three futures recomputed separately, PASS.
 - Idea: the same check for pay (the plan's pay is before tax, records are after tax).
 - r135-life (on r134-real): What if now has an answer line on the dashboard and Plan ahead (`life` in brief.ts): whether Personal's money lasts, from what is owned now at real spending, with the plan's pay rises and with half of them. Matches the What if page, PASS.
+- r136-head (on r135-life): a line on the dashboard and Plan ahead says where net worth is in 12 months, at budget and at real spending (`heading` in brief.ts). It opens Restart the plan while the saved plan has drifted, and Projection otherwise. Recomputed separately, checked today and 2 Jan, PASS.
 
 ## Backlog
 
