@@ -34,7 +34,8 @@ export type Facts = {
   people: { paid: number; received: number; year: number };
   savings: { year: string; months: number; kept: number; rate: number | null; unsorted: number }; // unsorted: spending with no category
   cash: { lowest: number; on: string; belowZero: boolean; perMonth: number; from: string | null; undated: number }; // perMonth: usual spending; undated: owed to people with no date; from: the day of an old balance
-  budget: { months: number; year: string; left: number; over: number };
+  // What put it over, the biggest budgeted and the biggest with no budget.
+  budget: { months: number; year: string; left: number; over: number; unplanned: number; most: { name: string; spent: number } | null; worst: { name: string; by: number } | null };
   budgetAhead: { budget: number; spent: number; ahead: number };
   bigCosts: { perMonth: number; count: number };
   goals: { count: number; byWorth: number; perMonth: number; spare: number | null }; // count: saved for in an account
@@ -207,12 +208,19 @@ export function buildLines(f: Facts): Line[] {
     value: f.savings.months === 0 ? null : f.savings.kept,
     tone: f.savings.kept < 0 ? "watch" : "ok",
   });
+  // Being over is mostly one of two things, and each has its own fix.
+  const { unplanned, most, worst } = f.budget;
+  const noPlan = unplanned > 0 && most ? ` ${full(unplanned)} went on things with no budget, the biggest being ${most.name} at ${full(most.spent)}.` : "";
+  const whyOver =
+    f.budget.left < 0 && (noPlan || worst)
+      ? `${noPlan}${worst ? ` ${worst.name} is ${full(worst.by)} over its own.` : ""}`
+      : ` ${count(f.budget.over, "category", "categories")} over.`;
   add({
     href: "/budget",
     say:
       f.budget.months === 0
         ? "No full month with a budget yet."
-        : `${f.personal} is ${f.budget.left < 0 ? "over" : "under"} budget for ${f.budget.year}. ${count(f.budget.over, "category", "categories")} over.`,
+        : `${f.personal} is ${f.budget.left < 0 ? "over" : "under"} budget for ${f.budget.year}.${whyOver}`,
     value: f.budget.months === 0 ? null : f.budget.left,
     tone: f.budget.months > 0 && f.budget.left < 0 ? "watch" : "ok",
   });

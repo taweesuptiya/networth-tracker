@@ -22,6 +22,7 @@ test("spending with no budget, or a budget of zero, is listed apart but still in
   const r = run([b("2026-01", { Dining: 100, Travel: 0, Misc: 50 })], [s("2026-01", { Dining: 40, Travel: 500, Shopping: 70, Work: -30 })]);
   assert.deepEqual(r.budgeted.map((x) => [x.category, x.left]), [["Misc", 50], ["Dining", 60]]);
   assert.deepEqual(r.unbudgeted.map((x) => [x.category, x.spent]), [["Travel", 500], ["Shopping", 70], ["Work", -30]]);
+  assert.equal(r.unplanned, 540);
   assert.equal(r.budget, 150);
   assert.equal(r.spent, 580);
   assert.equal(r.left, -430);

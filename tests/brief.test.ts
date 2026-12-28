@@ -21,7 +21,7 @@ const calm: Facts = {
   people: { paid: 10, received: 5, year: 2026 },
   savings: { year: "2026", months: 3, kept: 10, rate: 12.4, unsorted: 0 },
   cash: { lowest: 100, on: "5 May", belowZero: false, perMonth: 300, from: null, undated: 0 },
-  budget: { months: 3, year: "2026", left: 10, over: 0 },
+  budget: { months: 3, year: "2026", left: 10, over: 0, unplanned: 0, most: null, worst: null },
   budgetAhead: { budget: 100, spent: 90, ahead: 3 },
   bigCosts: { perMonth: 10, count: 2 },
   goals: { count: 1, byWorth: 0, perMonth: 10, spare: 5 },
@@ -162,4 +162,13 @@ test("where net worth is heading is said at budget and at real spending", () => 
   assert.deepEqual([old.tone, old.action], ["act", "Restart it"]);
   assert.match(old.say, /Your saved plan is out of date\.$/);
   assert.match(line({ heading: at({ noFund: true, drifted: true }) }, "/plan-restart").say, /probably have, so add that before you restart\. Your saved/);
+});
+
+test("being over budget says how much had no budget, and what broke its own", () => {
+  const at = (o: Partial<Facts["budget"]>) => line({ budget: { ...calm.budget, left: -50, over: 2, ...o } }, "/budget").say;
+  const [most, worst] = [{ name: "Travel", spent: 30 }, { name: "Dining", by: 20 }];
+  assert.equal(at({ unplanned: 40, most, worst }), "Personal is over budget for 2026. 40 went on things with no budget, the biggest being Travel at 30. Dining is 20 over its own.");
+  assert.equal(at({ worst }), "Personal is over budget for 2026. Dining is 20 over its own.");
+  assert.equal(at({}), "Personal is over budget for 2026. 2 categories over.");
+  assert.equal(at({ left: 5, unplanned: 40, most, worst }), "Personal is under budget for 2026. 2 categories over.");
 });

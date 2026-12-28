@@ -28,6 +28,7 @@ export type BudgetSummary = {
   monthBudget: number;
   monthSpent: number;
   overCount: number;
+  unplanned: number; // spent in the counted months on categories with no budget
 };
 
 const key = (label: string) => label.trim().toLowerCase();
@@ -114,5 +115,6 @@ export function summarizeBudget(input: {
     monthBudget: sum((r) => r.monthBudget),
     monthSpent: sum((r) => r.monthSpent),
     overCount: budgeted.filter((r) => r.left < 0).length,
+    unplanned: cents(unbudgeted.reduce((s, r) => s + r.spent, 0)),
   };
 }

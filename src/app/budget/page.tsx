@@ -159,7 +159,7 @@ export default async function BudgetPage({
             label={s.left < 0 ? "Over budget" : "Left in budget"}
             value={Math.abs(s.left)}
             currency={currency}
-            sub={`${s.overCount} of ${s.budgeted.length} budgeted categories over`}
+            sub={`${s.overCount} of ${s.budgeted.length} budgeted categories over${s.unplanned > 0 ? `. ${full(s.unplanned)} spent has no budget at all` : ""}`}
           />
           <StatCard
             label={`${month(s.currentMonth, "long")} so far`}
@@ -188,6 +188,14 @@ export default async function BudgetPage({
         {s.unbudgeted.length > 0 && (
           <section className="mb-6">
             <h2 className="display text-xl mb-3">Spending with no budget</h2>
+            {s.unplanned > 0 && (
+              <p className="text-sm mb-3">
+                {`${full(s.unplanned)} ${currency} in all. The budget for the months ahead may already cover some of these. `}
+                <Link href={`/budget-plan?ws=${active.id}`} className="underline hover:text-ink">
+                  Check the months ahead
+                </Link>
+              </p>
+            )}
             <Table
               head={["Category", `Spent (${currency})`, "Spent a month", `${now} spent`]}
               numeric={[1, 2, 3]}
