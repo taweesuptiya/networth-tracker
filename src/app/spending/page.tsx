@@ -5,6 +5,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { FirstRows } from "@/components/first-rows";
 import { AppShell } from "@/components/app-shell";
 import { LateMonthNote } from "@/components/late-month-note";
+import { LOOK_BACK_MONTHS, MOST_LEFT_OUT, settledDay } from "@/lib/late-month";
 import { LARGE_PAYMENT, fullMonths, lateStarts, summarizeSpending, type Period, type SpendTx } from "@/lib/spending";
 import { normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
 
@@ -30,6 +31,8 @@ const month = (ym: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
+const longMonth = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
 const range = (p: Period) =>
   p.months.length === 1 ? month(p.months[0]) : `${month(p.months[0])} to ${month(p.months[p.months.length - 1])}`;
 
@@ -37,7 +40,7 @@ const range = (p: Period) =>
 export default async function SpendingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ws?: string; months?: string }>;
+  searchParams: Promise<{ ws?: string; months?: string; late?: string }>;
 }) {
   const supabase = await createClient();
   const {
@@ -75,17 +78,21 @@ export default async function SpendingPage({
       )
       .in("workspace_id", inView.map((w) => w.id))
       .in("tx_type", ["expense", "reimbursement", "auto"])
-      .gte("occurred_at", fullMonths(today, months, months).start)
+      .gte("occurred_at", fullMonths(today, Math.max(2 * months, LOOK_BACK_MONTHS) + MOST_LEFT_OUT).start)
       .lte("occurred_at", fullMonths(today, months).end)
       .order("occurred_at")
       .order("id")
       .range(from, to)
   );
 
+  // A month whose statements aren't in yet would look like a drop, so the
+  // comparison ends before it unless asked to count it.
+  const countLate = params.late === "1";
+  const settled = settledDay(transactions.filter((t) => t.tx_type === "expense"), today);
   const s = summarizeSpending({
     transactions,
     aliases: (aliasRes.data ?? []) as (CategoryAlias & { workspace_id: string })[],
-    today,
+    today: countLate ? today : settled.day,
     months,
     household: !active,
     normalize: normalizeCategory,
@@ -104,8 +111,10 @@ export default async function SpendingPage({
   );
   const late = lateStarts(firstDates, s.previous.start);
   const change = s.nowPerMonth - s.beforePerMonth;
-  const link = (ws: string | undefined, m: number) =>
-    `/spending?${new URLSearchParams({ ...(ws ? { ws } : {}), months: String(m) })}`;
+  const link = (ws: string | undefined, m: number, counted = countLate) =>
+    `/spending?${new URLSearchParams({ ...(ws ? { ws } : {}), months: String(m), ...(counted ? { late: "1" } : {}) })}`;
+  const lateNames = [...settled.leftOut].reverse().map(longMonth).join(" and ");
+  const them = settled.leftOut.length > 1 ? "them" : "it";
 
   return (
     <AppShell userEmail={user.email ?? null}>
@@ -134,7 +143,15 @@ export default async function SpendingPage({
       </header>
 
       <main className="flex-1 px-4 py-4 md:px-10 md:py-8 max-w-7xl w-full mx-auto">
-        <LateMonthNote today={today} workspaceId={active?.id} />
+        <LateMonthNote
+          today={today}
+          workspaceId={active?.id}
+          then={
+            countLate
+              ? { text: "It is counted here, so spending looks lower than it was.", href: link(active?.id, months, false), label: `Leave ${them} out` }
+              : { text: `So this page leaves ${lateNames} out.`, href: link(active?.id, months, true), label: `Count ${them} anyway` }
+          }
+        />
         <p className="text-sm text-ink-subtle mb-4">
           {range(s.current)} compared with {range(s.previous)}. Full months only, after money paid back.
           {!active && " Money sent from one workspace to the other is counted once, where it was spent."}{" "}

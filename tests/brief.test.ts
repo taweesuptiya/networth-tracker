@@ -13,7 +13,7 @@ const calm: Facts = {
   reach: { quick: 900, cash: 600, months: 6, assumed: 0 },
   balances: { due: 0, of: 3 },
   income: { pay: 100, before: null, doubts: 0 },
-  spending: { perMonth: 100, change: 0, months: 3 },
+  spending: { perMonth: 100, change: 0, months: 3, before: null },
   household: { name: "Shared", year: "2026", left: 5, recorded: 4, unsorted: 0 },
   subscriptions: { perMonth: 10, repeating: 1, repeats: 0 },
   work: { open: 0, recent: 0, days: 90 },
@@ -51,8 +51,8 @@ test("a bill counts as something to do only when it is close or late", () => {
 });
 
 test("rising spending, a short goal and a gap in cash stand out", () => {
-  assert.equal(line({ spending: { perMonth: 109, change: 9, months: 3 } }, "/spending").tone, "ok");
-  assert.equal(line({ spending: { perMonth: 120, change: 20, months: 3 } }, "/spending").tone, "watch");
+  assert.equal(line({ spending: { perMonth: 109, change: 9, months: 3, before: null } }, "/spending").tone, "ok");
+  assert.equal(line({ spending: { perMonth: 120, change: 20, months: 3, before: null } }, "/spending").tone, "watch");
   assert.equal(line({ goals: { count: 1, byWorth: 0, perMonth: 10, spare: -4 } }, "/goals").say, "Needed a month for 1 goal. You are 4 short.");
   const byWorth = line({ goals: { count: 0, byWorth: 2, perMonth: 0, spare: -4 } }, "/goals");
   assert.deepEqual([byWorth.say, byWorth.value, byWorth.tone, byWorth.action], ["2 goals measured against net worth, after debts.", null, "ok", undefined]);
@@ -124,4 +124,10 @@ test("money owed to people with no date is named, as no forecast can place it", 
   const say = (undated: number) => line({ cash: { ...calm.cash, undated } }, "/cash-ahead").say;
   assert.equal(say(0).includes("Leaves out"), false);
   assert.match(say(500), /^Lowest point, on 5 May\. .*Leaves out 500 you owe people, as it has no date\.$/);
+});
+
+test("a month that isn't all saved is named as left out", () => {
+  const say = (before: string | null) => line({ spending: { perMonth: 120, change: 20, months: 3, before } }, "/spending").say;
+  assert.equal(say(null), "A month, over the last 3. 20 more than before.");
+  assert.equal(say("December"), "A month, over the 3 months before December, which isn't all saved yet. 20 more than before.");
 });

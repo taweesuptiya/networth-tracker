@@ -36,3 +36,18 @@ export function lateMonths(spending: MonthTx[], today: string): LateMonth[] {
     return usual >= ENOUGH && saved < usual * LATE_BELOW ? [{ workspaceId, month, saved, usual }] : [];
   });
 }
+
+export const MOST_LEFT_OUT = 2;
+
+// The day to compare full months from: the start of the oldest month that is
+// still late, so an unfinished month never looks like a drop. `leftOut` lists
+// those months, newest first.
+export function settledDay(spending: MonthTx[], today: string): { day: string; leftOut: string[] } {
+  const leftOut: string[] = [];
+  let day = today;
+  while (leftOut.length < MOST_LEFT_OUT && lateMonths(spending, day).length > 0) {
+    leftOut.push(monthsBefore(day, 1));
+    day = `${leftOut[leftOut.length - 1]}-01`;
+  }
+  return { day, leftOut };
+}

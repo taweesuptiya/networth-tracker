@@ -23,6 +23,7 @@ import { summarizePlaces } from "@/lib/places";
 import { groupBySpeed, guessedLine } from "@/lib/reach";
 import { savingsFrom, summarizeSavings } from "@/lib/savings";
 import { findSavedTwice } from "@/lib/saved-twice";
+import { settledDay } from "@/lib/late-month";
 import { summarizeSpending } from "@/lib/spending";
 import { recordedDays, summarizeSubscriptions, yearStart } from "@/lib/subscriptions";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
@@ -112,7 +113,8 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   const typed = toCheck(assets, today);
 
   // Spending
-  const spending = summarizeSpending({ transactions, aliases, today, months: SPEND_PERIOD, household: true, normalize: normalizeCategory });
+  const settled = settledDay(transactions.filter((t) => t.tx_type === "expense"), today);
+  const spending = summarizeSpending({ transactions, aliases, today: settled.day, months: SPEND_PERIOD, household: true, normalize: normalizeCategory });
   const income = summarizeIncome(transactions, today);
   const shared = byId.get(
     sharedWorkspace(
@@ -244,7 +246,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     reach: { quick: tier("now") + tier("days"), cash: tier("now"), months: savings.outgoPerMonth > 0 ? Math.max(0, tier("now")) / savings.outgoPerMonth : null, assumed: guessedLine(tiers)?.value ?? 0 },
     balances: { due: typed.filter((a) => a.due).length, of: typed.length },
     income: { pay: income.change?.now ?? null, before: income.change?.before ?? null, doubts: income.doubts.length },
-    spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD },
+    spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD, before: settled.leftOut.length > 0 ? label(settled.leftOut[settled.leftOut.length - 1]) : null },
     household: { name: shared.name, year, left: household.left, recorded: household.months.filter((x) => !x.empty).length, unsorted: household.noCategoryCosts },
     subscriptions: { perMonth: subscriptions.perMonth, repeating: subscriptions.repeating, repeats: subscriptions.repeats.length },
     work: {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lateMonths } from "../src/lib/late-month.ts";
+import { lateMonths, settledDay } from "../src/lib/late-month.ts";
 
 const rows = (month: string, n: number, workspace_id = "a") =>
   Array.from({ length: n }, () => ({ workspace_id, occurred_at: `${month}-10` }));
@@ -19,4 +19,12 @@ test("the month still running is never judged", () => {
 test("each workspace is judged on its own, and quiet ones are left out", () => {
   const all = [...usual, ...rows("2026-12", 12), ...rows("2026-10", 9, "b"), ...rows("2026-11", 9, "b"), ...rows("2026-11", 4, "c")];
   assert.deepEqual(lateMonths(all, "2027-01-03").map((l) => l.workspaceId), ["b"]);
+});
+
+test("full months are compared from before the late ones, two at most", () => {
+  assert.deepEqual(settledDay([...usual, ...rows("2026-12", 12)], "2027-01-03"), { day: "2027-01-03", leftOut: [] });
+  assert.deepEqual(settledDay([...usual, ...rows("2026-12", 2)], "2027-01-03"), { day: "2026-12-01", leftOut: ["2026-12"] });
+  // In February, with December and January both late.
+  assert.deepEqual(settledDay([...usual, ...rows("2026-12", 2)], "2027-02-03"), { day: "2026-12-01", leftOut: ["2027-01", "2026-12"] });
+  assert.equal(settledDay([...rows("2026-07", 9), ...rows("2026-08", 9)], "2027-02-03").leftOut.length <= 2, true);
 });

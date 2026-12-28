@@ -5,7 +5,18 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 // Says when the newest full month is probably not all saved yet. Without a
 // workspace it checks them all. `year` hides it on pages showing another year.
-export async function LateMonthNote({ today, workspaceId, year }: { today: string; workspaceId?: string; year?: number }) {
+// `then` replaces the ending on a page that can leave the month out.
+export async function LateMonthNote({
+  today,
+  workspaceId,
+  year,
+  then,
+}: {
+  today: string;
+  workspaceId?: string;
+  year?: number;
+  then?: { text: string; href: string; label: string };
+}) {
   if (year != null && monthsBefore(today, 1).slice(0, 4) !== String(year)) return null;
   const supabase = await createClient();
   const workspaceRes = await supabase.from("workspaces").select("id, name").order("name");
@@ -30,7 +41,14 @@ export async function LateMonthNote({ today, workspaceId, year }: { today: strin
     <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
       {`${month} is probably not all saved yet: ${late
         .map((l) => `${names.get(l.workspaceId) ?? "This workspace"} has ${l.saved} payments, and usually about ${l.usual}`)
-        .join("; ")}. Until its statements are in, spending here looks lower than it was. `}
+        .join("; ")}. ${then?.text ?? "Until its statements are in, spending here looks lower than it was."} `}
+      {then && (
+        <>
+          <Link href={then.href} className="underline">
+            {then.label}
+          </Link>{" "}
+        </>
+      )}
       <Link href="/coverage" className="underline">
         See what is missing
       </Link>

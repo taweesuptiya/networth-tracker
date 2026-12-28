@@ -23,7 +23,7 @@ export type Facts = {
   reach: { quick: number; cash: number; months: number | null; assumed: number }; // assumed: one typed line taken to sell in days
   balances: { due: number; of: number };
   income: { pay: number | null; before: number | null; doubts: number };
-  spending: { perMonth: number; change: number; months: number };
+  spending: { perMonth: number; change: number; months: number; before: string | null }; // before: a month left out as it isn't all saved
   household: { name: string; year: string; left: number; recorded: number; unsorted: number }; // unsorted: costs with no category
   subscriptions: { perMonth: number; repeating: number; repeats: number };
   work: { open: number; recent: number; days: number }; // recent: from the last so many days, so likely still claimable
@@ -127,7 +127,7 @@ export function buildLines(f: Facts): Line[] {
   const before = perMonth - change;
   add({
     href: "/spending",
-    say: `A month, over the last ${full(f.spending.months)}. ${Math.abs(change) < 1 ? "No change." : `${full(Math.abs(change))} ${change > 0 ? "more" : "less"} than before.`}`,
+    say: `A month, over the ${f.spending.before ? `${full(f.spending.months)} months before ${f.spending.before}, which isn't all saved yet` : `last ${full(f.spending.months)}`}. ${Math.abs(change) < 1 ? "No change." : `${full(Math.abs(change))} ${change > 0 ? "more" : "less"} than before.`}`,
     value: perMonth,
     tone: before > 0 && change / before > RISE ? "watch" : "ok",
   });
