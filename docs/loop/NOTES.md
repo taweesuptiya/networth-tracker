@@ -285,6 +285,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: in SQL, `not (x = y)` drops rows where x is null; use `is distinct from`.
 - r141-plan (on r140-reach): the Budget line and page say how much of the overspend had no budget at all, and which budgeted category is furthest over (`unplanned` in budget.ts). Categories recomputed from the live data, PASS.
 - Lesson: check next year's figures before telling someone to add a budget; it may already be there.
+- r142-may (on r141-plan): the household savings total leaves out a month where one workspace has nothing saved but has records before and after (`gaps` in savings.ts). The month stays in the table. The year turned from kept to short. Recomputed from the live data, PASS.
+- Lesson: a month that looks far better than the rest is usually missing something; check it before it goes in a headline.
 
 ## Backlog
 
