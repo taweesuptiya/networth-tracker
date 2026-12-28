@@ -118,6 +118,8 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
     assets.map((a) => ({ id: a.id, name: a.name, type: a.type, value: inBase(a), loan: 0, typed: a.manual_value != null }))
   );
   const tier = (speed: string) => tiers.find((t) => t.speed === speed)?.total ?? 0;
+  const line = guessedLine(tiers);
+  const unsure = line ? line.value - line.loan : 0;
   const typed = toCheck(assets, today);
 
   // Spending
@@ -298,7 +300,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
       owedToYou: assets.filter((a) => isOwedToYou(a)).reduce((s, a) => s + inBase(a), 0),
       ask: maybeLoans(transactions, (x) => parsePerson(x) != null).length,
     },
-    reach: { quick: tier("now") + tier("days"), cash: tier("now"), months: savings.outgoPerMonth > 0 ? Math.max(0, tier("now")) / savings.outgoPerMonth : null, assumed: guessedLine(tiers)?.value ?? 0 },
+    reach: { quick: tier("now") + tier("days") - unsure, cash: tier("now"), months: savings.outgoPerMonth > 0 ? Math.max(0, tier("now")) / savings.outgoPerMonth : null, assumed: unsure },
     balances: { due: typed.filter((a) => a.due).length, of: typed.length },
     income: { pay: income.change?.now ?? null, before: income.change?.before ?? null, doubts: income.doubts.length },
     spending: { perMonth: spending.nowPerMonth, change: spending.nowPerMonth - spending.beforePerMonth, months: SPEND_PERIOD, before: settled.leftOut.length > 0 ? label(settled.leftOut[settled.leftOut.length - 1]) : null },

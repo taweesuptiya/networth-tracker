@@ -96,7 +96,7 @@ test("lines about one workspace name it, and a guess is called one", () => {
   for (const href of ["/budget-plan", "/categories", "/budget"]) assert.match(line({}, href).say, /Personal/);
   assert.match(line({ categories: { twice: 2 } }, "/categories").say, /^2 categories in Personal/);
   assert.match(line({ budgetAhead: { budget: 0, spent: 0, ahead: 0 } }, "/budget-plan").say, /for Personal/);
-  assert.match(line({ reach: { quick: 900, cash: 600, months: 6, assumed: 250 } }, "/reach").say, /loan payments\. 250 is one typed value, assumed to sell in days\.$/);
+  assert.match(line({ reach: { quick: 900, cash: 600, months: 6, assumed: 250 } }, "/reach").say, /loan payments\. Another 250 is saved as one line, so check how fast it sells\.$/);
   const tax = line({ taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Fund", bought: 5, guessed: 2, limit: 10 }] } }, "/tax-funds");
   assert.equal(tax.say, "2026: Fund 5 of 10 (2 of it a guess).");
 });

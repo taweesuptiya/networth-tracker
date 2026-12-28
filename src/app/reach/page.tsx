@@ -92,7 +92,9 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
   const ownerOf = new Map(((assetRes.data ?? []) as Asset[]).map((a) => [a.id, byId.get(a.workspace_id)?.name ?? ""]));
   const total = (speed: Speed) => tiers.find((t) => t.speed === speed)?.total ?? 0;
   const cash = total("now");
-  const quick = cash + total("days");
+  const guess = guessedLine(tiers);
+  const unsure = guess ? guess.value - guess.loan : 0;
+  const quick = cash + total("days") - unsure;
   // Card bills already paid still count in a balance saved before the payment.
   const undated = undatedDebt(debts);
   const cardDebts = debts.filter((d) => d.debt_type === "credit_card");
@@ -114,7 +116,6 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
   }).reduce((s, b) => s + b.overstated, 0);
   const cards = cardDebts.reduce((s, d) => s + Number(d.balance), 0) - paidAlready;
   const { outgoPerMonth, outgoUnsorted, outgoLow } = summarizeSavings({ transactions, workspaces, cash, today, real: onlyRecord((await loadRecords()).transactions) });
-  const guess = guessedLine(tiers);
   const plan = need == null ? null : coverFrom(tiers, need);
 
   return (
@@ -141,7 +142,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
             label="Cash plus what sells in days"
             value={full(quick)}
             unit={currency}
-            sub={lasts(quick, outgoPerMonth)}
+            sub={`${lasts(quick, outgoPerMonth)}${guess ? `. Leaves out ${full(unsure)} saved as one line` : ""}`}
           />
         </section>
 
@@ -149,7 +150,7 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
           <ul className="card-surface rounded-2xl p-4 mb-6 text-sm space-y-2">
             {guess && (
               <li>
-                {`${guess.name} is saved as one typed line of ${full(guess.value)} ${currency}. This page assumes all of it sells within days. If part is in tax funds or fixed deposits, less is within reach. `}
+                {`${guess.name} is saved as one typed line of ${full(guess.value)} ${currency}, so nobody can tell how fast it sells. It is left out above. If all of it sells within days, ${full(quick + unsure)} is within reach. `}
                 <Link href="/balances" className="underline">
                   Check that balance
                 </Link>
@@ -203,6 +204,9 @@ export default async function ReachPage({ searchParams }: { searchParams: Promis
               <ul className="space-y-1">
                 <li>{`From cash: ${full(plan.cash)} ${currency}, leaving ${full(cash - plan.cash)}.`}</li>
                 {plan.sell > 0 && <li>{`From shares and ordinary funds: ${full(plan.sell)} ${currency}, within days.`}</li>}
+                {plan.guess > 0 && guess && (
+                  <li>{`From ${guess.name}: ${full(plan.guess)} ${currency}, only if it can be sold that fast.`}</li>
+                )}
                 {plan.short > 0 && (
                   <li className="text-oxblood-bright">{`Not covered: ${full(plan.short)} ${currency}. Anything else you own is in tax funds, property or owed to you.`}</li>
                 )}

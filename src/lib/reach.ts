@@ -35,16 +35,19 @@ export function groupBySpeed(holdings: Holding[]): Tier[] {
 }
 
 // Where an amount could come from, quickest first. Only cash and holdings that
-// sell in days are used; `short` is what those can't cover.
-export function coverFrom(tiers: Tier[], need: number): { cash: number; sell: number; short: number } {
+// sell in days are used, the guessed line last; `short` is what those can't cover.
+export function coverFrom(tiers: Tier[], need: number): { cash: number; sell: number; guess: number; short: number } {
   const total = (speed: Speed) => Math.max(0, tiers.find((t) => t.speed === speed)?.total ?? 0);
+  const line = guessedLine(tiers);
+  const unsure = line ? net(line) : 0;
   const cash = Math.min(need, total("now"));
-  const sell = Math.min(need - cash, total("days"));
-  return { cash, sell, short: need - cash - sell };
+  const sell = Math.min(need - cash, Math.max(0, total("days") - unsure));
+  const guess = Math.min(need - cash - sell, unsure);
+  return { cash, sell, guess, short: need - cash - sell - guess };
 }
 
 // One typed line that makes up most of what sells in days. Nobody can tell from
-// one line what is in it, so the page says it is assumed.
+// one line what is in it, so it is kept out of the headline and named beside it.
 export function guessedLine(tiers: Tier[]): Holding | null {
   const days = tiers.find((t) => t.speed === "days");
   return days?.holdings.find((h) => h.typed && days.total > 0 && net(h) > days.total / 2) ?? null;

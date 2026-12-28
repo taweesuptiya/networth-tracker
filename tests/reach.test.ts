@@ -23,12 +23,15 @@ test("a home counts after its loan, and every holding is in one group", () => {
 });
 test("cash is used first, then holdings that sell in days, never locked ones", () => {
   const tiers = groupBySpeed([h({ type: "Cash", value: 50 }), h({ name: "B", value: 100 }), h({ name: "RMF", value: 999 })]);
-  assert.deepEqual(coverFrom(tiers, 30), { cash: 30, sell: 0, short: 0 });
-  assert.deepEqual(coverFrom(tiers, 120), { cash: 50, sell: 70, short: 0 });
-  assert.deepEqual(coverFrom(tiers, 200), { cash: 50, sell: 100, short: 50 });
+  assert.deepEqual(coverFrom(tiers, 30), { cash: 30, sell: 0, guess: 0, short: 0 });
+  assert.deepEqual(coverFrom(tiers, 120), { cash: 50, sell: 70, guess: 0, short: 0 });
+  assert.deepEqual(coverFrom(tiers, 200), { cash: 50, sell: 100, guess: 0, short: 50 });
+  const big = groupBySpeed([h({ type: "Cash", value: 50 }), h({ name: "B", value: 100 }), h({ name: "Big", value: 300, typed: true })]);
+  assert.deepEqual(coverFrom(big, 200), { cash: 50, sell: 100, guess: 50, short: 0 });
+  assert.deepEqual(coverFrom(big, 500), { cash: 50, sell: 100, guess: 300, short: 50 });
 });
 test("overdrawn cash covers nothing", () => {
-  assert.deepEqual(coverFrom(groupBySpeed([h({ type: "Cash", value: -20 })]), 10), { cash: 0, sell: 0, short: 10 });
+  assert.deepEqual(coverFrom(groupBySpeed([h({ type: "Cash", value: -20 })]), 10), { cash: 0, sell: 0, guess: 0, short: 10 });
 });
 test("only a typed line that is most of the group is called a guess", () => {
   assert.equal(guessedLine(groupBySpeed([h({ name: "Big", value: 300, typed: true }), h({ name: "B" })]))?.name, "Big");

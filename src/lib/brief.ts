@@ -23,7 +23,7 @@ export type Facts = {
   debt: { total: number; netWorth: number; homeEquity: number | null };
   bills: { left: number; next: { days: number; amount: number } | null; late: number; overstated: number };
   owed: { youOwe: number; owedToYou: number; ask: number };
-  reach: { quick: number; cash: number; months: number | null; assumed: number }; // assumed: one typed line taken to sell in days
+  reach: { quick: number; cash: number; months: number | null; assumed: number }; // assumed: one typed line that may sell in days, not in quick
   balances: { due: number; of: number };
   income: { pay: number | null; before: number | null; doubts: number };
   spending: { perMonth: number; change: number; months: number; before: string | null }; // before: a month left out as it isn't all saved
@@ -120,7 +120,7 @@ export function buildLines(f: Facts): Line[] {
   });
   add({
     href: "/reach",
-    say: `Cash plus what sells in days. Cash alone is ${full(f.reach.cash)}${f.reach.months == null ? "" : `, about ${f.reach.months.toFixed(1)} months of spending and loan payments`}.${f.reach.assumed > 0 ? ` ${full(f.reach.assumed)} is one typed value, assumed to sell in days.` : ""}`,
+    say: `Cash plus what sells in days. Cash alone is ${full(f.reach.cash)}${f.reach.months == null ? "" : `, about ${f.reach.months.toFixed(1)} months of spending and loan payments`}.${f.reach.assumed > 0 ? ` Another ${full(f.reach.assumed)} is saved as one line, so check how fast it sells.` : ""}`,
     value: f.reach.quick,
     tone: f.reach.months != null && f.reach.months < 3 ? "watch" : "ok",
   });
