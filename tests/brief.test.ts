@@ -26,6 +26,7 @@ const calm: Facts = {
   bigCosts: { perMonth: 10, count: 2 },
   goals: { count: 1, byWorth: 0, perMonth: 10, spare: 5 },
   taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Thai ESG", bought: 5, guessed: 0, limit: 10 }] },
+  heading: { now: 1000, month: "May 2027", onBudget: 1200, asNow: null, drifted: false },
   life: { endAge: 75, real: false, planned: { rise: 4, freeAge: 60, brokeAge: null }, slower: { rise: 2, freeAge: 70, brokeAge: null } },
   categories: { twice: 0 },
   health: { bad: 0, warn: 0 },
@@ -147,4 +148,16 @@ test("the long-term plan is answered in one line, with smaller pay rises beside 
   const broke = life({ planned: { rise: 0, freeAge: null, brokeAge: 66 }, slower: null });
   assert.deepEqual([broke.say, broke.tone], ["Personal's money runs out at 66. Returns don't cover living costs by 75.", "act"]);
   assert.equal(line({ life: null }, "/what-if"), undefined);
+});
+
+test("where net worth is heading is said at budget and at real spending", () => {
+  const at = (o: Partial<NonNullable<Facts["heading"]>>) => ({ ...calm.heading!, ...o });
+  const ok = line({}, "/projection");
+  assert.deepEqual([ok.say, ok.value, ok.tone], ["Personal is worth 1,000 before debts. By May 2027 it heads for 1,200 if you keep to your budget.", 1200, "ok"]);
+  const falls = line({ heading: at({ asNow: 900 }) }, "/projection");
+  assert.deepEqual([falls.value, falls.tone], [900, "watch"]);
+  assert.match(falls.say, /, or 900 if you spend as you do now\.$/);
+  const old = line({ heading: at({ asNow: 900, drifted: true }) }, "/plan-restart");
+  assert.deepEqual([old.tone, old.action], ["act", "Restart it"]);
+  assert.match(old.say, /Your saved plan is out of date\.$/);
 });

@@ -39,6 +39,10 @@ export type Facts = {
   bigCosts: { perMonth: number; count: number };
   goals: { count: number; byWorth: number; perMonth: number; spare: number | null }; // count: saved for in an account
   taxFunds: { year: number; daysLeft: number | null; groups: { name: string; bought: number; guessed: number; limit: number | null }[] };
+  // Where net worth is in about a year, before debts. drifted: the saved plan is
+  // far from what is owned, so these come from one started today. asNow: the same
+  // at real spending; null when that is close to the plan's.
+  heading: { now: number; month: string; onBudget: number; asNow: number | null; drifted: boolean } | null;
   // The long-term plan from what is owned now, at real spending. Null: no plan saved.
   life: { endAge: number; real: boolean; planned: LifeAnswer; slower: LifeAnswer | null } | null; // slower: pay rises half as big
   categories: { twice: number };
@@ -245,6 +249,19 @@ export function buildLines(f: Facts): Line[] {
     value: null,
     tone: "ok",
   });
+
+  if (f.heading) {
+    const { now, month, onBudget, asNow, drifted } = f.heading;
+    const falls = Math.min(onBudget, asNow ?? onBudget) < now;
+    add({
+      // A plan that has drifted is no answer until it is restarted.
+      href: drifted ? "/plan-restart" : "/projection",
+      say: `${f.personal} is worth ${full(now)} before debts. By ${month} it heads for ${full(onBudget)} if you keep to your budget${asNow == null ? "" : `, or ${full(asNow)} if you spend as you do now`}.${drifted ? " Your saved plan is out of date." : ""}`,
+      value: asNow ?? onBudget,
+      tone: drifted ? "act" : falls ? "watch" : "ok",
+      action: drifted ? "Restart it" : undefined,
+    });
+  }
 
   if (f.life) {
     const { endAge, real, planned, slower } = f.life;
