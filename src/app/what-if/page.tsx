@@ -9,7 +9,8 @@ import { calculateEol, plannedBy, sharePriceFx, type EolConfig } from "@/lib/eol
 import { outOfDate } from "@/lib/marriage-plan";
 import { valueInBase, type AssetRow } from "@/lib/money";
 import { firstPaymentMonth, payoff, paymentFor } from "@/lib/payoff";
-import { KEYS, NO_CHANGE, applyChange, isChanged, outcome, parseChange, runPlan, type Change } from "@/lib/what-if";
+import { loadRealSpending } from "@/lib/real-spending-load";
+import { KEYS, NO_CHANGE, applyChange, costGap, isChanged, outcome, parseChange, runPlan, type Change } from "@/lib/what-if";
 
 const CHART_TO_AGE = 60;
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -170,6 +171,8 @@ export default async function WhatIfPage({
   const equity = homeValue - Number(loan?.balance ?? 0);
   const equityAfter = equity - (homeValue * drop) / 100;
   const flatRise = plan.globalSalaryUpliftPct;
+  const real = await loadRealSpending(owner.id);
+  const costs = costGap(plan, thisYear, real?.average ?? null);
 
   return shell(
     <>
@@ -184,6 +187,15 @@ export default async function WhatIfPage({
           {`Your plan expects ${millions(planned)} ${currency} by now, but ${owner.name} is worth ${millions(worthNow)} today${owed > 0 ? ", after debts" : ""}. So every line below starts from what you own, with pay and costs as planned. Your saved plan still has the old figure. `}
           <Link href={`/eol?ws=${owner.id}`} className="underline hover:text-ink">
             Start the plan from today
+          </Link>
+        </p>
+      )}
+
+      {real && costs && (
+        <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
+          {`Your plan has living costs of ${full(costs.planned)} ${currency} a month this year. You really spent ${full(real.average)} a month, over ${real.months} full ${real.months === 1 ? "month" : "months"}. `}
+          <Link href={`/what-if?a_spend=${costs.percent}#results`} className="underline hover:text-ink">
+            See the plan with what you really spend
           </Link>
         </p>
       )}

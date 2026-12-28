@@ -40,6 +40,19 @@ export function parseChange(params: Record<string, string | string[] | undefined
   return out;
 }
 
+const WORTH_SAYING = 10; // percent
+
+// How far real spending is from the plan's living costs this year, as the percent
+// the form takes. Null when they are close, or either is missing.
+export function costGap(plan: EolConfig, thisYear: number, realPerMonth: number | null): { planned: number; percent: number } | null {
+  const i = plan.rows.findIndex((r) => r.year === thisYear);
+  if (i < 0 || !realPerMonth) return null;
+  const planned = plan.rows[i].monthlyColOverride ?? plan.defaultMonthlyCoL * Math.pow(1 + plan.colGrowthRate / 100, i);
+  if (planned <= 0) return null;
+  const percent = Math.round((realPerMonth / planned - 1) * 100);
+  return Math.abs(percent) > WORTH_SAYING ? { planned, percent } : null;
+}
+
 export const isChanged = (c: Change) =>
   c.ret != null || c.rise != null || c.stop != null || c.spend !== 0 || c.extra !== 0 || c.cost > 0 || c.rate !== 0;
 

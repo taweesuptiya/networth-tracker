@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_EOL_SETTINGS, calculateEol, type EolConfig } from "../src/lib/eol-projection.ts";
-import { NO_CHANGE, applyChange, isChanged, outcome, parseChange, runPlan, type Change } from "../src/lib/what-if.ts";
+import { NO_CHANGE, applyChange, costGap, isChanged, outcome, parseChange, runPlan, type Change } from "../src/lib/what-if.ts";
 
 const row = (year: number, monthlySalary = 100) => ({ year, monthlySalary, salaryGrowthPct: 0, cashBonus: 0, sharesVested: 0, sharePrice: 0 });
 const plan = (o: Partial<EolConfig> = {}): EolConfig => ({
@@ -84,4 +84,15 @@ test("a plan far from what is owned starts the years ahead from the real figure"
   const change = { ...NO_CHANGE };
   const rows = runPlan(applyChange(owing, change, 2026, null), change, 2026, calc, -100);
   assert.deepEqual(rows.map((r) => r.liabBalance), calc(owing).map((r) => r.liabBalance));
+});
+
+test("real spending is set against this year's living costs in the plan", () => {
+  const p = plan({ colGrowthRate: 10 }); // 50 in 2025, 55 in 2026
+  assert.deepEqual(costGap(p, 2026, 82.5), { planned: 55.00000000000001, percent: 50 });
+  assert.equal(costGap(p, 2026, 60)?.percent ?? null, null); // close enough
+  assert.equal(costGap(p, 2026, 44)?.percent, -20);
+  assert.equal(costGap(p, 2026, null), null);
+  assert.equal(costGap(p, 2040, 80), null);
+  const own = plan({ rows: [{ ...row(2026), monthlyColOverride: 100 }] });
+  assert.deepEqual(costGap(own, 2026, 200), { planned: 100, percent: 100 });
 });
