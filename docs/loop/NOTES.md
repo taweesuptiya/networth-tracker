@@ -273,6 +273,7 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Idea: What if and EOL show only future money; a "today's prices" row (discounted by the plan's living-cost growth) would make the later ages readable.
 - r134-real (on r133-whatif): What if says when real spending is over 10% from the plan's living costs, with a link that runs the plan on real spending (`costGap` in what-if.ts, `loadRealSpending`, same figure as Budget ahead). Three futures recomputed separately, PASS.
 - Idea: the same check for pay (the plan's pay is before tax, records are after tax).
+- r135-life (on r134-real): What if now has an answer line on the dashboard and Plan ahead (`life` in brief.ts): whether Personal's money lasts, from what is owned now at real spending, with the plan's pay rises and with half of them. Matches the What if page, PASS.
 
 ## Backlog
 
