@@ -232,6 +232,7 @@ export function daysEarly(transactions: FlowTx[], loan: { due: number; dueDate: 
 export type FlowBill = {
   names: string[];
   isCard: boolean;
+  once?: boolean;
   due: number;
   left: number;
   dueDate: string;
@@ -261,11 +262,12 @@ export function expectedEvents(input: {
     const label = b.names.join(" and ");
     if (b.paid && b.paidOn && b.paidOn > asOf) events.push({ date: b.paidOn, label, amount: -b.paid, saved: true });
     // A loan leaves the bank on its usual day. If that has passed, it counts on the due date.
-    const early = b.isCard ? 0 : daysEarly(transactions, b, today);
+    const early = b.isCard || b.once ? 0 : daysEarly(transactions, b, today);
     const leaves = (due: string) => (addDays(due, -early) >= today ? addDays(due, -early) : due);
     if (b.left >= 1 && leaves(b.dueDate) <= until) events.push({ date: leaves(b.dueDate), label, amount: -b.left });
-    // A card's next bill isn't known yet, but a loan asks for the same again.
-    if (b.isCard) continue;
+    // A card's next bill isn't known yet, but a loan asks for the same again,
+    // unless it is owed to a person.
+    if (b.isCard || b.once) continue;
     for (let n = 1; ; n += 1) {
       const due = onDay(nextMonth(b.dueDate.slice(0, 7), n), Number(b.dueDate.slice(8, 10)));
       if (leaves(due) > until) break;

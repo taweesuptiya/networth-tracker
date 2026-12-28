@@ -44,7 +44,9 @@ function toCard(b: Bill, owner: string, currency: string, today: string): BillCa
     ...base,
     status: `${inDays(b.days)}, ${date(b.dueDate)}`,
     alert: b.days <= 3,
-    text: !b.isCard
+    text: b.once
+      ? "Owed to a person. After you pay it, record it on Lent and borrowed."
+      : !b.isCard
       ? b.days < 0
         ? "No payment is saved since this was due. Check that it went out."
         : "Loan payments update here once the bank's receipt is saved."
@@ -127,6 +129,14 @@ export default async function BillsPage() {
           <Link href="/debt" className="underline hover:text-ink">
             See Debt &amp; Equity
           </Link>
+          {open.some((b) => b.once) && (
+            <>
+              {" "}
+              <Link href="/owed" className="underline hover:text-ink">
+                Record a payment to a person
+              </Link>
+            </>
+          )}
         </p>
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
           <StatCard

@@ -79,3 +79,8 @@ test("a settlement that doesn't add up is refused", () => {
     assert.equal(ok(left, on), false);
   assert.equal(settle([], 0, "2026-05-05", "2026-05-10"), null);
 });
+
+test("only money owed to a person is a one-off", () => {
+  const once = (debt_type: string) => run([debt("1", { debt_type })])[0].once;
+  assert.deepEqual(["personal_loan", "other", "home_loan", "credit_card"].map(once), [true, true, false, false]);
+});

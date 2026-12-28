@@ -3,15 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rawValue } from "@/lib/money";
-import { LOAN_CATEGORY, leftAfter, withValue, type OwedAsset } from "@/lib/owed";
+import { LOAN_CATEGORY, dueAfter, leftAfter, planRepayment, withValue, type Due, type OwedAsset } from "@/lib/owed";
 
 type Filed = { tx_type: string; category: string | null; needs_review: boolean };
+type DebtState = { balance: number; is_active: boolean } & Due;
 type Worth = { manual_value: number | null; price_per_unit: number | null; updated_at: string | null };
 // What was changed, so Undo can put it back.
 export type OwedChange = {
   tx?: { id: string; before: Filed; after: Filed };
   newDebt?: { id: string; balance: number };
-  debt?: { id: string; before: { balance: number; is_active: boolean }; after: { balance: number; is_active: boolean } };
+  debt?: { id: string; before: DebtState; after: DebtState };
   asset?: { id: string; before: Worth; after: Worth };
 };
 type Result = { change: OwedChange | null; error: string | null };
@@ -20,7 +21,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 const CHANGED = "This was changed in the meantime. Refresh the page to see it.";
 const SIGN_IN = "Sign in again to save.";
 const fail = (error: string): Result => ({ change: null, error });
-const refreshPages = () => ["/owed", "/questions", "/debt", "/bills", "/transactions", "/"].forEach((p) => revalidatePath(p));
+const refreshPages = () => ["/owed", "/questions", "/debt", "/bills", "/cash-ahead", "/reach", "/ahead", "/records", "/transactions", "/"].forEach((p) => revalidatePath(p));
 
 async function signedIn(): Promise<Client | null> {
   const supabase = await createClient();
@@ -43,19 +44,38 @@ async function swapAsset(supabase: Client, id: string, from: Worth, to: Worth): 
   const { data, error } = await q.select("id");
   return error?.message ?? (data?.length ? null : CHANGED);
 }
-async function swapDebt(
-  supabase: Client,
-  id: string,
-  from: { balance: number },
-  to: { balance: number; is_active: boolean }
-): Promise<string | null> {
-  const { data, error } = await supabase
+async function readDebt(supabase: Client, id: string): Promise<DebtState | null> {
+  const { data } = await supabase
     .from("debts")
-    .update({ ...to, updated_at: new Date().toISOString() })
+    .select("balance, is_active, next_due_date, next_due_amount")
     .eq("id", id)
     .in("debt_type", ["personal_loan", "other"])
-    .eq("balance", from.balance)
-    .select("id");
+    .maybeSingle();
+  return data
+    ? {
+        balance: Number(data.balance),
+        is_active: data.is_active as boolean,
+        next_due_date: data.next_due_date as string | null,
+        next_due_amount: data.next_due_amount == null ? null : Number(data.next_due_amount),
+      }
+    : null;
+}
+async function swapDebt(supabase: Client, id: string, from: DebtState, to: DebtState): Promise<string | null> {
+  let q = supabase
+    .from("debts")
+    .update({
+      balance: to.balance,
+      is_active: to.is_active,
+      next_due_date: to.next_due_date,
+      next_due_amount: to.next_due_amount,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .in("debt_type", ["personal_loan", "other"])
+    .eq("balance", from.balance);
+  q = from.next_due_date == null ? q.is("next_due_date", null) : q.eq("next_due_date", from.next_due_date);
+  q = from.next_due_amount == null ? q.is("next_due_amount", null) : q.eq("next_due_amount", from.next_due_amount);
+  const { data, error } = await q.select("id");
   return error?.message ?? (data?.length ? null : CHANGED);
 }
 
@@ -171,17 +191,28 @@ export async function saveRepayment(kind: "debt" | "asset", id: string, paid: nu
     refreshPages();
     return { change: { asset: { id, ...worth } }, error: null };
   }
-  const { data } = await supabase
-    .from("debts")
-    .select("balance, is_active")
-    .eq("id", id)
-    .in("debt_type", ["personal_loan", "other"])
-    .maybeSingle();
-  if (!data) return fail(CHANGED);
-  const before = { balance: Number(data.balance), is_active: data.is_active as boolean };
+  const before = await readDebt(supabase, id);
+  if (!before) return fail(CHANGED);
   const next = leftAfter(before.balance, paid);
   if ("problem" in next) return fail(next.problem);
-  const after = { balance: next.left, is_active: next.left > 0 };
+  const after = { balance: next.left, is_active: next.left > 0, ...dueAfter(before, paid) };
+  const problem = await swapDebt(supabase, id, before, after);
+  if (problem) return fail(problem);
+  refreshPages();
+  return { change: { debt: { id, before, after } }, error: null };
+}
+
+// When you plan to pay a person back, so the cash forecast can count it. No date
+// takes the plan away again.
+export async function saveRepayDate(id: string, date: string | null, amount: number): Promise<Result> {
+  const supabase = await signedIn();
+  if (!supabase) return fail(SIGN_IN);
+  const before = await readDebt(supabase, id);
+  if (!before) return fail(CHANGED);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const plan = date == null ? { due: { next_due_date: null, next_due_amount: null } } : planRepayment(before.balance, date, amount, today);
+  if ("problem" in plan) return fail(plan.problem);
+  const after = { ...before, ...plan.due };
   const problem = await swapDebt(supabase, id, before, after);
   if (problem) return fail(problem);
   refreshPages();

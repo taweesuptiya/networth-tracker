@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { undatedDebt, isOwedToYou, leftAfter, maybeLoans, withValue, type OwedTx } from "../src/lib/owed.ts";
+import { dueAfter, planRepayment, undatedDebt, isOwedToYou, leftAfter, maybeLoans, withValue, type OwedTx } from "../src/lib/owed.ts";
 
 const tx = (id: string, o: Partial<OwedTx>): OwedTx => ({
   id,
@@ -51,5 +51,25 @@ test("keeps an asset the way it was entered", () => {
 
 test("only debts to people with no due date are undated", () => {
   const d = (debt_type: string, next_due_date: string | null = null) => ({ debt_type, balance: 10, next_due_date });
-  assert.equal(undatedDebt([d("personal_loan"), d("other"), d("personal_loan", "2027-01-01"), d("credit_card"), d("home_loan")]), 20);
+  assert.equal(undatedDebt([d("personal_loan"), d("other"), { ...d("personal_loan", "2027-01-01"), next_due_amount: 10 }, d("credit_card"), d("home_loan")]), 20);
+});
+
+test("a dated part leaves only the rest undated", () => {
+  assert.equal(undatedDebt([{ debt_type: "personal_loan", balance: 100, next_due_date: "2027-01-31", next_due_amount: 40 }]), 60);
+});
+
+test("a repayment plan needs a real date from today on, and no more than is owed", () => {
+  const plan = (date: string, amount: number) => planRepayment(100, date, amount, "2026-12-28");
+  assert.deepEqual(plan("2026-12-28", 40), { due: { next_due_date: "2026-12-28", next_due_amount: 40 } });
+  for (const [date, amount] of [["2026-12-27", 40], ["2027-02-30", 40], ["", 40], ["2027-01-31", 101], ["2027-01-31", 0], ["2027-01-31", NaN]] as const)
+    assert.ok("problem" in plan(date, amount), `${date} ${amount}`);
+});
+
+test("a payment comes off the dated part, and clears the date once covered", () => {
+  const due = { next_due_date: "2027-01-31", next_due_amount: 40 };
+  assert.deepEqual(dueAfter(due, 15), { next_due_date: "2027-01-31", next_due_amount: 25 });
+  // The whole debt can be passed in. Its old balance must not come back out.
+  assert.deepEqual(dueAfter({ ...due, balance: 100 } as typeof due, 15), { next_due_date: "2027-01-31", next_due_amount: 25 });
+  assert.deepEqual(dueAfter(due, 40), { next_due_date: null, next_due_amount: null });
+  assert.deepEqual(dueAfter({ next_due_date: null, next_due_amount: null }, 5), { next_due_date: null, next_due_amount: null });
 });

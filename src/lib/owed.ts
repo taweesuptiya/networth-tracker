@@ -63,9 +63,31 @@ export function withValue(a: Pick<OwedAsset, "units" | "price_per_unit" | "manua
     : { manual_value: null, price_per_unit: value / units };
 }
 
-// What you owe people with no date to pay it back. No forecast can place it, so
-// the cash pages name it instead.
-export const undatedDebt = (debts: { debt_type: string; balance: number; next_due_date: string | null }[]): number =>
+// What you owe people with no date to pay it back, including what is left after
+// a dated part. No forecast can place it, so the cash pages name it instead.
+export const undatedDebt = (
+  debts: { debt_type: string; balance: number; next_due_date: string | null; next_due_amount?: number | null }[]
+): number =>
   debts
-    .filter((d) => ["personal_loan", "other"].includes(d.debt_type) && !d.next_due_date)
-    .reduce((s, d) => s + Number(d.balance), 0);
+    .filter((d) => ["personal_loan", "other"].includes(d.debt_type))
+    .reduce((s, d) => s + Math.max(0, Number(d.balance) - (d.next_due_date ? Number(d.next_due_amount ?? 0) : 0)), 0);
+
+export type Due = { next_due_date: string | null; next_due_amount: number | null };
+const NO_DUE: Due = { next_due_date: null, next_due_amount: null };
+
+// The repayment you plan, or why it can't be saved.
+export function planRepayment(balance: number, date: string, amount: number, today: string): { due: Due } | { problem: string } {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN;
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== date) return { problem: "Choose a date." };
+  if (date < today) return { problem: "Choose today or a later date." };
+  if (!Number.isFinite(amount) || amount <= 0) return { problem: "Enter an amount above zero." };
+  if (amount > balance + 0.005) return { problem: "That is more than what is left to pay." };
+  return { due: { next_due_date: date, next_due_amount: Math.min(balance, Math.round(amount * 100) / 100) } };
+}
+
+// A payment comes off the dated part first. Once that is covered, the date goes.
+// Returns only these two fields, so spreading it never puts an old balance back.
+export function dueAfter(due: Due, paid: number): Due {
+  const left = Math.round((Number(due.next_due_amount ?? 0) - paid) * 100) / 100;
+  return due.next_due_date && left > 0 ? { next_due_date: due.next_due_date, next_due_amount: left } : NO_DUE;
+}

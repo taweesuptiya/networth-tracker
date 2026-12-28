@@ -180,3 +180,15 @@ test("pay that follows the end of the month moves with the weekends", () => {
   assert.equal(weekdaysFromEnd(["2026-09-25", "2026-10-25", "2026-11-25"]), null); // a fixed date
   assert.equal(payDate("2027-02", { day: 30, fromEnd: null }), "2027-02-28");
 });
+
+test("a debt to a person leaves once, while a bank loan repeats", () => {
+  const events = (once: boolean) =>
+    expectedEvents({
+      transactions: [],
+      bills: [{ names: ["Loan"], isCard: false, once, due: 50, left: 50, dueDate: "2027-01-05" }],
+      today: "2026-12-28",
+      until: "2027-02-28",
+    }).map((e) => [e.date, e.amount]);
+  assert.deepEqual(events(true), [["2027-01-05", -50]]);
+  assert.deepEqual(events(false), [["2027-01-05", -50], ["2027-02-05", -50]]);
+});

@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { saveBorrowed, saveGift, savePaidBack, saveRepayment, undoOwed, type OwedChange } from "@/app/actions/owed";
+import { saveBorrowed, saveGift, savePaidBack, saveRepayDate, saveRepayment, undoOwed, type OwedChange } from "@/app/actions/owed";
 
 export type AskRow = { id: string; amount: string; detail: string; person: string; canRepay: { id: string; label: string }[] };
-export type LoanRow = { id: string; kind: "debt" | "asset"; name: string; owner: string; left: string; detail: string };
+export type LoanRow = { id: string; kind: "debt" | "asset"; name: string; owner: string; left: string; detail: string; plan?: { balance: number; saved: string | null } };
 
 const primary = "px-3 py-1.5 rounded-lg text-sm bg-ink text-paper disabled:opacity-50";
 const plain = "px-3 py-1.5 rounded-lg text-sm border border-zinc-300 dark:border-zinc-700 disabled:opacity-50";
 const field = "rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm block mt-1 w-44 max-w-full";
 
-export function OwedLists({ ask, owe, owed, currency }: { ask: AskRow[]; owe: LoanRow[]; owed: LoanRow[]; currency: string }) {
+export function OwedLists({ ask, owe, owed, currency, today }: { ask: AskRow[]; owe: LoanRow[]; owed: LoanRow[]; currency: string; today: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState<{ label: string; change: OwedChange }[]>([]);
@@ -70,6 +70,44 @@ export function OwedLists({ ask, owe, owed, currency }: { ask: AskRow[]; owe: Lo
                 {button}
               </button>
             </form>
+            {l.plan && (
+              <form
+                key={`${l.plan.balance}`}
+                className="flex flex-wrap items-end gap-3 mt-3 pt-3 border-t"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const data = new FormData(e.currentTarget);
+                  const day = String(data.get("day"));
+                  const amount = Number(data.get("amount"));
+                  save(`${l.name}: ${amount.toLocaleString("en-US")} planned for ${day}`, () => saveRepayDate(l.id, day, amount));
+                }}
+              >
+                <p className="text-sm w-full">
+                  {l.plan.saved ?? "No repayment date, so your cash forecast leaves this out."}
+                </p>
+                <label className="text-xs text-ink-subtle">
+                  Pay back on
+                  <input name="day" type="date" min={today} required className={field} />
+                </label>
+                <label className="text-xs text-ink-subtle">
+                  {`Amount then (${currency})`}
+                  <input name="amount" type="number" min="0.01" max={l.plan.balance} step="any" required defaultValue={l.plan.balance} className={field} />
+                </label>
+                <button className={plain} disabled={pending}>
+                  {l.plan.saved ? "Change date" : "Add to forecast"}
+                </button>
+                {l.plan.saved && (
+                  <button
+                    type="button"
+                    className={plain}
+                    disabled={pending}
+                    onClick={() => save(`${l.name}: repayment date removed`, () => saveRepayDate(l.id, null, 0))}
+                  >
+                    Remove date
+                  </button>
+                )}
+              </form>
+            )}
           </li>
         ))}
       </ul>
@@ -168,6 +206,19 @@ export function OwedLists({ ask, owe, owed, currency }: { ask: AskRow[]; owe: Lo
       <section className="mb-8">
         <h2 className="display text-xl mb-3">You owe</h2>
         {loans(owe, "Record payment", "No personal loans saved.")}
+        {owe.length > 0 && (
+          <p className="text-xs text-ink-subtle mt-2">
+            After you pay someone back,{" "}
+            <Link href="/balances" className="underline hover:text-ink">
+              update your cash balance
+            </Link>{" "}
+            too, or{" "}
+            <Link href="/cash-ahead" className="underline hover:text-ink">
+              Cash ahead
+            </Link>{" "}
+            will count that money as still yours.
+          </p>
+        )}
       </section>
       <section className="mb-8">
         <h2 className="display text-xl mb-3">Owed to you</h2>

@@ -126,7 +126,7 @@ export default async function CashAheadPage({ searchParams }: { searchParams: Pr
           <p className="card-surface rounded-2xl p-4 mb-6 text-sm">
             {`You owe people ${full(undated)} ${currency} with no date to pay it back, so it isn't in this forecast.${undated > p.lowest.balance ? " It is more than the lowest point below." : ""} `}
             <Link href="/owed" className="underline">
-              See what you owe
+              Add a date
             </Link>
           </p>
         )}

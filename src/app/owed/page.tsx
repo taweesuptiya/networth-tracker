@@ -6,7 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { OwedLists } from "@/components/owed-lists";
 import { StatCard } from "@/components/page-parts";
 import { rawValue, valueInBase } from "@/lib/money";
-import { isOwedToYou, maybeLoans, type OwedAsset, type OwedTx } from "@/lib/owed";
+import { isOwedToYou, maybeLoans, type Due, type OwedAsset, type OwedTx } from "@/lib/owed";
 import { parsePerson } from "@/lib/people";
 
 const full = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -14,7 +14,7 @@ const date = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const personName = (d: string | null) =>
   (parsePerson(d)?.words ?? []).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
-type Loan = { id: string; workspace_id: string; name: string; balance: number; balance_as_of: string | null };
+type Loan = { id: string; workspace_id: string; name: string; balance: number; balance_as_of: string | null } & Due;
 
 // The buttons update saved records only. No money moves from here.
 export default async function OwedPage() {
@@ -33,7 +33,7 @@ export default async function OwedPage() {
       .order("name"),
     supabase
       .from("debts")
-      .select("id, workspace_id, name, balance, balance_as_of")
+      .select("id, workspace_id, name, balance, balance_as_of, next_due_date, next_due_amount")
       .eq("is_active", true)
       .in("debt_type", ["personal_loan", "other"])
       .order("name"),
@@ -62,6 +62,7 @@ export default async function OwedPage() {
   const inBase = (a: OwedAsset) => valueInBase(a, currency, Number(byId.get(a.workspace_id)!.usd_to_thb ?? 32.33));
   const oweTotal = debts.reduce((s, d) => s + Number(d.balance), 0);
   const owedTotal = owed.reduce((s, a) => s + inBase(a), 0);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const ask = maybeLoans(transactions, (d) => parsePerson(d) != null);
 
   return (
@@ -87,6 +88,7 @@ export default async function OwedPage() {
         </section>
         <OwedLists
           currency={currency}
+          today={today}
           ask={ask.map((t) => ({
             id: t.id,
             amount: full(Number(t.amount)),
@@ -103,6 +105,12 @@ export default async function OwedPage() {
             owner: byId.get(d.workspace_id)!.name,
             left: full(Number(d.balance)),
             detail: d.balance_as_of ? `since ${date(d.balance_as_of)}` : "no date saved",
+            plan: {
+              balance: Number(d.balance),
+              saved: d.next_due_date
+                ? `You plan to pay ${full(Number(d.next_due_amount ?? 0))} ${currency} back on ${date(d.next_due_date)}${d.next_due_date < today ? ", which has passed" : ""}.`
+                : null,
+            },
           }))}
           owed={owed
             .filter((a) => a.currency === currency)

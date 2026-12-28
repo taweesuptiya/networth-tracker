@@ -32,6 +32,7 @@ export type Bill = {
   names: string[]; // several cards when one payment covers them together
   workspaceId: string;
   isCard: boolean;
+  once: boolean; // owed to a person: paid back on that date, not every month
   dueDate: string;
   days: number; // until due; below zero once it has passed
   due: number;
@@ -79,6 +80,7 @@ export function listBills(input: {
       names: group.map((d) => d.name),
       workspaceId: group[0].workspace_id,
       isCard: isCard(group[0]),
+      once: ["personal_loan", "other"].includes(group[0].debt_type),
       dueDate,
       days,
       due,
