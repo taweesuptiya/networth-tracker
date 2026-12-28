@@ -283,6 +283,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: text built inside a template literal is easy to break by nesting; build the sentence in its own variable first.
 - r140-reach (on r139-order): Money within reach no longer counts one big typed line in its headline; the line is named beside it, and used last when an amount is asked for (`coverFrom` in reach.ts). Total recomputed from the live data, PASS.
 - Lesson: in SQL, `not (x = y)` drops rows where x is null; use `is distinct from`.
+- r141-plan (on r140-reach): the Budget line and page say how much of the overspend had no budget at all, and which budgeted category is furthest over (`unplanned` in budget.ts). Categories recomputed from the live data, PASS.
+- Lesson: check next year's figures before telling someone to add a budget; it may already be there.
 
 ## Backlog
 
