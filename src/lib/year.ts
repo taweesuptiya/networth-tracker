@@ -15,6 +15,7 @@ export type YearMonth = {
 export type YearCategory = { category: string; spent: number; share: number; perMonth: number; topMonth: string; topAmount: number };
 export type YearSummary = {
   months: string[]; // with records
+  fullMonths: number; // finished and all saved: what the monthly averages use
   missing: string[]; // months of the year so far without any
   earned: number;
   movedIn: number;
@@ -50,7 +51,7 @@ export type InvestTx = {
   target_workspace_id: string | null;
 };
 
-export function summarizeYear(monthly: YearMonth[], transactions: InvestTx[], year: number, today: string): YearSummary {
+export function summarizeYear(monthly: YearMonth[], transactions: InvestTx[], year: number, today: string, leaveOut: string[] = []): YearSummary {
   const rows = monthly.filter((m) => m.month.startsWith(`${year}-`)).sort((a, b) => a.month.localeCompare(b.month));
   const months = rows.map((r) => r.month);
   const thisMonth = today.slice(0, 7);
@@ -67,21 +68,23 @@ export function summarizeYear(monthly: YearMonth[], transactions: InvestTx[], ye
       if (amount > c.topAmount) Object.assign(c, { topMonth: r.month, topAmount: amount });
       byCategory.set(category, c);
     }
+  // The month still running, or not all saved, isn't comparable with whole ones.
+  const settled = rows.filter((r) => r.month < thisMonth && !leaveOut.includes(r.month));
+  const averaged = settled.length > 0 ? settled : rows;
   const spent = sum((r) => r.expense);
   const categories = [...byCategory]
     .map(([category, c]) => ({
       category,
       spent: cents(c.spent),
       share: spent > 0 ? (c.spent / spent) * 100 : 0,
-      perMonth: c.spent / Math.max(1, rows.length),
+      perMonth: averaged.reduce((s, r) => s + (r.expense_by_category.get(category) ?? 0), 0) / Math.max(1, averaged.length),
       topMonth: c.topMonth,
       topAmount: cents(c.topAmount),
     }))
     .filter((c) => c.spent !== 0)
     .sort((a, b) => b.spent - a.spent);
 
-  // The month still running isn't comparable with whole ones.
-  const whole = rows.filter((r) => r.month < thisMonth).sort((a, b) => a.expense - b.expense);
+  const whole = [...settled].sort((a, b) => a.expense - b.expense);
   const pick = (r: YearMonth | undefined) => (r ? { month: r.month, spent: cents(r.expense) } : null);
   const earned = sum((r) => r.earned_income);
   const movedIn = sum((r) => r.moved_in);
@@ -99,6 +102,7 @@ export function summarizeYear(monthly: YearMonth[], transactions: InvestTx[], ye
   );
   return {
     months,
+    fullMonths: settled.length,
     missing,
     earned,
     movedIn,

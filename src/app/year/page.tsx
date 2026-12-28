@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { AppShell } from "@/components/app-shell";
+import { settledDay } from "@/lib/late-month";
+import { loadSpendingDays } from "@/lib/late-month-load";
 import { LateMonthNote } from "@/components/late-month-note";
 import { StatCard, Table, ViewLink } from "@/components/page-parts";
 import { aggregateMonthly, normalizeCategory, type CategoryAlias } from "@/lib/tx-rules";
@@ -49,8 +51,9 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
   const year = yearToShow(params.year, today);
   const over = Number(today.slice(0, 4)) > year;
 
-  const [aliasRes, transactions] = await Promise.all([
+  const [aliasRes, spendingDays, transactions] = await Promise.all([
     supabase.from("category_aliases").select("alias, category").eq("workspace_id", active.id),
+    loadSpendingDays(supabase, [active.id], today),
     fetchAllRows<Tx>((from, to) =>
       supabase
         .from("transactions")
@@ -71,7 +74,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
     principal_amount: t.principal_amount == null ? null : Number(t.principal_amount),
     category: normalizeCategory(t.category, aliases),
   }));
-  const s = summarizeYear(aggregateMonthly(rows), rows, year, today);
+  const s = summarizeYear(aggregateMonthly(rows), rows, year, today, settledDay(spendingDays, today).leftOut);
   const spending = rows.filter((t) => t.tx_type === "expense" || (t.tx_type === "auto" && t.direction === "debit"));
   const nameless = spending.filter((t) => !t.category);
   const repaid = rows.filter((t) => t.tx_type === "reimbursement" && !t.category);
@@ -229,6 +232,11 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
                   ],
                 }))}
               />
+              {s.fullMonths > 0 && s.fullMonths < s.months.length && (
+                <p className="text-xs text-ink-subtle mt-2">
+                  {`"A month" is the average of ${s.fullMonths} full ${s.fullMonths === 1 ? "month" : "months"}. ${s.months.length - s.fullMonths === 1 ? "A month" : "Months"} not finished or not all saved would make it look lower.`}
+                </p>
+              )}
             </section>
 
             <section className="mb-6">

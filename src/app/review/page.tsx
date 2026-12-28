@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
 import { keptRate, monthsKept } from "@/lib/month-kept";
+import { settledDay } from "@/lib/late-month";
+import { loadSpendingDays } from "@/lib/late-month-load";
 import { fillSnapshotGaps } from "@/lib/snapshot-gaps";
 import { FirstRows } from "@/components/first-rows";
 import { PhoneFold } from "@/components/phone-fold";
@@ -245,7 +247,9 @@ export default async function ReviewPage({
   }
 
   // Savings rate summary — last 12 full months with income data
-  const keptMonths = monthsKept(monthly, thisMonth);
+  const firstDay = `${thisMonth}-01`;
+  const { leftOut } = settledDay(await loadSpendingDays(supabase, [active.id], firstDay), firstDay);
+  const keptMonths = monthsKept(monthly, thisMonth, leftOut);
   const savingsRateByMonth = new Map(keptMonths.map((k) => [k.month, k.rate]));
   const last12 = [...keptMonths].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
   const avgSavingsRate = keptRate(last12);
@@ -362,6 +366,7 @@ export default async function ReviewPage({
             </div>
             <p className="col-span-full text-xs text-ink-subtle">
               Full months only: everything kept, out of everything earned. A month with little pay saved has no rate of its own. Where pay is the main income, money moved in (loans included) doesn&apos;t count as saved.
+              {leftOut.length > 0 && ` ${[...leftOut].reverse().map(monthLabel).join(" and ")} ${leftOut.length > 1 ? "are" : "is"} left out until the statements are in.`}
             </p>
           </div>
         )}

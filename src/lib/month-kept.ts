@@ -7,12 +7,13 @@ export type MonthKept = { month: string; kept: number; base: number; rate: numbe
 // Money moved in can be a loan, so where pay is the main income it is left out:
 // borrowing isn't saving. A workspace that lives on money moved in, like a
 // shared household, is measured against everything that came in instead. The
-// running month waits until it is over, since pay often lands at its end.
-export function monthsKept(months: Month[], currentMonth: string): MonthKept[] {
+// running month waits until it is over, since pay often lands at its end, and
+// `leaveOut` holds finished months whose statements are not all saved yet.
+export function monthsKept(months: Month[], currentMonth: string, leaveOut: string[] = []): MonthKept[] {
   const total = (pick: (m: Month) => number) => months.reduce((s, m) => s + pick(m), 0);
   const paid = total((m) => m.earned_income) > total((m) => m.moved_in);
   const full = months.flatMap((m) => {
-    if (m.month >= currentMonth) return [];
+    if (m.month >= currentMonth || leaveOut.includes(m.month)) return [];
     const base = paid ? m.earned_income : m.income;
     const kept = paid ? m.net - m.moved_in : m.net;
     return base > 0 ? [{ month: m.month, kept, base }] : [];

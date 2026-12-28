@@ -32,3 +32,8 @@ test("a month with almost no pay saved has no rate, and barely moves the average
   assert.equal(keptRate(got), 50 / 201);
   assert.equal(keptRate([]), null);
 });
+
+test("a finished month that is not all saved waits, like the running one", () => {
+  const months = [m("2026-10", 100, 0, 80), m("2026-11", 100, 0, 60), m("2026-12", 1, 0, 50)];
+  assert.deepEqual(monthsKept(months, "2027-01", ["2026-12"]), monthsKept(months, "2026-12"));
+});

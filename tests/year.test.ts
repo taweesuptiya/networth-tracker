@@ -59,3 +59,12 @@ test("January opens on the year just finished", () => {
   assert.equal(yearToShow("2027", "2027-01-03"), 2027);
   assert.equal(yearToShow("1999", "2026-12-26"), 2026);
 });
+
+test("a month's average uses full months that are all saved; totals keep every month", () => {
+  const months = [m("2026-01", { Dining: 30 }), m("2026-02", { Dining: 50, Gift: 8 }), m("2026-03", { Dining: 10 }), m("2026-04", { Dining: 2, Fee: 4 })];
+  const s = summarizeYear(months, [], 2026, "2026-04-09", ["2026-03"]);
+  assert.deepEqual([s.fullMonths, s.spent, s.dearest?.month, s.cheapest?.month], [2, 104, "2026-02", "2026-01"]);
+  assert.deepEqual(s.categories.map((c) => [c.category, c.spent, c.perMonth]), [["Dining", 92, 40], ["Gift", 8, 4], ["Fee", 4, 0]]);
+  // With no full month yet, what there is still gets an average.
+  assert.equal(summarizeYear(months.slice(3), [], 2026, "2026-04-09").categories[1].perMonth, 2);
+});

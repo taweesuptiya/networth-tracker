@@ -20,6 +20,8 @@ import { actualWorth, cashByMonth, owedAt } from "@/lib/actual-worth";
 import { monthsKept } from "@/lib/month-kept";
 import { daysToYearEnd, yearEndText } from "@/lib/brief";
 import { LateMonthNote } from "@/components/late-month-note";
+import { settledDay } from "@/lib/late-month";
+import { loadSpendingDays } from "@/lib/late-month-load";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import type { SavedBudget } from "@/components/projection-table";
 import { valueInBase, convertCurrency, formatMoney } from "@/lib/money";
@@ -359,7 +361,8 @@ export default async function Home({
   );
 
   // Average kept a month (last 12 full months with income)
-  const keptMonths = monthsKept(monthly, currentMonthKey).slice(-12);
+  const { leftOut } = settledDay(await loadSpendingDays(supabase, [active.id], todayIso), todayIso);
+  const keptMonths = monthsKept(monthly, currentMonthKey, leftOut).slice(-12);
   const avgMonthlySavings =
     keptMonths.length > 0 ? keptMonths.reduce((s, m) => s + m.kept, 0) / keptMonths.length : 0;
 
