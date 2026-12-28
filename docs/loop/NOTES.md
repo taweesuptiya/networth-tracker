@@ -281,6 +281,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - Lesson: before a page tells people to press a button, check what that button does with what they were just told.
 - r139-order (on r138-fund): the dashboard says to add a provident fund before restarting the plan, and Milestones say what leaving it out changes (`firstSooner` in milestones.ts, `nextWithFund` in plan-restart-load.ts). Dates recomputed separately, PASS.
 - Lesson: text built inside a template literal is easy to break by nesting; build the sentence in its own variable first.
+- r140-reach (on r139-order): Money within reach no longer counts one big typed line in its headline; the line is named beside it, and used last when an amount is asked for (`coverFrom` in reach.ts). Total recomputed from the live data, PASS.
+- Lesson: in SQL, `not (x = y)` drops rows where x is null; use `is distinct from`.
 
 ## Backlog
 
