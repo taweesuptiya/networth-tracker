@@ -277,6 +277,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r136-head (on r135-life): a line on the dashboard and Plan ahead says where net worth is in 12 months, at budget and at real spending (`heading` in brief.ts). It opens Restart the plan while the saved plan has drifted, and Projection otherwise. Recomputed separately, checked today and 2 Jan, PASS.
 - r137-pay (on r136-head): when pay falls by the same amount the plan puts into a provident fund, the app says there probably is one (`pensionSign` in balances.ts): the to-do item gets an amount, Income stops calling it lower pay, and the net worth line says the fund is left out. Checked today and 2 Jan, PASS.
 - Lesson: check why a figure moved before "correcting" a plan to it. Forcing the lower pay into the long-term plan would have been wrong; its pay before the fund matches the records.
+- r138-fund (on r137-pay): Restart the plan used to drop provident fund payments. It now keeps them once the fund is among the assets, on top of take-home pay, and asks for the fund first when none is saved (`fundPerMonth`, `fund` in plan-restart.ts). Checked with a test fund in the local copy only, recomputed separately, PASS.
+- Lesson: before a page tells people to press a button, check what that button does with what they were just told.
 
 ## Backlog
 
