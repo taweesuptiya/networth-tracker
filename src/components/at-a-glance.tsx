@@ -9,7 +9,7 @@ import { PAGE_GROUPS } from "@/lib/pages";
 const KEY = [
   "/why-changed", "/debt", "/reach", "/bills",
   "/income", "/spending", "/household", "/subscriptions",
-  "/cash-ahead", "/savings", "/budget", "/goals",
+  "/cash-ahead", "/savings", "/budget", "/goals", "/what-if",
 ];
 
 const ASKED_ABOVE = ["/bills", "/owed", "/balances", "/income", "/cash-ahead"];

@@ -13,6 +13,9 @@ export type Line = {
   action?: string; // the button's words when there is something to do
 };
 
+// rise: pay rise, percent a year. Null ages: not by the end of the plan.
+export type LifeAnswer = { rise: number; freeAge: number | null; brokeAge: number | null };
+
 export type Facts = {
   personal: string; // the workspace the one-workspace pages open on
   worth: { month: string; change: number; prices: number; bought: number; cash: number } | null;
@@ -36,6 +39,8 @@ export type Facts = {
   bigCosts: { perMonth: number; count: number };
   goals: { count: number; byWorth: number; perMonth: number; spare: number | null }; // count: saved for in an account
   taxFunds: { year: number; daysLeft: number | null; groups: { name: string; bought: number; guessed: number; limit: number | null }[] };
+  // The long-term plan from what is owned now, at real spending. Null: no plan saved.
+  life: { endAge: number; real: boolean; planned: LifeAnswer; slower: LifeAnswer | null } | null; // slower: pay rises half as big
   categories: { twice: number };
   health: { bad: number; warn: number } | null; // null: not asked for
 };
@@ -240,6 +245,24 @@ export function buildLines(f: Facts): Line[] {
     value: null,
     tone: "ok",
   });
+
+  if (f.life) {
+    const { endAge, real, planned, slower } = f.life;
+    const free = (a: LifeAnswer) => (a.freeAge == null ? `not by ${endAge}` : `from age ${a.freeAge}`);
+    const first = planned.brokeAge == null ? `${f.personal}'s money lasts to ${endAge}` : `${f.personal}'s money runs out at ${planned.brokeAge}`;
+    const cover =
+      slower == null
+        ? `Returns ${planned.freeAge == null ? `don't cover living costs by ${endAge}` : `cover living costs ${free(planned)}`}.`
+        : `Returns cover living costs ${free(planned)} if pay rises ${planned.rise}% a year, ${free(slower)} if it rises ${slower.rise}%.`;
+    const worse = planned.brokeAge == null && slower?.brokeAge != null ? ` With the smaller rises, money runs out at ${slower.brokeAge}.` : "";
+    add({
+      href: "/what-if",
+      say: `${first}${real ? " at what you really spend" : ""}. ${cover}${worse}`,
+      value: null,
+      tone: planned.brokeAge != null ? "act" : worse ? "watch" : "ok",
+      action: planned.brokeAge != null ? "See what helps" : undefined,
+    });
+  }
 
   add({
     href: "/categories",

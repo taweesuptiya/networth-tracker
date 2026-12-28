@@ -26,6 +26,7 @@ const calm: Facts = {
   bigCosts: { perMonth: 10, count: 2 },
   goals: { count: 1, byWorth: 0, perMonth: 10, spare: 5 },
   taxFunds: { year: 2026, daysLeft: null, groups: [{ name: "Thai ESG", bought: 5, guessed: 0, limit: 10 }] },
+  life: { endAge: 75, real: false, planned: { rise: 4, freeAge: 60, brokeAge: null }, slower: { rise: 2, freeAge: 70, brokeAge: null } },
   categories: { twice: 0 },
   health: { bad: 0, warn: 0 },
 };
@@ -135,4 +136,15 @@ test("a month that isn't all saved is named as left out", () => {
 test("a year with no month to count yet shows no savings figure", () => {
   const l = line({ savings: { year: "2027 before January", months: 0, kept: 0, rate: null, unsorted: 0 } }, "/savings");
   assert.deepEqual([l.say, l.value], ["Nothing to count for 2027 before January yet.", null]);
+});
+
+test("the long-term plan is answered in one line, with smaller pay rises beside it", () => {
+  const life = (o: Partial<NonNullable<Facts["life"]>>) => line({ life: { ...calm.life!, ...o } }, "/what-if");
+  assert.equal(life({}).say, "Personal's money lasts to 75. Returns cover living costs from age 60 if pay rises 4% a year, from age 70 if it rises 2%.");
+  const late = life({ real: true, slower: { rise: 2, freeAge: null, brokeAge: 71 } });
+  assert.equal(late.say, "Personal's money lasts to 75 at what you really spend. Returns cover living costs from age 60 if pay rises 4% a year, not by 75 if it rises 2%. With the smaller rises, money runs out at 71.");
+  assert.equal(late.tone, "watch");
+  const broke = life({ planned: { rise: 0, freeAge: null, brokeAge: 66 }, slower: null });
+  assert.deepEqual([broke.say, broke.tone], ["Personal's money runs out at 66. Returns don't cover living costs by 75.", "act"]);
+  assert.equal(line({ life: null }, "/what-if"), undefined);
 });

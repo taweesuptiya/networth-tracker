@@ -14,6 +14,9 @@ import { summarizeDebt, type Debt, type DebtAsset } from "@/lib/debt";
 import { planGoals, type PlanGoal } from "@/lib/goal-plan";
 import { runHealthChecks, type HealthConnection, type HealthImport, type HealthSnapshot } from "@/lib/health";
 import { reviewYear, sharedWorkspace, summarizeHousehold } from "@/lib/household";
+import { calculateEol, plannedBy, sharePriceFx, type EolConfig } from "@/lib/eol-projection";
+import { outOfDate } from "@/lib/marriage-plan";
+import { NO_CHANGE, applyChange, costGap, outcome, runPlan } from "@/lib/what-if";
 import { summarizeIncome } from "@/lib/income";
 import { summarizeInvestments, type Holding } from "@/lib/investments";
 import { convertCurrency, valueInBase } from "@/lib/money";
@@ -48,7 +51,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   const year = reviewYear(today);
   // January looks back at the year just closed, like the pages.
   const taxYear = Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 1 : 0);
-  const [snapshots, aliasRes, budgetRes, goalRes, tax] = await Promise.all([
+  const [snapshots, aliasRes, budgetRes, goalRes, tax, lifeRes] = await Promise.all([
     fetchAllRows<MonthValue & { id: string }>((from, to) =>
       supabase
         .from("monthly_asset_snapshots")
@@ -65,8 +68,9 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
       .order("month"),
     supabase.from("goals").select("id, workspace_id, name, description, target_amount, target_date, asset_id"),
     loadTaxFunds(supabase, taxYear),
+    supabase.from("eol_projections").select("workspace_id, config"),
   ]);
-  const failed = aliasRes.error ?? budgetRes.error ?? goalRes.error;
+  const failed = aliasRes.error ?? budgetRes.error ?? goalRes.error ?? lifeRes.error;
   if (failed) throw new Error(`Could not load the summary: ${failed.message}`);
 
   const currency = workspaces[0].base_currency;
@@ -217,6 +221,37 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
   ];
   const names = categoryRows({ workspaceId: personal.id, transactions, aliases, budgetLabels });
 
+  // The long-term plan, as What if runs it: from what is owned now, with living
+  // costs at what is really spent when the plan is far off.
+  const lifePlan = ((lifeRes.data ?? []) as { workspace_id: string; config: EolConfig }[]).find(
+    (p) => p.workspace_id === personal.id && (p.config?.rows?.length ?? 0) > 0
+  )?.config;
+  const lifeAnswer = () => {
+    if (!lifePlan) return null;
+    const thisYear = Number(today.slice(0, 4));
+    const eol = { ...lifePlan, rows: lifePlan.rows.filter((r) => r.year <= lifePlan.birthYear + lifePlan.endAge) };
+    const fx = sharePriceFx(eol.sharePriceCurrency, personal.base_currency, rateOf(personal.id));
+    const calculate = (c: EolConfig) => calculateEol(c, fx);
+    const owned =
+      [...mine.values()].reduce((s, a) => s + valueInBase(a, personal.base_currency, rateOf(personal.id)), 0) -
+      debts.filter((x) => x.is_active && x.workspace_id === personal.id).reduce((s, x) => s + Number(x.balance), 0);
+    const planned = plannedBy(calculate(eol), eol.startNW, today);
+    const gap = planned != null && outOfDate(planned, owned) ? owned - planned : 0;
+    const costs = costGap(eol, thisYear, plan.average);
+    const run = (rise: number | null) => {
+      const change = { ...NO_CHANGE, spend: costs?.percent ?? 0, rise };
+      const { freeAge, brokeAge } = outcome(runPlan(applyChange(eol, change, thisYear, null), change, thisYear, calculate, gap), [], eol.defaultTaxRate, thisYear);
+      return { freeAge, brokeAge };
+    };
+    const rise = eol.globalSalaryUpliftPct;
+    return {
+      endAge: eol.endAge,
+      real: costs != null,
+      planned: { rise, ...run(null) },
+      slower: rise > 0 ? { rise: rise / 2, ...run(rise / 2) } : null,
+    };
+  };
+
   const lines = buildLines({
     personal: personal.name,
     worth: worth
@@ -270,6 +305,7 @@ export const loadLines = cache(async (withHealth: boolean): Promise<{ lines: Lin
       daysLeft: daysToYearEnd(today),
       groups: tax.groups.map((g) => ({ name: g.group === "esg" ? "Thai ESG" : "RMF", bought: g.named + g.maybe, guessed: g.maybe, limit: g.limit })),
     },
+    life: lifeAnswer(),
     categories: { twice: names.filter((r) => r.into).length },
     health: withHealth ? await healthCounts() : null,
   });
