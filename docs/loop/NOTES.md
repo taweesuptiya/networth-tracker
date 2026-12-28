@@ -260,6 +260,8 @@ After round 6 the owner lifted the five-feature limit for 25 Dec 2026 only.
 - r127-steady (on r126-date): Spending, and its line on the dashboard and Money in & out, compare the months before one that isn't all saved, with a link to count it anyway. `settledDay()` in late-month.ts, two months at most. Checked with the clock at 2 January against separate sums, PASS. Today nothing changes.
 - Lesson: a warning beside a wrong headline is weaker than a right headline.
 - Still diluted by a late month, warned only: Budget plan's averages, Budget's year total, Savings' year rate.
+- r128-budget (on r127-steady): Budget, Budget ahead and Savings leave a month that isn't all saved out of their totals, with the same "Count it anyway" link (?late=1). Savings still lists the month. Dashboard lines say "2026 before December". Shared pieces: `lateChoice`, `yearCounted`, `loadSpendingDays`. Checked today, 2 January and 10 February, PASS. Today nothing changes.
+- Year in full still counts a late month, with its warning.
 
 ## Backlog
 
